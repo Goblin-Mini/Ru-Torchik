@@ -1,0 +1,513 @@
+package com.github.dimzon.rutorushka.tv.ui;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.graphics.drawable.Drawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.KeyEvent;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.ScrollView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.text.HtmlCompat;
+
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.load.model.GlideUrl;
+import com.bumptech.glide.load.model.LazyHeaders;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.RequestOptions;
+import com.bumptech.glide.request.target.Target;
+import com.github.dimzon.rutorushka.tv.R;
+import com.github.dimzon.rutorushka.tv.data.FavoritesStore;
+import com.github.dimzon.rutorushka.tv.tv.HomeChannelsManager;
+import com.github.dimzon.rutorushka.tv.data.RutorParser;
+import com.github.dimzon.rutorushka.tv.data.TorrentDetails;
+import com.github.dimzon.rutorushka.tv.data.TorrentItem;
+import com.github.dimzon.rutorushka.tv.data.WatchHistoryStore;
+import com.github.dimzon.rutorushka.tv.databinding.ActivityDetailsBinding;
+import com.github.dimzon.rutorushka.tv.databinding.ItemTorrentRowBinding;
+import com.github.dimzon.rutorushka.tv.utils.Constants;
+
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+
+public final class DetailsActivity extends FullscreenActivity {
+    public static final String DETAIL_URL = "detail_url";
+    public static final String IS_FREE_CONTENT = "is_free_content";
+    public static final String TORRENT_TITLE = "torrent_title";
+    public static final String TORRENT_SIZE = "torrent_size";
+    public static final String TORRENT_SEEDS = "torrent_seeds";
+    public static final String TORRENT_LEECHERS = "torrent_leechers";
+
+    private static final int POSTER_TIMEOUT_MS = 120000;
+    private static final int POSTER_CHECK_TIMEOUT_MS = 4000;
+
+    private final RutorParser parser = new RutorParser();
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
+    private ActivityDetailsBinding binding;
+    private FavoritesStore favoritesStore;
+    private WatchHistoryStore watchHistoryStore;
+    private HomeChannelsManager homeChannelsManager;
+    private TorrentItem currentItem;
+    private TorrentDetails currentDetails;
+    private UiScale uiScale = UiScale.LEVEL_1;
+    private int loadGeneration;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+        binding = ActivityDetailsBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().hide();
+        }
+
+        uiScale = UiScaleStore.INSTANCE.load(this);
+        applyUiScale();
+        favoritesStore = new FavoritesStore(this);
+        watchHistoryStore = new WatchHistoryStore(this);
+        homeChannelsManager = new HomeChannelsManager(this);
+
+        binding.favoriteButton.setOnClickListener(v -> toggleFavorite());
+        binding.watchButton.setOnClickListener(v -> openInTorrServeFromCurrentItem());
+        configureWatchButtonReading();
+
+        String detailUrl = valueOrEmpty(getIntent().getStringExtra(DETAIL_URL));
+        if (detailUrl.trim().isEmpty()) {
+            finish();
+            return;
+        }
+        boolean freeContent = getIntent().getBooleanExtra(IS_FREE_CONTENT, false);
+        TorrentItem initial = new TorrentItem(
+                valueOrEmpty(getIntent().getStringExtra(TORRENT_TITLE)),
+                valueOrEmpty(getIntent().getStringExtra(TORRENT_SIZE)),
+                valueOrEmpty(getIntent().getStringExtra(TORRENT_SEEDS)),
+                valueOrEmpty(getIntent().getStringExtra(TORRENT_LEECHERS)),
+                detailUrl, freeContent, "");
+        currentItem = initial;
+        updateFavoriteButton();
+        binding.detailsTitle.setText(initial.getTitle());
+        binding.favoriteButton.setEnabled(false);
+        binding.watchButton.setEnabled(false);
+        loadDetails(detailUrl, freeContent, initial);
+    }
+
+    public static Intent createIntent(Context context, TorrentItem item, boolean homeItem) {
+        Intent intent = new Intent(context, DetailsActivity.class);
+        intent.putExtra(DETAIL_URL, item.getDetailUrl());
+        intent.putExtra(IS_FREE_CONTENT, item.isFreeContent());
+        intent.putExtra(TORRENT_TITLE, item.getTitle());
+        intent.putExtra(TORRENT_SIZE, item.getSize());
+        intent.putExtra(TORRENT_SEEDS, item.getSeeds());
+        intent.putExtra(TORRENT_LEECHERS, item.getLeechers());
+        if (homeItem) {
+            intent.putExtra(MainActivity.EXTRA_HOME_ITEM, true);
+        }
+        return intent;
+    }
+
+    private void loadDetails(String url, boolean freeContent, @Nullable TorrentItem initialItem) {
+        if (url == null || url.trim().isEmpty()) {
+            return;
+        }
+        final int generation = ++loadGeneration;
+        currentItem = initialItem;
+        currentDetails = null;
+        if (initialItem != null && !TextUtils.isEmpty(initialItem.getTitle())) {
+            binding.detailsTitle.setText(initialItem.getTitle());
+        }
+        binding.favoriteButton.setEnabled(false);
+        binding.watchButton.setEnabled(false);
+        binding.detailsScroll.scrollTo(0, 0);
+        Glide.with(this).clear(binding.detailsPoster);
+        Glide.with(this).clear(binding.kinopoiskBadge);
+        binding.detailsPoster.setImageDrawable(null);
+        binding.kinopoiskBadge.setImageDrawable(null);
+        try {
+            executor.execute(() -> {
+                TorrentDetails details;
+                try {
+                    details = parser.getDetails(url);
+                } catch (Exception exception) {
+                    postDetailsError(generation, exception);
+                    return;
+                }
+                runOnUiThread(() -> {
+                    if (!isCurrentLoad(generation)) {
+                        return;
+                    }
+                    renderDetails(url, freeContent, initialItem, details, generation);
+                });
+            });
+        } catch (RejectedExecutionException ignored) {
+            // The activity is already being destroyed.
+        }
+    }
+
+    private void renderDetails(String url, boolean freeContent, @Nullable TorrentItem initialItem,
+                               TorrentDetails details, int generation) {
+        TorrentItem item = initialItem == null ? new TorrentItem() : initialItem;
+        if (!TextUtils.isEmpty(details.getTitle())) {
+            item.setTitle(details.getTitle());
+        }
+        item.setDetailUrl(url);
+        item.setFreeContent(freeContent);
+        item.setPosterUrl(details.getPosterUrl());
+        item.setOriginalPosterUrl(details.getPosterUrl());
+        item.setMagnetUrl(details.getMagnetUrl());
+        item.setKinopoiskPosterUrl(details.getKinopoiskPosterUrl());
+        item.setKinopoiskBadgeUrl(details.getKinopoiskBadgeUrl());
+        item.setRutorRating(details.getRating());
+        currentItem = item;
+        currentDetails = details;
+
+        favoritesStore.updateIfPresent(item);
+        updateFavoriteButton();
+        binding.favoriteButton.setEnabled(true);
+        binding.detailsTitle.setText(details.getTitle());
+        binding.detailsDescription.setText(HtmlCompat.fromHtml(details.getDescription(),
+                HtmlCompat.FROM_HTML_MODE_COMPACT));
+        renderRatings(details.getKinopoiskBadgeUrl(), details.getRating(), url);
+        renderRelatedTorrents(details.getRelatedTorrents());
+        loadPoster(details.getPosterUrl(), details.getKinopoiskPosterUrl(), url, generation);
+
+        boolean hasMagnet = !TextUtils.isEmpty(details.getMagnetUrl());
+        binding.watchButton.setEnabled(hasMagnet);
+        binding.watchButton.requestFocus();
+    }
+
+    private void postDetailsError(int generation, Exception exception) {
+        android.util.Log.e("RutorushkaLoad", "Details load failed", exception);
+        runOnUiThread(() -> {
+            if (!isCurrentLoad(generation) || isFinishing() || isDestroyed()) {
+                return;
+            }
+            String message = exception.getMessage();
+            UiToast.show(this, TextUtils.isEmpty(message)
+                    ? getString(R.string.network_error) : message, Toast.LENGTH_LONG);
+            if (currentItem != null) {
+                binding.favoriteButton.setEnabled(true);
+            }
+        });
+    }
+
+    private boolean isCurrentLoad(int generation) {
+        return generation == loadGeneration && !isFinishing() && !isDestroyed();
+    }
+
+    private void renderRelatedTorrents(@Nullable List<TorrentItem> items) {
+        binding.relatedContainer.removeAllViews();
+        boolean hasRelated = items != null && !items.isEmpty();
+        binding.relatedTitle.setVisibility(hasRelated ? View.VISIBLE : View.GONE);
+        if (!hasRelated) {
+            return;
+        }
+        for (TorrentItem item : items) {
+            ItemTorrentRowBinding rowBinding = ItemTorrentRowBinding.inflate(
+                    LayoutInflater.from(this), binding.relatedContainer, false);
+            TorrentListAdapter.applyTorrentRowScale(rowBinding.getRoot(), uiScale);
+            rowBinding.torrentTitle.setText(item.getTitle());
+            rowBinding.torrentSize.setText(item.getSize());
+            rowBinding.torrentSeeds.setText(getString(R.string.seed_count, item.getSeeds()));
+            rowBinding.torrentLeechers.setVisibility(View.GONE);
+            rowBinding.torrentFavorite.setVisibility(View.GONE);
+            rowBinding.getRoot().setOnClickListener(v ->
+                    loadDetails(item.getDetailUrl(), item.isFreeContent(), item));
+            binding.relatedContainer.addView(rowBinding.getRoot());
+        }
+    }
+
+    private void configureWatchButtonReading() {
+        binding.watchButton.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode != KeyEvent.KEYCODE_DPAD_UP && keyCode != KeyEvent.KEYCODE_DPAD_DOWN) {
+                return false;
+            }
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                return true;
+            }
+            if (event.getAction() != KeyEvent.ACTION_DOWN) {
+                return false;
+            }
+            if (event.getRepeatCount() > 0) {
+                return true;
+            }
+            return keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                    ? scrollDescriptionDown() : scrollDescriptionUp();
+        });
+    }
+
+    private boolean scrollDescriptionDown() {
+        ScrollView scroll = binding.detailsScroll;
+        View content = scroll.getChildAt(0);
+        if (content == null) {
+            return false;
+        }
+        int maxScroll = Math.max(0, content.getHeight() - scroll.getHeight()
+                - scroll.getPaddingBottom() - scroll.getPaddingTop());
+        if (scroll.getScrollY() >= maxScroll) {
+            return false;
+        }
+        int delta = descriptionScrollDelta();
+        scroll.smoothScrollTo(0, Math.min(maxScroll, scroll.getScrollY() + delta));
+        return true;
+    }
+
+    private boolean scrollDescriptionUp() {
+        ScrollView scroll = binding.detailsScroll;
+        if (scroll.getScrollY() <= 0) {
+            return false;
+        }
+        scroll.smoothScrollTo(0, Math.max(0, scroll.getScrollY() - descriptionScrollDelta()));
+        return true;
+    }
+
+    private int descriptionScrollDelta() {
+        return Math.max(1, Math.round(Math.max(1, binding.detailsScroll.getHeight()) * 0.45f));
+    }
+
+    private void applyUiScale() {
+        float factor = uiScale.getFactor();
+        binding.detailsTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 24.0f * factor);
+        binding.watchButton.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14.0f * factor);
+        binding.favoriteButton.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 26.0f * factor);
+        binding.detailsDescription.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16.0f * factor);
+        binding.rutorRating.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17.0f * factor);
+        binding.relatedTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20.0f * factor);
+    }
+
+    private void toggleFavorite() {
+        if (currentItem == null) {
+            return;
+        }
+        boolean added = favoritesStore.toggle(currentItem);
+        updateFavoriteButton();
+        UiToast.show(this, getString(added ? R.string.favorite_added : R.string.favorite_removed),
+                Toast.LENGTH_SHORT);
+        homeChannelsManager.syncAsync();
+    }
+
+    private void updateFavoriteButton() {
+        if (currentItem == null) {
+            return;
+        }
+        boolean favorite = favoritesStore.urls().contains(currentItem.getDetailUrl());
+        binding.favoriteButton.setText(favorite ? "★" : "☆");
+        binding.favoriteButton.setTextColor(ContextCompat.getColor(this,
+                favorite ? android.R.color.holo_green_light : android.R.color.white));
+        binding.favoriteButton.setContentDescription(getString(
+                favorite ? R.string.remove_favorite : R.string.add_favorite));
+    }
+
+    private void renderRatings(String badgeUrl, String rating, String detailUrl) {
+        boolean hasBadge = !TextUtils.isEmpty(badgeUrl);
+        boolean hasRating = !TextUtils.isEmpty(rating);
+        binding.ratingContainer.setVisibility(hasBadge || hasRating ? View.VISIBLE : View.GONE);
+        binding.kinopoiskBadge.setVisibility(hasBadge ? View.VISIBLE : View.GONE);
+        binding.rutorRating.setVisibility(hasRating ? View.VISIBLE : View.GONE);
+        binding.rutorRating.setText(hasRating ? getString(R.string.rutor_rating, rating) : "");
+        if (hasBadge) {
+            Glide.with(this)
+                    .load(new GlideUrl(badgeUrl, posterHeaders(detailUrl)))
+                    .apply(new RequestOptions().timeoutOf(POSTER_TIMEOUT_MS))
+                    .into(binding.kinopoiskBadge);
+        }
+    }
+
+    private void loadPoster(String posterUrl, String fallbackUrl, String detailUrl, int generation) {
+        if (TextUtils.isEmpty(posterUrl)) {
+            loadFallbackPoster(fallbackUrl, detailUrl, generation);
+            return;
+        }
+        Glide.with(this)
+                .load(new GlideUrl(posterUrl, posterHeaders(detailUrl)))
+                .apply(new RequestOptions()
+                        .placeholder(R.drawable.bg_poster_frame)
+                        .error(R.drawable.bg_poster_frame)
+                        .timeoutOf(POSTER_TIMEOUT_MS))
+                .listener(new RequestListener<Drawable>() {
+                    @Override
+                    public boolean onLoadFailed(@Nullable GlideException e, @Nullable Object model,
+                                                @NonNull Target<Drawable> target,
+                                                boolean isFirstResource) {
+                        if (isCurrentLoad(generation)) {
+                            binding.detailsPoster.post(() ->
+                                    loadFallbackPoster(fallbackUrl, detailUrl, generation));
+                        }
+                        return true;
+                    }
+
+                    @Override
+                    public boolean onResourceReady(@NonNull Drawable resource, @Nullable Object model,
+                                                    @NonNull Target<Drawable> target,
+                                                    @NonNull DataSource dataSource,
+                                                    boolean isFirstResource) {
+                        return false;
+                    }
+                })
+                .into(binding.detailsPoster);
+    }
+
+    private void loadFallbackPoster(String fallbackUrl, String detailUrl, int generation) {
+        if (!isCurrentLoad(generation) || TextUtils.isEmpty(fallbackUrl)) {
+            return;
+        }
+        Glide.with(this)
+                .load(new GlideUrl(fallbackUrl, posterHeaders(detailUrl)))
+                .apply(new RequestOptions()
+                        .placeholder(R.drawable.bg_poster_frame)
+                        .error(R.drawable.bg_poster_frame)
+                        .timeoutOf(POSTER_TIMEOUT_MS))
+                .into(binding.detailsPoster);
+    }
+
+    private static LazyHeaders posterHeaders(String detailUrl) {
+        return new LazyHeaders.Builder()
+                .addHeader("User-Agent", Constants.POSTER_USER_AGENT)
+                .addHeader("Referer", detailUrl)
+                .build();
+    }
+
+    private void openInTorrServeFromCurrentItem() {
+        if (currentItem == null || currentDetails == null
+                || TextUtils.isEmpty(currentDetails.getMagnetUrl())) {
+            return;
+        }
+        final int generation = loadGeneration;
+        final TorrentItem item = currentItem;
+        final String magnetUrl = currentDetails.getMagnetUrl();
+        final String title = currentDetails.getTitle();
+        final String originalPosterUrl = item.getOriginalPosterUrl();
+        final String kinopoiskPosterUrl = item.getKinopoiskPosterUrl();
+
+        watchHistoryStore.add(item);
+        homeChannelsManager.syncAsync();
+        binding.watchButton.setEnabled(false);
+        try {
+            executor.execute(() -> {
+                homeChannelsManager.syncWatchNext(item);
+                String posterUrl = selectTorrServePosterUrl(originalPosterUrl,
+                        kinopoiskPosterUrl, item.getDetailUrl());
+                runOnUiThread(() -> {
+                    if (!isCurrentLoad(generation)) {
+                        return;
+                    }
+                    launchTorrServe(magnetUrl, title, posterUrl);
+                    binding.watchButton.setEnabled(!TextUtils.isEmpty(magnetUrl));
+                });
+            });
+        } catch (RejectedExecutionException exception) {
+            binding.watchButton.setEnabled(true);
+            UiToast.show(this, getString(R.string.torrserve_missing), Toast.LENGTH_LONG);
+        }
+    }
+
+    public void openInTorrServe(String magnetUrl, String title,
+                                String originalPosterUrl, String kinopoiskPosterUrl) {
+        if (TextUtils.isEmpty(magnetUrl) || currentItem == null) {
+            return;
+        }
+        final int generation = loadGeneration;
+        final String detailUrl = currentItem.getDetailUrl();
+        binding.watchButton.setEnabled(false);
+        try {
+            executor.execute(() -> {
+                String posterUrl = selectTorrServePosterUrl(originalPosterUrl,
+                        kinopoiskPosterUrl, detailUrl);
+                runOnUiThread(() -> {
+                    if (isCurrentLoad(generation)) {
+                        launchTorrServe(magnetUrl, title, posterUrl);
+                        binding.watchButton.setEnabled(!TextUtils.isEmpty(magnetUrl));
+                    }
+                });
+            });
+        } catch (RejectedExecutionException exception) {
+            binding.watchButton.setEnabled(true);
+            UiToast.show(this, getString(R.string.torrserve_missing), Toast.LENGTH_LONG);
+        }
+    }
+
+    private String selectTorrServePosterUrl(String originalPosterUrl,
+                                            String kinopoiskPosterUrl, String detailUrl) {
+        if (!TextUtils.isEmpty(kinopoiskPosterUrl)
+                && isUsableKinopoiskPoster(kinopoiskPosterUrl, detailUrl)) {
+            return kinopoiskPosterUrl;
+        }
+        return TextUtils.isEmpty(originalPosterUrl) ? null : originalPosterUrl;
+    }
+
+    private boolean isUsableKinopoiskPoster(String posterUrl, String detailUrl) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(posterUrl).openConnection();
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestMethod("HEAD");
+            connection.setConnectTimeout(POSTER_CHECK_TIMEOUT_MS);
+            connection.setReadTimeout(POSTER_CHECK_TIMEOUT_MS);
+            connection.setRequestProperty("User-Agent", Constants.POSTER_USER_AGENT);
+            connection.setRequestProperty("Referer", detailUrl);
+            int responseCode = connection.getResponseCode();
+            String contentType = connection.getContentType();
+            String finalUrl = connection.getURL().toString();
+            if (responseCode < 200 || responseCode >= 300) {
+                return false;
+            }
+            if (contentType != null
+                    && contentType.toLowerCase(Locale.US).startsWith("image/")) {
+                return true;
+            }
+            String normalized = finalUrl.toLowerCase(Locale.US);
+            return normalized.contains(".jpg") || normalized.contains(".jpeg")
+                    || normalized.contains(".png") || normalized.contains(".webp");
+        } catch (Exception exception) {
+            return false;
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    private void launchTorrServe(String magnetUrl, String title, @Nullable String posterUrl) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(magnetUrl));
+        intent.setPackage(Constants.TORRSERVE_PACKAGE);
+        intent.putExtra("title", "Ру-Торчик — " + title);
+        intent.putExtra("poster", posterUrl == null ? "" : posterUrl);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(intent);
+        } catch (Exception exception) {
+            UiToast.show(this, getString(R.string.torrserve_missing), Toast.LENGTH_LONG);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        loadGeneration++;
+        executor.shutdownNow();
+        if (binding != null) {
+            Glide.with(getApplicationContext()).clear(binding.detailsPoster);
+            Glide.with(getApplicationContext()).clear(binding.kinopoiskBadge);
+        }
+        super.onDestroy();
+    }
+
+    private static String valueOrEmpty(String value) {
+        return value == null ? "" : value;
+    }
+}

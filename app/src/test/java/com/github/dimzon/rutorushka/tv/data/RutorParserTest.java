@@ -1,0 +1,190 @@
+package com.github.dimzon.rutorushka.tv.data;
+
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.junit.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public class RutorParserTest {
+    private static final String OLD_BASE = "https://rutor.info";
+    private static final String SELECTED_BASE = "https://rutor.is";
+
+    @Test
+    public void routesClampPagesAndEncodeTrimmedSearchQueries() throws Exception {
+        assertEquals("/browse/0/0/0/2",
+                RutorParser.buildMainPath(-10, TorrentSort.SEEDERS));
+        assertEquals("/browse/3/7/0/4",
+                RutorParser.buildCategoryPath(3, 7, TorrentSort.LEECHERS));
+        assertEquals("/browse/0/0/0/2",
+                RutorParser.buildMainPath(0, null));
+        assertEquals("/search/0/0/100/4/"
+                        + "%D0%9C%D0%B0%D1%82%D1%80%D0%B8%D1%86%D0%B0+%2B+%D1%82%D0%B5%D1%81%D1%82",
+                RutorParser.buildSearchPath(-1, "  Матрица + тест  ", TorrentSort.LEECHERS));
+        assertEquals("/search/2/0/100/2/", RutorParser.buildSearchPath(2, " ", null));
+    }
+
+    @Test
+    public void listFixtureParsesRowsAndNormalizesToSelectedHost() throws Exception {
+        Document document = Jsoup.parse(readFixture("list_page.html"),
+                OLD_BASE + "/browse/0/0/0/2");
+        List<TorrentItem> items = RutorParser.parseList(document, SELECTED_BASE);
+
+        assertEquals(3, items.size());
+        TorrentItem first = items.get(0);
+        assertEquals("Fixture Movie One", first.getTitle());
+        assertEquals("1.5 GB", first.getSize());
+        assertEquals("42", first.getSeeds());
+        assertEquals("7", first.getLeechers());
+        assertEquals(SELECTED_BASE + "/torrent/1001?source=list", first.getDetailUrl());
+        assertFalse(first.isFreeContent());
+
+        TorrentItem second = items.get(1);
+        assertEquals("Fixture Series Two", second.getTitle());
+        assertEquals("800 MB", second.getSize());
+        assertEquals(SELECTED_BASE + "/torrent/1002?source=protocol", second.getDetailUrl());
+
+        TorrentItem third = items.get(2);
+        assertEquals("0", third.getSeeds());
+        assertEquals("0", third.getLeechers());
+        assertEquals(SELECTED_BASE + "/torrent/1003?source=absolute", third.getDetailUrl());
+    }
+
+    @Test
+    public void detailFixtureParsesCleanDescriptionAndMetadata() throws Exception {
+        Document document = Jsoup.parse(readFixture("details_page.html"),
+                OLD_BASE + "/torrent/1000");
+        TorrentDetails details = RutorParser.parseDetails(document, SELECTED_BASE,
+                SELECTED_BASE + "/torrent/1000");
+
+        assertEquals("Fixture Movie: Revised Cut", details.getTitle());
+        assertEquals("https://posters.example.test/fixture-movie.jpg", details.getPosterUrl());
+        assertEquals("magnet:?xt=urn:btih:0123456789abcdef&dn=Fixture+Movie",
+                details.getMagnetUrl());
+        assertEquals("8.7 из 10, 123 голоса", details.getRating());
+        assertEquals("https://kinopoisk.ru/rating/series/301.gif",
+                details.getKinopoiskBadgeUrl());
+        assertEquals("https://st.kp.yandex.net/images/film_iphone/iphone360_301.jpg",
+                details.getKinopoiskPosterUrl());
+
+        String description = details.getDescription();
+        assertTrue(description.contains("<p>Описание <b>фильма</b>"));
+        assertFalse(description.contains("<script"));
+        assertFalse(description.contains("<style"));
+        assertFalse(description.contains("<textarea"));
+        assertFalse(description.contains("hidewrap"));
+        assertFalse(description.contains("<img"));
+        assertFalse(description.contains("hidden fixture"));
+        assertFalse(description.contains("textarea fixture"));
+        assertEquals(1, countOccurrences(description, "Релиз"));
+        assertTrue(description.contains("Релиз от: Test Studio"));
+
+        assertEquals(2, details.getRelatedTorrents().size());
+        assertEquals("Related Fixture Four", details.getRelatedTorrents().get(0).getTitle());
+        assertEquals(SELECTED_BASE + "/torrent/1004?related=1",
+                details.getRelatedTorrents().get(0).getDetailUrl());
+        assertEquals(SELECTED_BASE + "/torrent/1005?related=2",
+                details.getRelatedTorrents().get(1).getDetailUrl());
+    }
+
+    @Test
+    public void missingDescriptionUsesFallbackAndRawRatingIsTrimmed() {
+        Document document = Jsoup.parse("<h1>Only title</h1>"
+                + "<table id='details'><tr><td></td></tr>"
+                + "<tr><td class='header'>Оценка</td>"
+                + "<td> 7.5 </td></tr></table>", SELECTED_BASE);
+        TorrentDetails details = RutorParser.parseDetails(document, SELECTED_BASE,
+                SELECTED_BASE + "/torrent/77");
+        assertEquals("Only title", details.getTitle());
+        assertEquals("Нет описания", details.getDescription());
+        assertEquals("7.5", details.getRating());
+        assertTrue(details.getRelatedTorrents().isEmpty());
+    }
+
+    @Test
+    public void kinopoiskPosterCanBeDerivedFromBadge() {
+        Document document = Jsoup.parse("<img src='https://kinopoisk.ru/rating/film/987.gif'>",
+                SELECTED_BASE);
+        TorrentDetails details = RutorParser.parseDetails(document, SELECTED_BASE,
+                SELECTED_BASE + "/torrent/88");
+        assertEquals("https://st.kp.yandex.net/images/film_iphone/iphone360_987.jpg",
+                details.getKinopoiskPosterUrl());
+        assertEquals("", RutorParser.kinopoiskPosterUrl("https://example.test/name/12"));
+    }
+
+    @Test
+    public void urlNormalizationHandlesRelativeProtocolRelativeAndAbsoluteUrls() {
+        assertEquals("https://cdn.example.test/poster.jpg",
+                RutorParser.normalizeHttpUrl("//cdn.example.test/poster.jpg", SELECTED_BASE));
+        assertEquals(SELECTED_BASE + "/torrent/12?x=1",
+                RutorParser.normalizeHttpUrl("/torrent/12?x=1", SELECTED_BASE + "/"));
+        assertEquals("http://images.example.test/poster.jpg",
+                RutorParser.normalizeHttpUrl("http://images.example.test/poster.jpg", SELECTED_BASE));
+        assertEquals("", RutorParser.normalizeHttpUrl("images/poster.jpg", SELECTED_BASE));
+        assertEquals("http://cdn.example.test/poster.jpg",
+                RutorParser.normalizeHttpUrl("//cdn.example.test/poster.jpg",
+                        "http://rutor.info"));
+        assertEquals("", RutorParser.normalizeHttpUrl(null, SELECTED_BASE));
+    }
+
+    @Test
+    public void detailUrlRewritePreservesPathAndQueryButChangesHost() throws Exception {
+        assertEquals(SELECTED_BASE + "/torrent/123?q=a%20b",
+                RutorParser.rewriteToDirectBase(OLD_BASE + "/torrent/123?q=a%20b#fragment",
+                        SELECTED_BASE));
+        assertEquals(SELECTED_BASE + "/torrent/456",
+                RutorParser.rewriteToDirectBase("/torrent/456", SELECTED_BASE));
+        assertTrue(RutorParser.isValidDetailUrl("/torrent/123?x=1"));
+        assertFalse(RutorParser.isValidDetailUrl("/torrent/not-numeric"));
+        assertFalse(RutorParser.isValidDetailUrl("/movie/123"));
+    }
+
+    @Test(expected = IOException.class)
+    public void invalidDetailUrlFailsBeforeAnyNetworkAccess() throws Exception {
+        new RutorParser().getDetails("/not-a-torrent/123");
+    }
+
+    @Test
+    public void catalogProbeSelectorRequiresTorrentRows() {
+        assertTrue(RutorParser.isRutorCatalogDocument(Jsoup.parse(
+                "<table><tr class='tum'><td><a href='/torrent/1'>Item</a></td></tr></table>")));
+        assertFalse(RutorParser.isRutorCatalogDocument(Jsoup.parse(
+                "<table><tr class='gai'><td><a href='/browse/1'>Category</a></td></tr></table>")));
+    }
+
+    private static String readFixture(String name) throws IOException {
+        InputStream input = RutorParserTest.class.getClassLoader().getResourceAsStream(name);
+        if (input == null) {
+            throw new IOException("Missing fixture: " + name);
+        }
+        try {
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                output.write(buffer, 0, read);
+            }
+            return new String(output.toByteArray(), StandardCharsets.UTF_8);
+        } finally {
+            input.close();
+        }
+    }
+
+    private static int countOccurrences(String value, String needle) {
+        int count = 0;
+        int offset = 0;
+        while ((offset = value.indexOf(needle, offset)) != -1) {
+            count++;
+            offset += needle.length();
+        }
+        return count;
+    }
+}

@@ -1,0 +1,25 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local agent instructions and engineering notes
+AGENTS.md
+local-dev-docs/
+.zcode/
+
+# Local analysis artifacts and diagnostics
+analysis/
+evidence/
+downloads/
+tools/
+
+# Built packages
+Rutorushka-debug.apk
+*.apk
+*.aab

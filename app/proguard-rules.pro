@@ -1,0 +1,1 @@
+-keep class com.github.dimzon.rutorushka.tv.data.** { *; }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#171A1D</color>
+    <color name="surface">#22272B</color>
+    <color name="surface_activated">#30475B</color>
+    <color name="surface_focused">#3D5468</color>
+    <color name="focus_stroke">#80CBC4</color>
+    <color name="accent">#4CAF50</color>
+    <color name="text_primary">#F1F3F4</color>
+    <color name="text_secondary">#B8C2C7</color>
+    <color name="seed">#66BB6A</color>
+    <color name="leech">#EF9A9A</color>
+    <color name="size">#64B5F6</color>
+    <dimen name="settings_dialog_width">900dp</dimen>
+    <dimen name="page_button_horizontal_padding">12dp</dimen>
+    <dimen name="page_button_vertical_padding">2dp</dimen>
+    <dimen name="page_button_margin">3dp</dimen>
+</resources>
