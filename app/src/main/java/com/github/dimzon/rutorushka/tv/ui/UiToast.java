@@ -28,6 +28,7 @@ public final class UiToast {
         }
         Context appContext = context.getApplicationContext();
         float factor = AppearanceState.INSTANCE.getScale().getFactor();
+        float spatialFactor = factor * UiScale.INTERFACE_DENSITY;
         float density = appContext.getResources().getDisplayMetrics().density;
 
         TextView view = new TextView(appContext);
@@ -45,8 +46,8 @@ public final class UiToast {
 
         GradientDrawable background = new GradientDrawable();
         background.setColor(0xF02E7D32);
-        background.setCornerRadius(CORNER_RADIUS_DP * density * factor);
-        background.setStroke(Math.round(STROKE_WIDTH_DP * density * factor), 0xFFA5D6A7);
+        background.setCornerRadius(CORNER_RADIUS_DP * density * spatialFactor);
+        background.setStroke(Math.round(STROKE_WIDTH_DP * density * spatialFactor), 0xFFA5D6A7);
         view.setBackground(background);
 
         Toast toast = new Toast(appContext);
@@ -56,7 +57,7 @@ public final class UiToast {
         UiApplier.INSTANCE.bind(view);
         toast.setDuration(duration);
         toast.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0,
-                Math.round(BOTTOM_OFFSET_DP * density * factor));
+                Math.round(BOTTOM_OFFSET_DP * density * spatialFactor));
         toast.show();
     }
 }

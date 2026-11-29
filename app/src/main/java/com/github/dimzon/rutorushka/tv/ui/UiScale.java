@@ -6,6 +6,8 @@ public final class UiScale {
     public static final int MAX_PERCENT = 200;
     public static final int DEFAULT_PERCENT = 100;
     public static final UiScale DEFAULT = fromPercent(DEFAULT_PERCENT);
+    /** Single knob for all spacing: 1.0 is the current baseline, lower values are denser. */
+    public static final float INTERFACE_DENSITY = 1.0f;
 
     private final int percent;
 

@@ -6,7 +6,6 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
-import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
@@ -89,7 +88,6 @@ public final class MainFragment extends Fragment {
             return;
         }
         UiApplier.INSTANCE.refreshAll();
-        fitCategoryPanelWidth();
         refreshSearchHistorySuggestions();
     };
     private int loadGeneration;
@@ -137,7 +135,6 @@ public final class MainFragment extends Fragment {
         binding.torrentList.setAdapter(torrentAdapter);
 
         AppearanceState.INSTANCE.addListener(appearanceListener);
-        fitCategoryPanelWidth();
         viewReady = true;
         firstResume = true;
         if (savedInstanceState == null && !currentSection.isSearch()) {
@@ -508,8 +505,8 @@ public final class MainFragment extends Fragment {
         button.setBackgroundResource(R.drawable.bg_tv_list_item);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        params.setMarginStart(margin);
-        params.setMarginEnd(margin);
+        params.leftMargin = margin;
+        params.rightMargin = margin;
         button.setLayoutParams(params);
         button.setOnClickListener(v -> {
             if (page != currentPage) {
@@ -802,37 +799,6 @@ public final class MainFragment extends Fragment {
         showTrackedDialog(confirmDialog, null);
         UiApplier.INSTANCE.trackDialog(confirmDialog);
         FullscreenActivity.applyFullscreen(confirmDialog.getWindow());
-    }
-
-    private void fitCategoryPanelWidth() {
-        if (binding == null || getContext() == null) {
-            return;
-        }
-        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
-        UiScale scale = AppearanceState.INSTANCE.getScale();
-        float factor = scale.getFactor();
-        Paint paint = new Paint();
-        paint.setTypeface(UiApplier.INSTANCE.getCurrentTypeface(requireContext(), false));
-        float maxTextWidth = 0.0f;
-        boolean widestHasIcon = false;
-        for (RutorSection section : RutorSection.values()) {
-            float baselineSp = section == RutorSection.SETTINGS ? 15.0f : 16.0f;
-            paint.setTextSize(baselineSp * factor * metrics.scaledDensity);
-            float width = paint.measureText(getString(section.getLabelRes()));
-            if (width > maxTextWidth) {
-                maxTextWidth = width;
-                widestHasIcon = section.isSearch() || section.isFavorites()
-                        || section.isHistory() || section == RutorSection.SETTINGS;
-            }
-        }
-        float iconWidth = widestHasIcon ? 36.0f * factor * metrics.density : 0.0f;
-        float contentWidth = maxTextWidth * 1.15f + iconWidth
-                + 36.0f * factor * metrics.density;
-        float panelWidth = Math.max(120.0f * factor * metrics.density,
-                contentWidth + 16.0f * factor * metrics.density);
-        ViewGroup.LayoutParams params = binding.categoryPanel.getLayoutParams();
-        params.width = Math.round(panelWidth);
-        binding.categoryPanel.setLayoutParams(params);
     }
 
     private void showEmptyState(int messageRes) {

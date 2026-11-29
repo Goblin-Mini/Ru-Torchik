@@ -178,29 +178,30 @@ public final class UiApplier {
         }
 
         private void apply(View view, float factor) {
+            float spatialFactor = factor * UiScale.INTERFACE_DENSITY;
             if (view instanceof TextView) {
-                applyText((TextView) view, factor);
+                applyText((TextView) view, factor, spatialFactor);
             }
             setPaddingIfChanged(view,
-                    scale(paddingLeft, factor), scale(paddingTop, factor),
-                    scale(paddingRight, factor), scale(paddingBottom, factor));
+                    scale(paddingLeft, spatialFactor), scale(paddingTop, spatialFactor),
+                    scale(paddingRight, spatialFactor), scale(paddingBottom, spatialFactor));
             setMinimumIfChanged(view,
-                    scale(minimumWidth, factor), scale(minimumHeight, factor));
+                    scale(minimumWidth, spatialFactor), scale(minimumHeight, spatialFactor));
 
             ViewGroup.LayoutParams params = view.getLayoutParams();
             if (params != null) {
-                int scaledWidth = scaleFixedDimension(width, factor);
-                int scaledHeight = scaleFixedDimension(height, factor);
+                int scaledWidth = scaleFixedDimension(width, spatialFactor);
+                int scaledHeight = scaleFixedDimension(height, spatialFactor);
                 boolean layoutParamsChanged = params.width != scaledWidth
                         || params.height != scaledHeight;
                 params.width = scaledWidth;
                 params.height = scaledHeight;
                 if (params instanceof ViewGroup.MarginLayoutParams) {
                     ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
-                    int scaledLeft = scaleMargin(leftMargin, factor);
-                    int scaledTop = scaleMargin(topMargin, factor);
-                    int scaledRight = scaleMargin(rightMargin, factor);
-                    int scaledBottom = scaleMargin(bottomMargin, factor);
+                    int scaledLeft = scaleMargin(leftMargin, spatialFactor);
+                    int scaledTop = scaleMargin(topMargin, spatialFactor);
+                    int scaledRight = scaleMargin(rightMargin, spatialFactor);
+                    int scaledBottom = scaleMargin(bottomMargin, spatialFactor);
                     layoutParamsChanged |= margins.leftMargin != scaledLeft
                             || margins.topMargin != scaledTop
                             || margins.rightMargin != scaledRight
@@ -216,7 +217,7 @@ public final class UiApplier {
             }
         }
 
-        private void applyText(TextView textView, float factor) {
+        private void applyText(TextView textView, float factor, float spatialFactor) {
             if (textSizePx > 0.0f) {
                 float scaledTextSize = textSizePx * factor;
                 if (Float.compare(textView.getTextSize(), scaledTextSize) != 0) {
@@ -254,7 +255,7 @@ public final class UiApplier {
                     compoundDrawableSizes.put(ownedDrawable, size);
                 }
                 ownedDrawable.setBounds(0, 0,
-                        scale(size.width, factor), scale(size.height, factor));
+                        scale(size.width, spatialFactor), scale(size.height, spatialFactor));
                 scaled[index] = ownedDrawable;
             }
             textView.setCompoundDrawablesRelative(scaled[0], scaled[1], scaled[2], scaled[3]);
@@ -264,11 +265,11 @@ public final class UiApplier {
                     DrawableSize size = compoundDrawableSizes.get(drawable);
                     if (size != null) {
                         drawable.setBounds(0, 0,
-                                scale(size.width, factor), scale(size.height, factor));
+                                scale(size.width, spatialFactor), scale(size.height, spatialFactor));
                     }
                 }
             }
-            int scaledDrawablePadding = scale(drawablePadding, factor);
+            int scaledDrawablePadding = scale(drawablePadding, spatialFactor);
             if (textView.getCompoundDrawablePadding() != scaledDrawablePadding) {
                 textView.setCompoundDrawablePadding(scaledDrawablePadding);
             }

@@ -8,9 +8,9 @@
     <LinearLayout
         android:orientation="vertical"
         android:id="@+id/category_panel"
-        android:layout_width="231dp"
+        android:layout_width="wrap_content"
         android:layout_height="match_parent"
-        android:paddingEnd="8dp">
+        android:paddingEnd="9dp">
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/category_list"
             android:nextFocusRight="@+id/torrent_list"
@@ -36,8 +36,6 @@
                 android:textColorHint="#90a4ae"
                 android:id="@+id/search_input"
                 android:background="@drawable/bg_tv_list_item"
-                android:paddingLeft="16dp"
-                android:paddingRight="16dp"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:hint="@string/search_hint"
@@ -46,25 +44,26 @@
                 android:inputType="text"
                 android:imeOptions="actionSearch"
                 android:completionThreshold="0"
-                android:paddingHorizontal="16dp"/>
+                android:paddingHorizontal="9dp"/>
             <ImageButton
                 android:id="@+id/voice_search_button"
                 android:background="@drawable/bg_tv_list_item"
-                android:padding="14dp"
+                android:padding="9dp"
                 android:focusable="true"
                 android:layout_width="58dp"
                 android:layout_height="match_parent"
                 android:src="@drawable/ic_mic"
                 android:scaleType="fitCenter"
                 android:contentDescription="@string/voice_search"
-                android:layout_marginStart="8dp"/>
+                android:layout_marginStart="3dp"/>
             <Button
                 android:textSize="15sp"
                 android:id="@+id/search_button"
                 android:layout_width="150dp"
                 android:layout_height="match_parent"
+                android:paddingHorizontal="9dp"
                 android:text="@string/search_action"
-                android:layout_marginStart="8dp"/>
+                android:layout_marginStart="3dp"/>
         </LinearLayout>
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/torrent_list"

@@ -5,7 +5,7 @@
     android:layout_height="match_parent">
     <LinearLayout
         android:orientation="horizontal"
-        android:padding="24dp"
+        android:padding="12dp"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
         <FrameLayout
@@ -50,13 +50,14 @@
                     android:focusable="true"
                     android:layout_width="210dp"
                     android:layout_height="match_parent"
+                    android:paddingHorizontal="9dp"
                     android:text="@string/watch"
                     android:backgroundTint="@null"/>
                 <ImageButton
                     android:enabled="false"
                     android:id="@+id/favorite_button"
                     android:background="@drawable/bg_watch_button"
-                    android:padding="12dp"
+                    android:padding="9dp"
                     android:focusable="true"
                     android:layout_width="52dp"
                     android:layout_height="match_parent"
@@ -65,7 +66,7 @@
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_watch_later"
                     android:contentDescription="@string/add_favorite"
-                    android:layout_marginStart="10dp"
+                    android:layout_marginStart="3dp"
                     android:backgroundTint="@null"/>
             </LinearLayout>
             <ScrollView
