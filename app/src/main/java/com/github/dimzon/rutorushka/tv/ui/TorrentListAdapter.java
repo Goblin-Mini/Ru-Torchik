@@ -10,7 +10,6 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.github.dimzon.rutorushka.tv.R;
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
 import com.github.dimzon.rutorushka.tv.data.TorrentJsonCodec;
 import com.github.dimzon.rutorushka.tv.databinding.ItemTorrentRowBinding;
@@ -72,10 +71,8 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentLi
         void bind(TorrentItem item) {
             binding.torrentTitle.setText(item.getTitle());
             binding.torrentSize.setText(item.getSize());
-            binding.torrentSeeds.setText(itemView.getContext().getString(
-                    R.string.seed_count, item.getSeeds()));
-            binding.torrentLeechers.setText(itemView.getContext().getString(
-                    R.string.leech_count, item.getLeechers()));
+            binding.torrentSeeds.setText(capCount(item.getSeeds()));
+            binding.torrentLeechers.setText(capCount(item.getLeechers()));
             bindFavorite(item);
             itemView.setOnClickListener(v -> clickListener.onItemClick(item));
             itemView.setOnKeyListener((v, keyCode, event) -> onRowKey(item, keyCode, event));
@@ -104,6 +101,18 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentLi
         void bindFavorite(TorrentItem item) {
             binding.torrentFavorite.setVisibility(
                     favoriteLookup.isFavorite(torrentIdOf(item)) ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    static String capCount(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String value = raw.trim();
+        try {
+            return String.valueOf(Math.max(0L, Math.min(999L, Long.parseLong(value))));
+        } catch (NumberFormatException ignored) {
+            return value;
         }
     }
 

@@ -84,8 +84,8 @@
     <string name="kinopoisk_rating">Рэйтынг Kinopoisk</string>
     <string name="rutor_rating">Ацэнка: %1$s</string>
     <string name="related_torrents">Звязаныя торэнты</string>
-    <string name="seed_count">S: %1$s</string>
-    <string name="leech_count">L: %1$s</string>
+    <string name="seed_label">S:</string>
+    <string name="leech_label">L:</string>
     <string name="watch">ГЛЯДЗЕЦЬ</string>
     <string name="torrserve_missing">Усталюйце TorrServe для прагляду!</string>
     <string name="network_error">Не ўдалося загрузіць даныя. Праверце падключэнне да інтэрнэту.</string>

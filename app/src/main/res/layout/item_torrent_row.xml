@@ -3,12 +3,12 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:background="@drawable/bg_tv_list_item"
-    android:padding="11dp"
+    android:padding="6dp"
     android:focusable="true"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="7dp"
-    android:minHeight="68dp">
+    android:layout_marginBottom="3dp"
+    android:minHeight="36dp">
     <TextView
         android:textSize="15sp"
         android:textColor="@android:color/white"
@@ -21,7 +21,7 @@
     <LinearLayout
         android:gravity="end|center_vertical"
         android:orientation="horizontal"
-        android:layout_width="112dp"
+        android:layout_width="84dp"
         android:layout_height="match_parent">
         <TextView
             android:textSize="17sp"
@@ -37,24 +37,58 @@
             android:textColor="#64b5f6"
             android:gravity="end"
             android:id="@+id/torrent_size"
-            android:layout_width="92dp"
+            android:layout_width="70dp"
             android:layout_height="wrap_content"
-            android:paddingStart="4dp"/>
+            android:paddingStart="2dp"/>
     </LinearLayout>
-    <TextView
-        android:textSize="13sp"
-        android:textColor="#66bb6a"
-        android:gravity="end"
-        android:id="@+id/torrent_seeds"
-        android:layout_width="58dp"
-        android:layout_height="wrap_content"
-        android:paddingStart="12dp"/>
-    <TextView
-        android:textSize="13sp"
-        android:textColor="#ef9a9a"
-        android:gravity="end"
-        android:id="@+id/torrent_leechers"
-        android:layout_width="58dp"
-        android:layout_height="wrap_content"
-        android:paddingStart="8dp"/>
+    <LinearLayout
+        android:orientation="vertical"
+        android:gravity="center_vertical"
+        android:layout_width="64dp"
+        android:layout_height="wrap_content">
+        <LinearLayout
+            android:id="@+id/torrent_seeds_row"
+            android:orientation="horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <TextView
+                android:text="@string/seed_label"
+                android:textSize="13sp"
+                android:textColor="#66bb6a"
+                android:gravity="start|center_vertical"
+                android:layout_width="18dp"
+                android:layout_height="wrap_content"/>
+            <TextView
+                android:id="@+id/torrent_seeds"
+                android:textSize="13sp"
+                android:textColor="#66bb6a"
+                android:gravity="end"
+                android:maxLines="1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"/>
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/torrent_leechers_row"
+            android:orientation="horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <TextView
+                android:text="@string/leech_label"
+                android:textSize="13sp"
+                android:textColor="#ef9a9a"
+                android:gravity="start|center_vertical"
+                android:layout_width="18dp"
+                android:layout_height="wrap_content"/>
+            <TextView
+                android:id="@+id/torrent_leechers"
+                android:textSize="13sp"
+                android:textColor="#ef9a9a"
+                android:gravity="end"
+                android:maxLines="1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"/>
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

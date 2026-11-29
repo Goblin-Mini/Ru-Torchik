@@ -501,9 +501,9 @@ public final class MainFragment extends Fragment {
         button.setFocusable(true);
         button.setClickable(true);
         button.setActivated(page == currentPage);
-        int horizontalPadding = Math.round(14.0f * density);
-        int verticalPadding = Math.round(5.0f * density);
-        int margin = Math.round(4.0f * density);
+        int horizontalPadding = Math.round(7.0f * density);
+        int verticalPadding = Math.round(3.0f * density);
+        int margin = Math.round(2.0f * density);
         button.setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding);
         button.setBackgroundResource(R.drawable.bg_tv_list_item);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(

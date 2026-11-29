@@ -8,8 +8,8 @@
     android:background="@drawable/bg_tv_list_item"
     android:focusable="true"
     android:layout_width="match_parent"
-    android:layout_height="54dp"
-    android:layout_marginBottom="6dp"
+    android:layout_height="36dp"
+    android:layout_marginBottom="3dp"
     android:maxLines="1"
-    android:paddingHorizontal="9dp"
+    android:paddingStart="9dp"
     android:drawablePadding="12dp"/>

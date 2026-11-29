@@ -84,8 +84,8 @@
     <string name="kinopoisk_rating">Рейтинг Кинопоиска</string>
     <string name="rutor_rating">Оценка: %1$s</string>
     <string name="related_torrents">Связанные раздачи</string>
-    <string name="seed_count">S: %1$s</string>
-    <string name="leech_count">L: %1$s</string>
+    <string name="seed_label">S:</string>
+    <string name="leech_label">L:</string>
     <string name="watch">СМОТРЕТЬ</string>
     <string name="torrserve_missing">Установите TorrServe для просмотра!</string>
     <string name="network_error">Не удалось загрузить данные. Проверьте подключение к интернету.</string>
