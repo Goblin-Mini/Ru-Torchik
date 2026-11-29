@@ -235,8 +235,9 @@ public final class DetailsActivity extends FullscreenActivity {
                     LayoutInflater.from(this), binding.relatedContainer, false);
             rowBinding.torrentTitle.setText(item.getTitle());
             rowBinding.torrentSize.setText(item.getSize());
-            rowBinding.torrentSeeds.setText(TorrentListAdapter.capCount(item.getSeeds()));
-            rowBinding.torrentLeechersRow.setVisibility(View.GONE);
+            rowBinding.torrentSeeds.setText(getString(
+                    R.string.seed_count, TorrentListAdapter.capCount(item.getSeeds())));
+            rowBinding.torrentLeechers.setVisibility(View.GONE);
             rowBinding.torrentFavorite.setVisibility(View.GONE);
             rowBinding.getRoot().setOnClickListener(v ->
                     loadDetails(item.getDetailUrl(), item.isFreeContent(), item));
