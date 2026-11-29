@@ -1,0 +1,369 @@
+package com.github.dimzon.rutorushka.tv.data;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import com.github.dimzon.rutorushka.tv.R;
+
+import org.json.JSONArray;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.Inet6Address;
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+/** Process-independent network preferences. Credentials are never logged. */
+public final class NetworkSettings {
+    private static final String FILE_NAME = "network_settings";
+    private static final String KEY_DNS_PROVIDER = "dns_provider";
+    private static final String KEY_CUSTOM_DNS_PRIMARY = "custom_dns_primary";
+    private static final String KEY_CUSTOM_DNS_SECONDARY = "custom_dns_secondary";
+    private static final String KEY_PROXY_TYPE = "proxy_type";
+    private static final String KEY_PROXY_HOST = "proxy_host";
+    private static final String KEY_PROXY_PORT = "proxy_port";
+    private static final String KEY_PROXY_USERNAME = "proxy_username";
+    private static final String KEY_PROXY_PASSWORD = "proxy_password";
+    private static final String KEY_PREFERRED_MIRROR = "preferred_mirror";
+    private static final String KEY_TRUST_ALL_TLS = "trust_all_tls";
+    private static final String AUTO_MIRROR = "auto";
+    private static volatile List<String> mirrorCache;
+
+    public enum DnsProvider {
+        SYSTEM, IPV4_FIRST, YANDEX, CLOUDFLARE, GOOGLE, QUAD9, CUSTOM
+    }
+
+    public enum ProxyType {
+        OFF, HTTP, SOCKS
+    }
+
+    /** Immutable snapshot of all settings used to construct a network client. */
+    public static final class Config {
+        public final DnsProvider dnsProvider;
+        public final String customDnsPrimary;
+        public final String customDnsSecondary;
+        public final ProxyType proxyType;
+        public final String proxyHost;
+        public final int proxyPort;
+        public final String proxyUsername;
+        public final String proxyPassword;
+        public final String preferredMirror;
+        public final boolean trustAllTls;
+
+        public Config() {
+            this(DnsProvider.SYSTEM, "", "", ProxyType.OFF, "", 8080, "", "",
+                    AUTO_MIRROR, false);
+        }
+
+        public Config(DnsProvider dnsProvider, String customDnsPrimary,
+                      String customDnsSecondary, ProxyType proxyType, String proxyHost,
+                      int proxyPort, String proxyUsername, String proxyPassword,
+                      String preferredMirror, boolean trustAllTls) {
+            this.dnsProvider = dnsProvider == null ? DnsProvider.SYSTEM : dnsProvider;
+            this.customDnsPrimary = emptyIfNull(customDnsPrimary);
+            this.customDnsSecondary = emptyIfNull(customDnsSecondary);
+            this.proxyType = proxyType == null ? ProxyType.OFF : proxyType;
+            this.proxyHost = emptyIfNull(proxyHost);
+            this.proxyPort = proxyPort;
+            this.proxyUsername = emptyIfNull(proxyUsername);
+            this.proxyPassword = emptyIfNull(proxyPassword);
+        this.preferredMirror = preferredMirror == null || preferredMirror.trim().isEmpty()
+                ? AUTO_MIRROR : preferredMirror.trim();
+            this.trustAllTls = trustAllTls;
+        }
+
+        public Builder toBuilder() {
+            return new Builder()
+                    .dnsProvider(dnsProvider)
+                    .customDnsPrimary(customDnsPrimary)
+                    .customDnsSecondary(customDnsSecondary)
+                    .proxyType(proxyType)
+                    .proxyHost(proxyHost)
+                    .proxyPort(proxyPort)
+                    .proxyUsername(proxyUsername)
+                    .proxyPassword(proxyPassword)
+                    .preferredMirror(preferredMirror)
+                    .trustAllTls(trustAllTls);
+        }
+    }
+
+    /** Convenience constructor for settings editors without exposing mutable Config fields. */
+    public static final class Builder {
+        private DnsProvider dnsProvider = DnsProvider.SYSTEM;
+        private String customDnsPrimary = "";
+        private String customDnsSecondary = "";
+        private ProxyType proxyType = ProxyType.OFF;
+        private String proxyHost = "";
+        private int proxyPort = 8080;
+        private String proxyUsername = "";
+        private String proxyPassword = "";
+        private String preferredMirror = AUTO_MIRROR;
+        private boolean trustAllTls;
+
+        public Builder dnsProvider(DnsProvider value) {
+            dnsProvider = value;
+            return this;
+        }
+
+        public Builder customDnsPrimary(String value) {
+            customDnsPrimary = value;
+            return this;
+        }
+
+        public Builder customDnsSecondary(String value) {
+            customDnsSecondary = value;
+            return this;
+        }
+
+        public Builder proxyType(ProxyType value) {
+            proxyType = value;
+            return this;
+        }
+
+        public Builder proxyHost(String value) {
+            proxyHost = value;
+            return this;
+        }
+
+        public Builder proxyPort(int value) {
+            proxyPort = value;
+            return this;
+        }
+
+        public Builder proxyUsername(String value) {
+            proxyUsername = value;
+            return this;
+        }
+
+        public Builder proxyPassword(String value) {
+            proxyPassword = value;
+            return this;
+        }
+
+        public Builder preferredMirror(String value) {
+            preferredMirror = value;
+            return this;
+        }
+
+        public Builder trustAllTls(boolean value) {
+            trustAllTls = value;
+            return this;
+        }
+
+        public Config build() {
+            return new Config(dnsProvider, customDnsPrimary, customDnsSecondary,
+                    proxyType, proxyHost, proxyPort, proxyUsername, proxyPassword,
+                    preferredMirror, trustAllTls);
+        }
+    }
+
+    private NetworkSettings() {
+    }
+
+    public static Config defaults() {
+        return new Config();
+    }
+
+    public static Config load(Context context) {
+        Context appContext = context.getApplicationContext();
+        SharedPreferences preferences = appContext.getSharedPreferences(
+                FILE_NAME, Context.MODE_PRIVATE);
+        return new Config(
+                enumValue(DnsProvider.class, preferences.getString(KEY_DNS_PROVIDER, null),
+                        DnsProvider.SYSTEM),
+                preferences.getString(KEY_CUSTOM_DNS_PRIMARY, ""),
+                preferences.getString(KEY_CUSTOM_DNS_SECONDARY, ""),
+                enumValue(ProxyType.class, preferences.getString(KEY_PROXY_TYPE, null),
+                        ProxyType.OFF),
+                preferences.getString(KEY_PROXY_HOST, ""),
+                preferences.getInt(KEY_PROXY_PORT, 8080),
+                preferences.getString(KEY_PROXY_USERNAME, ""),
+                preferences.getString(KEY_PROXY_PASSWORD, ""),
+                preferredMirrorValue(preferences.getString(KEY_PREFERRED_MIRROR, null)),
+                preferences.getBoolean(KEY_TRUST_ALL_TLS, false));
+    }
+
+    public static void save(Context context, Config config) {
+        String error = validate(config);
+        if (error != null) {
+            throw new IllegalArgumentException(error);
+        }
+        Context appContext = context.getApplicationContext();
+        appContext.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE).edit()
+                .putString(KEY_DNS_PROVIDER, config.dnsProvider.name())
+                .putString(KEY_CUSTOM_DNS_PRIMARY, config.customDnsPrimary)
+                .putString(KEY_CUSTOM_DNS_SECONDARY, config.customDnsSecondary)
+                .putString(KEY_PROXY_TYPE, config.proxyType.name())
+                .putString(KEY_PROXY_HOST, config.proxyHost)
+                .putInt(KEY_PROXY_PORT, config.proxyPort)
+                .putString(KEY_PROXY_USERNAME, config.proxyUsername)
+                .putString(KEY_PROXY_PASSWORD, config.proxyPassword)
+                .putString(KEY_PREFERRED_MIRROR, config.preferredMirror)
+                .putBoolean(KEY_TRUST_ALL_TLS, config.trustAllTls)
+                .apply();
+    }
+
+    /** Returns a Russian validation error, or null when the configuration is usable. */
+    public static String validate(Config config) {
+        if (config == null) {
+            return "Настройки сети не заданы";
+        }
+        if (config.dnsProvider == null) {
+            return "Не выбран провайдер DNS";
+        }
+        if (config.proxyType == null) {
+            return "Не выбран тип прокси";
+        }
+        if (config.preferredMirror == null) {
+            return "Не выбрано предпочтительное зеркало";
+        }
+        if (config.dnsProvider == DnsProvider.CUSTOM) {
+            if (!isIpLiteral(config.customDnsPrimary)) {
+                return "Укажите корректный основной IP-адрес DNS";
+            }
+            if (!config.customDnsSecondary.trim().isEmpty()
+                    && !isIpLiteral(config.customDnsSecondary)) {
+                return "Укажите корректный запасной IP-адрес DNS";
+            }
+        }
+        boolean hasUsername = !config.proxyUsername.trim().isEmpty();
+        boolean hasPassword = !config.proxyPassword.isEmpty();
+        if (hasUsername != hasPassword) {
+            return "Укажите имя пользователя и пароль прокси";
+        }
+        if (config.proxyType != ProxyType.OFF) {
+            String host = config.proxyHost.trim();
+            if (host.isEmpty()) {
+                return "Укажите адрес прокси-сервера";
+            }
+            if (host.contains("://") || host.contains("/")
+                    || host.matches(".*\\s.*")) {
+                return "Адрес прокси должен быть именем хоста или IP-адресом без схемы и пути";
+            }
+            if (config.proxyPort < 1 || config.proxyPort > 65535) {
+                return "Порт прокси должен быть от 1 до 65535";
+            }
+        }
+        return null;
+    }
+
+    private static boolean isIpLiteral(String value) {
+        if (value == null) {
+            return false;
+        }
+        String address = value.trim();
+        if (address.isEmpty() || !address.equals(value) || address.indexOf('%') >= 0) {
+            return false;
+        }
+        if (address.indexOf(':') < 0) {
+            String[] parts = address.split("\\.", -1);
+            if (parts.length != 4) {
+                return false;
+            }
+            for (String part : parts) {
+                if (!isDecimal(part)) {
+                    return false;
+                }
+                int number = Integer.parseInt(part);
+                if (number < 0 || number > 255) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        try {
+            InetAddress parsed = InetAddress.getByName(address);
+            return parsed instanceof Inet6Address;
+        } catch (Exception exception) {
+            return false;
+        }
+    }
+
+    private static boolean isDecimal(String value) {
+        if (value.isEmpty()) {
+            return false;
+        }
+        for (int index = 0; index < value.length(); index++) {
+            char character = value.charAt(index);
+            if (character < '0' || character > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static List<String> mirrors(Context context) {
+        List<String> cached = mirrorCache;
+        if (cached != null) {
+            return cached;
+        }
+        synchronized (NetworkSettings.class) {
+            if (mirrorCache == null) {
+                List<String> loaded = new ArrayList<>();
+                try (InputStream input = context.getResources().openRawResource(R.raw.mirrors);
+                     BufferedReader reader = new BufferedReader(
+                             new InputStreamReader(input, StandardCharsets.UTF_8))) {
+                    StringBuilder json = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        json.append(line);
+                    }
+                    JSONArray array = new JSONArray(json.toString());
+                    for (int index = 0; index < array.length(); index++) {
+                        String value = array.optString(index, "").trim();
+                        if (!value.isEmpty() && !loaded.contains(value)) {
+                            loaded.add(value);
+                        }
+                    }
+                } catch (Exception exception) {
+                    loaded.clear();
+                    loaded.add(AUTO_MIRROR);
+                    loaded.addAll(Arrays.asList("https://rutor.info", "http://rutor.info",
+                            "https://rutor.is", "http://rutor.is", "http://rutor.lib"));
+                }
+                mirrorCache = Collections.unmodifiableList(loaded);
+            }
+            return mirrorCache;
+        }
+    }
+
+    private static String preferredMirrorValue(String value) {
+        if (value == null || value.trim().isEmpty()) {
+            return AUTO_MIRROR;
+        }
+        String normalized = value.trim();
+        String upper = normalized.toUpperCase(Locale.US);
+        if ("RUTOR_INFO".equals(upper)) {
+            return "https://rutor.info";
+        }
+        if ("RUTOR_IS".equals(upper)) {
+            return "https://rutor.is";
+        }
+        if ("RUTOR_LIB".equals(upper)) {
+            return "http://rutor.lib";
+        }
+        return normalized;
+    }
+
+    private static <T extends Enum<T>> T enumValue(Class<T> type, String value,
+                                                   T fallback) {
+        if (value == null) {
+            return fallback;
+        }
+        try {
+            return Enum.valueOf(type, value.trim().toUpperCase(Locale.US));
+        } catch (IllegalArgumentException exception) {
+            return fallback;
+        }
+    }
+
+    private static String emptyIfNull(String value) {
+        return value == null ? "" : value;
+    }
+}

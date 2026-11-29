@@ -1,10 +1,10 @@
 package com.github.dimzon.rutorushka.tv.ui;
 
-import android.app.Dialog;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -25,6 +25,13 @@ public abstract class FullscreenActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         applyFullscreen(getWindow());
+        UiApplier.INSTANCE.refreshAll();
+    }
+
+    @Override
+    protected void onPostCreate(Bundle savedInstanceState) {
+        super.onPostCreate(savedInstanceState);
+        installAppearanceContent();
     }
 
     @Override
@@ -32,25 +39,47 @@ public abstract class FullscreenActivity extends AppCompatActivity {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
             applyFullscreen(getWindow());
+            UiApplier.INSTANCE.refreshAll();
         }
     }
 
     @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ESCAPE) {
-            KeyEvent backEvent = new KeyEvent(
-                    event.getDownTime(),
-                    event.getEventTime(),
-                    event.getAction(),
-                    KeyEvent.KEYCODE_BACK,
-                    event.getRepeatCount(),
-                    event.getMetaState(),
-                    event.getDeviceId(),
-                    event.getSource(),
-                    event.getFlags());
-            return super.dispatchKeyEvent(backEvent);
+    public void setContentView(int layoutResID) {
+        super.setContentView(layoutResID);
+        installAppearanceContent();
+    }
+
+    @Override
+    public void setContentView(View view) {
+        super.setContentView(view);
+        installAppearanceContent();
+    }
+
+    @Override
+    public void setContentView(View view, ViewGroup.LayoutParams params) {
+        super.setContentView(view, params);
+        installAppearanceContent();
+    }
+
+    private void installAppearanceContent() {
+        ViewGroup content = findViewById(android.R.id.content);
+        if (content == null || content.getChildCount() == 0) {
+            return;
         }
-        return super.dispatchKeyEvent(event);
+        View root = content.getChildAt(0);
+        UiApplier.INSTANCE.bind(root);
+        root.post(UiApplier.INSTANCE::refreshAll);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event == null || event.getKeyCode() != KeyEvent.KEYCODE_ESCAPE) {
+            return super.dispatchKeyEvent(event);
+        }
+        if (event.getAction() == KeyEvent.ACTION_UP) {
+            getOnBackPressedDispatcher().onBackPressed();
+        }
+        return true;
     }
 
     /** Applies sticky immersive mode to an activity or dialog window. */
@@ -92,19 +121,4 @@ public abstract class FullscreenActivity extends AppCompatActivity {
         }
     }
 
-    /** Makes ESC behave like Back while a dialog window has focus. */
-    public static void bindEscapeToBack(Dialog dialog) {
-        if (dialog == null) {
-            return;
-        }
-        dialog.setOnKeyListener((ignored, keyCode, event) -> {
-            if (keyCode != KeyEvent.KEYCODE_ESCAPE) {
-                return false;
-            }
-            if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                dialog.dismiss();
-            }
-            return true;
-        });
-    }
 }

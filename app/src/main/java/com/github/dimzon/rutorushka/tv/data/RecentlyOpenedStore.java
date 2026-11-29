@@ -1,43 +1,28 @@
 package com.github.dimzon.rutorushka.tv.data;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-
-/** Bounded list of recently opened torrent detail pages. */
+/** Bounded SQLite-backed list of recently opened torrent pages. */
 public class RecentlyOpenedStore extends HomeTorrentItemsStore {
-    public static final int MAX_ITEMS = 50;
-    private static final String PREFS_NAME = "recently_opened";
+    public static final int MAX_ITEMS = 1000;
 
     public RecentlyOpenedStore(Context context) {
-        super(context, PREFS_NAME);
+        this(TorrentStoreRepository.getInstance(context));
     }
 
-    RecentlyOpenedStore(SharedPreferences preferences) {
-        super(preferences, KEY_ITEMS);
+    RecentlyOpenedStore(TorrentStoreRepository repository) {
+        super(repository, TorrentStoreRepository.RECENTLY_OPENED);
     }
 
-    public synchronized void add(TorrentItem item) {
-        Objects.requireNonNull(item, "item");
-        if (!hasUrl(item)) {
+    public void add(TorrentItem item) {
+        if (item == null) {
             return;
         }
-        List<TorrentItem> current = new ArrayList<TorrentItem>();
-        for (TorrentItem existing : items()) {
-            if (!existing.getDetailUrl().equals(item.getDetailUrl())) {
-                current.add(existing);
-            }
+        try {
+            long torrentId = TorrentJsonCodec.extractTorrentId(item.getDetailUrl());
+            repository.add(TorrentStoreRepository.RECENTLY_OPENED, torrentId, item, MAX_ITEMS);
+        } catch (IllegalArgumentException ignored) {
+            // Invalid entries are not persisted.
         }
-        current.add(0, item);
-        save(capped(current, MAX_ITEMS));
-    }
-
-    @Override
-    public synchronized void replace(List<TorrentItem> items) {
-        Objects.requireNonNull(items, "items");
-        save(capped(items, MAX_ITEMS));
     }
 }

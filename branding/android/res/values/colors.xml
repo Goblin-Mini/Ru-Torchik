@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Цвета бренда РУ-ТОРЧИК для Android-приложения. -->
+<resources>
+    <color name="brand_bg_deep">#120508</color>
+    <color name="brand_bg">#5A0308</color>
+    <color name="brand_gold">#FFD24A</color>
+    <color name="brand_gold_light">#FFF0A8</color>
+    <color name="brand_cream">#FFF3D6</color>
+    <color name="brand_red">#D4131B</color>
+    <color name="ic_launcher_background">#5A0308</color>
+</resources>

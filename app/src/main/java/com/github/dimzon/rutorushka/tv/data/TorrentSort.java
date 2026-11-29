@@ -6,7 +6,8 @@ import java.util.Locale;
 public enum TorrentSort {
     NEWEST(0),
     SEEDERS(2),
-    LEECHERS(4);
+    LEECHERS(4),
+    SIZE(-1);
 
     private final int routeValue;
 

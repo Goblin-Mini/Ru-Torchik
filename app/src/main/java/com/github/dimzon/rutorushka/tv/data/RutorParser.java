@@ -8,13 +8,21 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
+import okhttp3.MediaType;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -31,6 +39,8 @@ public class RutorParser {
     private static boolean directSourceResolved;
 
     private static final Pattern DETAIL_ID_PATTERN = Pattern.compile("/torrent/(\\d+)");
+    private static final Pattern SIZE_PATTERN = Pattern.compile(
+            "^\\s*([0-9]+(?:[.,][0-9]+)?)\\s*([KMGT]?)B\\s*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern RATING_PATTERN = Pattern.compile(
             "^\\s*([0-9.,]+\\s+из\\s+10)\\s*\\(\\s*(\\d+\\s+(?:голосов|голоса|голос))",
             Pattern.CASE_INSENSITIVE);
@@ -56,7 +66,7 @@ public class RutorParser {
     }
 
     public List<TorrentItem> getMainList(int page, TorrentSort sort) throws IOException {
-        return loadList(buildMainPath(page, sort), "Ошибка загрузки");
+        return loadList(buildMainPath(page, sort), "Ошибка загрузки", sort);
     }
 
     public List<TorrentItem> getCategoryList(int categoryId) throws IOException {
@@ -66,7 +76,7 @@ public class RutorParser {
     public List<TorrentItem> getCategoryList(int page, int categoryId, TorrentSort sort)
             throws IOException {
         return loadList(buildCategoryPath(page, categoryId, sort),
-                "Ошибка загрузки категории");
+                "Ошибка загрузки категории", sort);
     }
 
     public List<TorrentItem> searchTorrents(String query) throws IOException {
@@ -75,7 +85,7 @@ public class RutorParser {
 
     public List<TorrentItem> searchTorrents(String query, int page, TorrentSort sort)
             throws IOException {
-        return loadList(buildSearchPath(page, query, sort), "Ошибка поиска");
+        return loadList(buildSearchPath(page, query, sort), "Ошибка поиска", sort);
     }
 
     public TorrentDetails getDetails(String detailUrl) throws IOException {
@@ -159,7 +169,8 @@ public class RutorParser {
             Element description = contentCell.clone();
             description.select("script, style, textarea, .hidewrap, img").remove();
             String html = removeEmptyReleaseCreditLines(description.html()).trim();
-            details.setDescription(html.isEmpty() ? "Нет описания" : html);
+            details.setDescription(html.isEmpty() ? "Нет описания"
+                    : sanitizeDescriptionHtml(html));
         } else {
             details.setDescription("Нет описания");
         }
@@ -205,6 +216,46 @@ public class RutorParser {
         }
         details.setKinopoiskPosterUrl(kinopoiskPosterUrl);
         return details;
+    }
+
+    /** Removes remote typography overrides while preserving description markup and content. */
+    public static String sanitizeDescriptionHtml(String html) {
+        if (html == null || html.isEmpty()) {
+            return "";
+        }
+        Element body = Jsoup.parseBodyFragment(html).body();
+        for (Element element : body.getAllElements()) {
+            element.removeAttr("face");
+            if (element.hasAttr("style")) {
+                String sanitized = withoutFontDeclarations(element.attr("style"));
+                if (sanitized.isEmpty()) {
+                    element.removeAttr("style");
+                } else {
+                    element.attr("style", sanitized);
+                }
+            }
+        }
+        body.select("font, big, small").unwrap();
+        return body.html();
+    }
+
+    private static String withoutFontDeclarations(String style) {
+        StringBuilder result = new StringBuilder();
+        for (String declaration : style.split(";")) {
+            int separator = declaration.indexOf(':');
+            if (separator < 0) {
+                continue;
+            }
+            String property = declaration.substring(0, separator).trim().toLowerCase(Locale.US);
+            if (property.startsWith("font")) {
+                continue;
+            }
+            if (result.length() > 0) {
+                result.append(';');
+            }
+            result.append(declaration.trim());
+        }
+        return result.toString();
     }
 
     public static boolean isRutorCatalogDocument(Document document) {
@@ -284,22 +335,41 @@ public class RutorParser {
     }
 
     static Document connect(String url, String referrer, int timeoutMs) throws IOException {
-        return Jsoup.connect(url)
-                .userAgent(Constants.USER_AGENT)
-                .referrer(referrer)
-                .timeout(timeoutMs)
-                .followRedirects(true)
+        Request.Builder request = new Request.Builder()
+                .url(url)
+                .header("User-Agent", Constants.USER_AGENT)
                 .get();
+        if (referrer != null && !referrer.trim().isEmpty()) {
+            request.header("Referer", referrer);
+        }
+        try (Response response = NetworkClient.getInstance().newCall(
+                request.build(), timeoutMs).execute()) {
+            if (!response.isSuccessful()) {
+                throw new IOException("HTTP " + response.code());
+            }
+            ResponseBody body = response.body();
+            if (body == null) {
+                throw new IOException("Пустой ответ сервера");
+            }
+            MediaType contentType = body.contentType();
+            java.nio.charset.Charset responseCharset = contentType == null
+                    ? null : contentType.charset();
+            String charset = responseCharset == null ? null : responseCharset.name();
+            InputStream input = body.byteStream();
+            return Jsoup.parse(input, charset, response.request().url().toString());
+        }
     }
 
-    private List<TorrentItem> loadList(String path, String errorPrefix) throws IOException {
+    private List<TorrentItem> loadList(String path, String errorPrefix, TorrentSort sort)
+            throws IOException {
         IOException lastError = null;
         String baseUrl = resolveDirectBaseUrl();
         while (baseUrl != null) {
             try {
                 Document document = connect(baseUrl + path, baseUrl,
                         Constants.DIRECT_TIMEOUT_MS);
-                return parseList(document, baseUrl);
+                List<TorrentItem> items = parseList(document, baseUrl);
+                return sort == TorrentSort.SIZE ? sortBySize(items) : items;
             } catch (Exception exception) {
                 lastError = asIOException(exception);
                 forgetDirectSource(baseUrl);
@@ -307,6 +377,55 @@ public class RutorParser {
             }
         }
         throw unavailable(lastError, errorPrefix);
+    }
+
+    static List<TorrentItem> sortBySize(List<TorrentItem> items) {
+        Collections.sort(items, (first, second) -> Long.compare(
+                approximateSizeBytes(second.getSize()), approximateSizeBytes(first.getSize())));
+        return items;
+    }
+
+    static long approximateSizeBytes(String value) {
+        if (value == null) {
+            return 0L;
+        }
+        Matcher matcher = SIZE_PATTERN.matcher(value);
+        if (!matcher.matches()) {
+            return 0L;
+        }
+        try {
+            double amount = Double.parseDouble(matcher.group(1).replace(',', '.'));
+            String unit = matcher.group(2).toUpperCase(Locale.US);
+            double multiplier;
+            switch (unit) {
+                case "K":
+                    multiplier = 1024d;
+                    break;
+                case "M":
+                    multiplier = 1024d * 1024d;
+                    break;
+                case "G":
+                    multiplier = 1024d * 1024d * 1024d;
+                    break;
+                case "T":
+                    multiplier = 1024d * 1024d * 1024d * 1024d;
+                    break;
+                default:
+                    multiplier = 1d;
+                    break;
+            }
+            return Math.max(0L, Math.round(amount * multiplier));
+        } catch (NumberFormatException exception) {
+            return 0L;
+        }
+    }
+
+    public static void resetSourceSelection() {
+        synchronized (DIRECT_SOURCE_LOCK) {
+            UNAVAILABLE_DIRECT_BASE_URLS.clear();
+            selectedDirectBaseUrl = null;
+            directSourceResolved = false;
+        }
     }
 
     private static String resolveDirectBaseUrl() {
@@ -320,7 +439,7 @@ public class RutorParser {
                 directSourceResolved = false;
             }
             selectedDirectBaseUrl = null;
-            for (String baseUrl : Constants.DIRECT_BASES) {
+            for (String baseUrl : orderedDirectBases(NetworkClient.getInstance().currentConfig())) {
                 if (UNAVAILABLE_DIRECT_BASE_URLS.contains(baseUrl)) {
                     continue;
                 }
@@ -333,6 +452,31 @@ public class RutorParser {
             }
             directSourceResolved = true;
             return selectedDirectBaseUrl;
+        }
+    }
+
+    static List<String> orderedDirectBases(NetworkSettings.Config config) {
+        String preferredBase = config == null ? "auto" : config.preferredMirror;
+        if (preferredBase == null || "auto".equalsIgnoreCase(preferredBase)) {
+            return Constants.DIRECT_BASES;
+        }
+        if (preferredBase == null || !Constants.DIRECT_BASES.contains(preferredBase)) {
+            return Constants.DIRECT_BASES;
+        }
+        List<String> ordered = new ArrayList<String>();
+        ordered.add(preferredBase);
+        for (String baseUrl : Constants.DIRECT_BASES) {
+            if (!preferredBase.equals(baseUrl)) {
+                ordered.add(baseUrl);
+            }
+        }
+        return ordered;
+    }
+
+    public static String getSelectedBaseUrl() {
+        synchronized (DIRECT_SOURCE_LOCK) {
+            return selectedDirectBaseUrl != null
+                    ? selectedDirectBaseUrl : FALLBACK_BASE_URL;
         }
     }
 
@@ -485,7 +629,9 @@ public class RutorParser {
     }
 
     private static int routeValue(TorrentSort sort) {
-        return (sort == null ? TorrentSort.SEEDERS : sort).getRouteValue();
+        TorrentSort effective = sort == null ? TorrentSort.SEEDERS : sort;
+        return effective == TorrentSort.SIZE ? TorrentSort.NEWEST.getRouteValue()
+                : effective.getRouteValue();
     }
 
     private static String trimTrailingSlash(String value) {

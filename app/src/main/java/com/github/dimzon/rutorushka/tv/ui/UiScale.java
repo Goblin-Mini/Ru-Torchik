@@ -1,68 +1,69 @@
 package com.github.dimzon.rutorushka.tv.ui;
 
-public enum UiScale {
-    LEVEL_1(1.0f, 16.0f, 54.0f, 231.0f, 16.0f, 13.0f, 68.0f, 11.0f, 7.0f),
-    LEVEL_2(0.875f, 14.0f, 48.0f, 205.0f, 14.0f, 12.0f, 58.0f, 8.0f, 5.0f),
-    LEVEL_3(0.75f, 12.5f, 42.0f, 185.0f, 12.5f, 11.0f, 50.0f, 6.0f, 4.0f),
-    LEVEL_4(0.625f, 11.0f, 36.0f, 165.0f, 11.0f, 9.5f, 42.0f, 4.0f, 3.0f);
+/** Continuous interface scale expressed as a percentage of the 100% baseline. */
+public final class UiScale {
+    public static final int MIN_PERCENT = 50;
+    public static final int MAX_PERCENT = 200;
+    public static final int DEFAULT_PERCENT = 100;
+    public static final UiScale DEFAULT = fromPercent(DEFAULT_PERCENT);
 
-    private final float factor;
-    private final float categoryTextSp;
-    private final float categoryHeightDp;
-    private final float categoryWidthDp;
-    private final float torrentTitleSp;
-    private final float torrentMetaSp;
-    private final float torrentMinHeightDp;
-    private final float torrentPaddingDp;
-    private final float torrentMarginDp;
+    private final int percent;
 
-    UiScale(float factor, float categoryTextSp, float categoryHeightDp,
-            float categoryWidthDp, float torrentTitleSp, float torrentMetaSp,
-            float torrentMinHeightDp, float torrentPaddingDp, float torrentMarginDp) {
-        this.factor = factor;
-        this.categoryTextSp = categoryTextSp;
-        this.categoryHeightDp = categoryHeightDp;
-        this.categoryWidthDp = categoryWidthDp;
-        this.torrentTitleSp = torrentTitleSp;
-        this.torrentMetaSp = torrentMetaSp;
-        this.torrentMinHeightDp = torrentMinHeightDp;
-        this.torrentPaddingDp = torrentPaddingDp;
-        this.torrentMarginDp = torrentMarginDp;
+    private UiScale(int percent) {
+        this.percent = Math.max(MIN_PERCENT, Math.min(MAX_PERCENT, percent));
+    }
+
+    public static UiScale fromPercent(int percent) {
+        return new UiScale(percent);
+    }
+
+    public int getPercent() {
+        return percent;
     }
 
     public float getFactor() {
-        return factor;
+        return percent / 100.0f;
     }
 
     public float getCategoryTextSp() {
-        return categoryTextSp;
+        return 16.0f * getFactor();
     }
 
     public float getCategoryHeightDp() {
-        return categoryHeightDp;
+        return 54.0f * getFactor();
     }
 
     public float getCategoryWidthDp() {
-        return categoryWidthDp;
+        return 231.0f * getFactor();
     }
 
     public float getTorrentTitleSp() {
-        return torrentTitleSp;
+        return 16.0f * getFactor();
     }
 
     public float getTorrentMetaSp() {
-        return torrentMetaSp;
+        return 13.0f * getFactor();
     }
 
     public float getTorrentMinHeightDp() {
-        return torrentMinHeightDp;
+        return 68.0f * getFactor();
     }
 
     public float getTorrentPaddingDp() {
-        return torrentPaddingDp;
+        return 11.0f * getFactor();
     }
 
     public float getTorrentMarginDp() {
-        return torrentMarginDp;
+        return 7.0f * getFactor();
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof UiScale && percent == ((UiScale) other).percent;
+    }
+
+    @Override
+    public int hashCode() {
+        return percent;
     }
 }

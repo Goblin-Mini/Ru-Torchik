@@ -15,7 +15,6 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.core.text.HtmlCompat;
 
 import com.bumptech.glide.Glide;
@@ -28,6 +27,7 @@ import com.bumptech.glide.request.RequestOptions;
 import com.bumptech.glide.request.target.Target;
 import com.github.dimzon.rutorushka.tv.R;
 import com.github.dimzon.rutorushka.tv.data.FavoritesStore;
+import com.github.dimzon.rutorushka.tv.data.NetworkClient;
 import com.github.dimzon.rutorushka.tv.tv.HomeChannelsManager;
 import com.github.dimzon.rutorushka.tv.data.RutorParser;
 import com.github.dimzon.rutorushka.tv.data.TorrentDetails;
@@ -37,8 +37,9 @@ import com.github.dimzon.rutorushka.tv.databinding.ActivityDetailsBinding;
 import com.github.dimzon.rutorushka.tv.databinding.ItemTorrentRowBinding;
 import com.github.dimzon.rutorushka.tv.utils.Constants;
 
-import java.net.HttpURLConnection;
-import java.net.URL;
+import okhttp3.Request;
+import okhttp3.Response;
+
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -65,7 +66,11 @@ public final class DetailsActivity extends FullscreenActivity {
     private HomeChannelsManager homeChannelsManager;
     private TorrentItem currentItem;
     private TorrentDetails currentDetails;
-    private UiScale uiScale = UiScale.LEVEL_1;
+    private final AppearanceState.Listener appearanceListener = (scale, fontType) -> {
+        if (binding != null && !isFinishing() && !isDestroyed()) {
+            UiApplier.INSTANCE.refreshAll();
+        }
+    };
     private int loadGeneration;
 
     @Override
@@ -78,8 +83,6 @@ public final class DetailsActivity extends FullscreenActivity {
             getSupportActionBar().hide();
         }
 
-        uiScale = UiScaleStore.INSTANCE.load(this);
-        applyUiScale();
         favoritesStore = new FavoritesStore(this);
         watchHistoryStore = new WatchHistoryStore(this);
         homeChannelsManager = new HomeChannelsManager(this);
@@ -177,19 +180,27 @@ public final class DetailsActivity extends FullscreenActivity {
         currentItem = item;
         currentDetails = details;
 
-        favoritesStore.updateIfPresent(item);
+        if (favoritesStore.contains(item)) {
+            favoritesStore.updateIfPresent(item);
+        }
         updateFavoriteButton();
         binding.favoriteButton.setEnabled(true);
         binding.detailsTitle.setText(details.getTitle());
-        binding.detailsDescription.setText(HtmlCompat.fromHtml(details.getDescription(),
+        binding.detailsDescription.setText(HtmlCompat.fromHtml(
+                RutorParser.sanitizeDescriptionHtml(details.getDescription()),
                 HtmlCompat.FROM_HTML_MODE_COMPACT));
+        UiApplier.INSTANCE.bind(binding.detailsDescription);
         renderRatings(details.getKinopoiskBadgeUrl(), details.getRating(), url);
         renderRelatedTorrents(details.getRelatedTorrents());
         loadPoster(details.getPosterUrl(), details.getKinopoiskPosterUrl(), url, generation);
 
         boolean hasMagnet = !TextUtils.isEmpty(details.getMagnetUrl());
         binding.watchButton.setEnabled(hasMagnet);
-        binding.watchButton.requestFocus();
+        if (binding.watchButton.isEnabled()) {
+            binding.watchButton.requestFocus();
+        } else if (binding.favoriteButton.isEnabled()) {
+            binding.favoriteButton.requestFocus();
+        }
     }
 
     private void postDetailsError(int generation, Exception exception) {
@@ -203,6 +214,7 @@ public final class DetailsActivity extends FullscreenActivity {
                     ? getString(R.string.network_error) : message, Toast.LENGTH_LONG);
             if (currentItem != null) {
                 binding.favoriteButton.setEnabled(true);
+                binding.favoriteButton.requestFocus();
             }
         });
     }
@@ -221,7 +233,6 @@ public final class DetailsActivity extends FullscreenActivity {
         for (TorrentItem item : items) {
             ItemTorrentRowBinding rowBinding = ItemTorrentRowBinding.inflate(
                     LayoutInflater.from(this), binding.relatedContainer, false);
-            TorrentListAdapter.applyTorrentRowScale(rowBinding.getRoot(), uiScale);
             rowBinding.torrentTitle.setText(item.getTitle());
             rowBinding.torrentSize.setText(item.getSize());
             rowBinding.torrentSeeds.setText(getString(R.string.seed_count, item.getSeeds()));
@@ -230,6 +241,7 @@ public final class DetailsActivity extends FullscreenActivity {
             rowBinding.getRoot().setOnClickListener(v ->
                     loadDetails(item.getDetailUrl(), item.isFreeContent(), item));
             binding.relatedContainer.addView(rowBinding.getRoot());
+            UiApplier.INSTANCE.bind(rowBinding.getRoot());
         }
     }
 
@@ -281,16 +293,6 @@ public final class DetailsActivity extends FullscreenActivity {
         return Math.max(1, Math.round(Math.max(1, binding.detailsScroll.getHeight()) * 0.45f));
     }
 
-    private void applyUiScale() {
-        float factor = uiScale.getFactor();
-        binding.detailsTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 24.0f * factor);
-        binding.watchButton.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14.0f * factor);
-        binding.favoriteButton.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 26.0f * factor);
-        binding.detailsDescription.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16.0f * factor);
-        binding.rutorRating.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17.0f * factor);
-        binding.relatedTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20.0f * factor);
-    }
-
     private void toggleFavorite() {
         if (currentItem == null) {
             return;
@@ -306,10 +308,10 @@ public final class DetailsActivity extends FullscreenActivity {
         if (currentItem == null) {
             return;
         }
-        boolean favorite = favoritesStore.urls().contains(currentItem.getDetailUrl());
-        binding.favoriteButton.setText(favorite ? "★" : "☆");
-        binding.favoriteButton.setTextColor(ContextCompat.getColor(this,
-                favorite ? android.R.color.holo_green_light : android.R.color.white));
+        boolean favorite = favoritesStore.contains(currentItem);
+        binding.favoriteButton.setActivated(favorite);
+        binding.favoriteButton.setImageResource(favorite
+                ? R.drawable.ic_watch_later_remove : R.drawable.ic_watch_later_add);
         binding.favoriteButton.setContentDescription(getString(
                 favorite ? R.string.remove_favorite : R.string.add_favorite));
     }
@@ -452,18 +454,17 @@ public final class DetailsActivity extends FullscreenActivity {
     }
 
     private boolean isUsableKinopoiskPoster(String posterUrl, String detailUrl) {
-        HttpURLConnection connection = null;
-        try {
-            connection = (HttpURLConnection) new URL(posterUrl).openConnection();
-            connection.setInstanceFollowRedirects(true);
-            connection.setRequestMethod("HEAD");
-            connection.setConnectTimeout(POSTER_CHECK_TIMEOUT_MS);
-            connection.setReadTimeout(POSTER_CHECK_TIMEOUT_MS);
-            connection.setRequestProperty("User-Agent", Constants.POSTER_USER_AGENT);
-            connection.setRequestProperty("Referer", detailUrl);
-            int responseCode = connection.getResponseCode();
-            String contentType = connection.getContentType();
-            String finalUrl = connection.getURL().toString();
+        Request request = new Request.Builder()
+                .url(posterUrl)
+                .head()
+                .header("User-Agent", Constants.POSTER_USER_AGENT)
+                .header("Referer", detailUrl)
+                .build();
+        try (Response response = NetworkClient.getInstance(this).newCall(
+                request, POSTER_CHECK_TIMEOUT_MS).execute()) {
+            int responseCode = response.code();
+            String contentType = response.header("Content-Type");
+            String finalUrl = response.request().url().toString();
             if (responseCode < 200 || responseCode >= 300) {
                 return false;
             }
@@ -476,10 +477,6 @@ public final class DetailsActivity extends FullscreenActivity {
                     || normalized.contains(".png") || normalized.contains(".webp");
         } catch (Exception exception) {
             return false;
-        } finally {
-            if (connection != null) {
-                connection.disconnect();
-            }
         }
     }
 
@@ -494,6 +491,18 @@ public final class DetailsActivity extends FullscreenActivity {
         } catch (Exception exception) {
             UiToast.show(this, getString(R.string.torrserve_missing), Toast.LENGTH_LONG);
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        AppearanceState.INSTANCE.addListener(appearanceListener);
+    }
+
+    @Override
+    protected void onPause() {
+        AppearanceState.INSTANCE.removeListener(appearanceListener);
+        super.onPause();
     }
 
     @Override

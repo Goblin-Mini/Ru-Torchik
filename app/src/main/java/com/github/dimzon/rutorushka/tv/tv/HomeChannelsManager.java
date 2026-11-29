@@ -36,8 +36,8 @@ import com.github.dimzon.rutorushka.tv.data.FavoritesStore;
 import com.github.dimzon.rutorushka.tv.data.HomeFeedStore;
 import com.github.dimzon.rutorushka.tv.data.RecentlyOpenedStore;
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
+import com.github.dimzon.rutorushka.tv.data.TorrentJsonCodec;
 import com.github.dimzon.rutorushka.tv.data.WatchHistoryStore;
-import com.github.dimzon.rutorushka.tv.ui.DetailsActivity;
 import com.github.dimzon.rutorushka.tv.ui.MainActivity;
 
 import java.io.IOException;
@@ -155,25 +155,23 @@ public final class HomeChannelsManager {
 
     /** Stores a loaded category feed and schedules a home-channel refresh. */
     public void syncCategoryFeed(int categoryId, List<TorrentItem> items) {
-        final String rowKey;
+        final int collection;
         if (categoryId == 1) {
-            rowKey = CHANNEL_MOVIES;
+            collection = HomeFeedStore.MOVIES;
         } else if (categoryId == 4) {
-            rowKey = CHANNEL_SERIES;
+            collection = HomeFeedStore.SERIES;
         } else {
             return;
         }
-        homeFeedStore.replace(rowKey, limitAndDedupe(items));
+        homeFeedStore.replace(collection, limitAndDedupe(items));
         syncAsync();
     }
 
-    /** Adds an opened item to the recent row and schedules a refresh. */
+    /** Schedules a refresh after the caller persists an opened item. */
     public void syncOpenedItem(TorrentItem item) {
-        if (item == null) {
-            return;
+        if (item != null) {
+            syncAsync();
         }
-        recentlyOpenedStore.add(item);
-        syncAsync();
     }
 
     /**
@@ -195,13 +193,16 @@ public final class HomeChannelsManager {
 
     private List<HomeRow> buildRows() {
         List<HomeRow> rows = new ArrayList<>(5);
-        rows.add(new HomeRow(CHANNEL_RECENT, "Недавно открывали", recentlyOpenedStore.items()));
-        rows.add(new HomeRow(CHANNEL_FAVORITES, "Избранное", favoritesStore.items()));
+        rows.add(new HomeRow(CHANNEL_RECENT, "Недавно открывали",
+                recentlyOpenedStore.items(MAX_PROGRAMS)));
+        rows.add(new HomeRow(CHANNEL_FAVORITES, "Избранное",
+                favoritesStore.items(MAX_PROGRAMS)));
         rows.add(new HomeRow(CHANNEL_MOVIES, "Популярные фильмы",
-                homeFeedStore.items(CHANNEL_MOVIES)));
+                homeFeedStore.items(HomeFeedStore.MOVIES, MAX_PROGRAMS)));
         rows.add(new HomeRow(CHANNEL_SERIES, "Популярные сериалы",
-                homeFeedStore.items(CHANNEL_SERIES)));
-        rows.add(new HomeRow(CHANNEL_HISTORY, "История просмотра", historyStore.items()));
+                homeFeedStore.items(HomeFeedStore.SERIES, MAX_PROGRAMS)));
+        rows.add(new HomeRow(CHANNEL_HISTORY, "История просмотра",
+                historyStore.items(MAX_PROGRAMS)));
         return rows;
     }
 
@@ -210,15 +211,17 @@ public final class HomeChannelsManager {
         if (items == null) {
             return result;
         }
-        Set<String> seenUrls = new HashSet<>();
+        Set<Long> seenIds = new HashSet<>();
         for (TorrentItem item : items) {
             if (item == null || result.size() >= MAX_PROGRAMS) {
                 continue;
             }
-            String detailUrl = item.getDetailUrl();
-            String identity = detailUrl != null ? detailUrl : "";
-            if (seenUrls.add(identity)) {
-                result.add(item);
+            try {
+                if (seenIds.add(TorrentJsonCodec.extractTorrentId(item.getDetailUrl()))) {
+                    result.add(item);
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Invalid entries cannot be published or deduplicated.
             }
         }
         return result;
@@ -269,9 +272,10 @@ public final class HomeChannelsManager {
                             .setAvailability(TvContractCompat.PreviewProgramColumns.AVAILABILITY_AVAILABLE)
                             .setSearchable(true)
                             .setLive(false)
-                            .setIntentUri(Uri.parse(detailsIntent(item)
+                            .setIntentUri(Uri.parse(homeItemIntent(item)
                                     .toUri(Intent.URI_INTENT_SCHEME)))
-                            .setInternalProviderId(item.getDetailUrl())
+                            .setInternalProviderId(Long.toString(
+                                    TorrentJsonCodec.extractTorrentId(item.getDetailUrl())))
                             .setWeight(MAX_PROGRAMS - index)
                             .build();
                     Uri programUri = contentResolver.insert(
@@ -348,9 +352,12 @@ public final class HomeChannelsManager {
 
     @RequiresApi(Build.VERSION_CODES.O)
     private void deleteAllChannelPrograms(long channelId, String rowKey) {
-        contentResolver.delete(TvContractCompat.buildPreviewProgramsUriForChannel(channelId),
-                null, null);
-        // Also remove IDs saved by an older sync in case a provider cannot delete by channel.
+        int deleted = contentResolver.delete(
+                TvContractCompat.buildPreviewProgramsUriForChannel(channelId), null, null);
+        if (deleted >= 0) {
+            return;
+        }
+        // Only providers reporting bulk-delete failure need the legacy per-ID fallback.
         for (long programId : storedProgramIds(rowKey)) {
             contentResolver.delete(TvContractCompat.buildPreviewProgramUri(programId), null, null);
         }
@@ -388,9 +395,13 @@ public final class HomeChannelsManager {
     @SuppressLint("RestrictedApi")
     private void syncWatchNextInternal(TorrentItem item) {
         String detailUrl = item.getDetailUrl();
-        if (detailUrl == null || detailUrl.length() == 0) {
+        final long torrentId;
+        try {
+            torrentId = TorrentJsonCodec.extractTorrentId(detailUrl);
+        } catch (IllegalArgumentException exception) {
             return;
         }
+        String providerId = Long.toString(torrentId);
 
         List<Long> duplicateIds = new ArrayList<>();
         Cursor cursor = null;
@@ -416,7 +427,9 @@ public final class HomeChannelsManager {
                 while (cursor.moveToNext()) {
                     boolean owned = packageIndex < 0
                             || appContext.getPackageName().equals(cursor.getString(packageIndex));
-                    if (owned && detailUrl.equals(cursor.getString(providerIdIndex))) {
+                    String storedProviderId = cursor.getString(providerIdIndex);
+                    if (owned && (providerId.equals(storedProviderId)
+                            || detailUrl.equals(storedProviderId))) {
                         duplicateIds.add(cursor.getLong(idIndex));
                     }
                 }
@@ -440,8 +453,8 @@ public final class HomeChannelsManager {
                 .setAvailability(TvContractCompat.PreviewProgramColumns.AVAILABILITY_AVAILABLE)
                 .setSearchable(true)
                 .setLive(false)
-                .setIntentUri(Uri.parse(detailsIntent(item).toUri(Intent.URI_INTENT_SCHEME)))
-                .setInternalProviderId(detailUrl)
+                .setIntentUri(Uri.parse(homeItemIntent(item).toUri(Intent.URI_INTENT_SCHEME)))
+                .setInternalProviderId(providerId)
                 .setWatchNextType(TvContractCompat.WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE)
                 .setLastEngagementTimeUtcMillis(System.currentTimeMillis())
                 .setLastPlaybackPositionMillis(0)
@@ -467,16 +480,18 @@ public final class HomeChannelsManager {
         }
 
         List<TorrentItem> recommendations = new ArrayList<>();
-        Set<String> seenUrls = new HashSet<>();
+        Set<Long> seenIds = new HashSet<>();
         for (HomeRow row : rows) {
             for (TorrentItem item : row.items) {
                 if (recommendations.size() >= MAX_LEGACY_RECOMMENDATIONS) {
                     break;
                 }
-                String detailUrl = item.getDetailUrl();
-                String identity = detailUrl != null ? detailUrl : "";
-                if (seenUrls.add(identity)) {
-                    recommendations.add(item);
+                try {
+                    if (seenIds.add(TorrentJsonCodec.extractTorrentId(item.getDetailUrl()))) {
+                        recommendations.add(item);
+                    }
+                } catch (IllegalArgumentException ignored) {
+                    // Home rows already filter invalid entries.
                 }
             }
             if (recommendations.size() >= MAX_LEGACY_RECOMMENDATIONS) {
@@ -556,7 +571,7 @@ public final class HomeChannelsManager {
             PendingIntent contentIntent = PendingIntent.getActivity(
                     appContext,
                     notificationId,
-                    detailsIntent(item),
+                    homeItemIntent(item),
                     pendingIntentFlags);
             NotificationCompat.Builder builder = new NotificationCompat.Builder(
                     appContext, LEGACY_CHANNEL_ID)
@@ -579,8 +594,8 @@ public final class HomeChannelsManager {
         }
     }
 
-    private Intent detailsIntent(TorrentItem item) {
-        return DetailsActivity.createIntent(appContext, item, true);
+    private Intent homeItemIntent(TorrentItem item) {
+        return MainActivity.createHomeItemIntent(appContext, item);
     }
 
     private static boolean isHttpPoster(String posterUrl) {
@@ -598,7 +613,7 @@ public final class HomeChannelsManager {
             return Uri.parse(posterUrl.trim());
         }
         return Uri.parse("android.resource://" + appContext.getPackageName() + "/"
-                + R.drawable.rutortv_tv_banner);
+                + R.drawable.tv_banner);
     }
 
     private static String itemDescription(TorrentItem item) {
@@ -619,7 +634,7 @@ public final class HomeChannelsManager {
             return bitmap;
         }
         Bitmap fallback = BitmapFactory.decodeResource(appContext.getResources(),
-                R.drawable.rutortv_tv_banner);
+                R.drawable.tv_banner);
         if (fallback == null) {
             return Bitmap.createBitmap(LOGO_SIZE, LOGO_SIZE, Bitmap.Config.ARGB_8888);
         }
@@ -628,7 +643,7 @@ public final class HomeChannelsManager {
 
     private Bitmap fallbackPoster() {
         Bitmap fallback = BitmapFactory.decodeResource(appContext.getResources(),
-                R.drawable.rutortv_tv_banner);
+                R.drawable.tv_banner);
         if (fallback == null) {
             return Bitmap.createBitmap(LEGACY_POSTER_WIDTH, LEGACY_POSTER_HEIGHT,
                     Bitmap.Config.ARGB_8888);

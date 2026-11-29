@@ -14,7 +14,8 @@ public enum RutorSection {
     TV(R.string.category_tv, 6, false, false, false, true),
     SPORT(R.string.category_sport, 13, false, false, false, true),
     CARTOONS(R.string.category_cartoons, 7, false, false, false, true),
-    HISTORY(R.string.category_watch_history, null, false, false, true, false);
+    HISTORY(R.string.category_watch_history, null, false, false, true, false),
+    SETTINGS(R.string.settings_button, null, false, false, false, false);
 
     private final int labelRes;
     private final Integer categoryId;

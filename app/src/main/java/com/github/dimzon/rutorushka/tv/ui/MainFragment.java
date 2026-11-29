@@ -6,6 +6,8 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
@@ -19,6 +21,7 @@ import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -37,6 +40,7 @@ import com.github.dimzon.rutorushka.tv.data.FavoritesStore;
 import com.github.dimzon.rutorushka.tv.tv.HomeChannelsManager;
 import com.github.dimzon.rutorushka.tv.data.RecentlyOpenedStore;
 import com.github.dimzon.rutorushka.tv.data.RutorParser;
+import com.github.dimzon.rutorushka.tv.data.SearchHistoryStore;
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
 import com.github.dimzon.rutorushka.tv.data.TorrentSort;
 import com.github.dimzon.rutorushka.tv.data.WatchHistoryStore;
@@ -67,18 +71,27 @@ public final class MainFragment extends Fragment {
 
     private FragmentMainBinding binding;
     private Dialog settingsDialog;
+    private final List<Dialog> shownDialogs = new ArrayList<>();
     private CategoryAdapter categoryAdapter;
     private TorrentListAdapter torrentAdapter;
     private FavoritesStore favoritesStore;
     private WatchHistoryStore watchHistoryStore;
     private RecentlyOpenedStore recentlyOpenedStore;
+    private SearchHistoryStore searchHistoryStore;
     private HomeChannelsManager homeChannelsManager;
 
     private RutorSection currentSection = RutorSection.KINO;
     private int currentPage;
     private String currentQuery = "";
     private TorrentSort currentSort = TorrentSort.SEEDERS;
-    private UiScale currentUiScale = UiScale.LEVEL_1;
+    private final AppearanceState.Listener appearanceListener = (scale, fontType) -> {
+        if (binding == null) {
+            return;
+        }
+        UiApplier.INSTANCE.refreshAll();
+        fitCategoryPanelWidth();
+        refreshSearchHistorySuggestions();
+    };
     private int loadGeneration;
     private boolean viewReady;
     private boolean firstResume = true;
@@ -103,28 +116,28 @@ public final class MainFragment extends Fragment {
                 .getSharedPreferences(PREFS_UI, requireContext().MODE_PRIVATE);
         currentSort = preferences.getString(PREF_SORT, null) == null
                 ? TorrentSort.SEEDERS : TorrentSort.fromString(preferences.getString(PREF_SORT, null));
-        currentUiScale = UiScaleStore.INSTANCE.load(requireContext());
 
         favoritesStore = new FavoritesStore(requireContext());
         watchHistoryStore = new WatchHistoryStore(requireContext());
         recentlyOpenedStore = new RecentlyOpenedStore(requireContext());
+        searchHistoryStore = new SearchHistoryStore(requireContext());
         homeChannelsManager = new HomeChannelsManager(requireContext());
 
         setupViews();
+        UiApplier.INSTANCE.bind(binding.getRoot());
         categoryAdapter = new CategoryAdapter(Arrays.asList(RutorSection.values()), this::selectSection);
-        categoryAdapter.setUiScale(currentUiScale);
         categoryAdapter.select(currentSection);
         binding.categoryList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.categoryList.setAdapter(categoryAdapter);
 
         torrentAdapter = new TorrentListAdapter(this::openItem, this::onRightAction,
                 this::focusNextPageButton);
-        torrentAdapter.setUiScale(currentUiScale);
-        torrentAdapter.setFavoriteUrls(favoritesStore.urls());
+        torrentAdapter.setFavoriteLookup(favoritesStore::contains);
         binding.torrentList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.torrentList.setAdapter(torrentAdapter);
 
-        applyMainUiScale();
+        AppearanceState.INSTANCE.addListener(appearanceListener);
+        fitCategoryPanelWidth();
         viewReady = true;
         firstResume = true;
         if (savedInstanceState == null && !currentSection.isSearch()) {
@@ -136,6 +149,14 @@ public final class MainFragment extends Fragment {
 
     private void setupViews() {
         binding.searchInput.setText(currentQuery);
+        refreshSearchHistorySuggestions();
+        binding.searchInput.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) {
+                binding.searchInput.post(binding.searchInput::showDropDown);
+            }
+        });
+        binding.searchInput.setOnItemClickListener((parent, view, position, id) -> submitSearch());
+        binding.searchInput.setOnEscapeListener(() -> handleBackPressed());
         binding.searchInput.setOnEditorActionListener((textView, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH
                     || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
@@ -147,10 +168,46 @@ public final class MainFragment extends Fragment {
         });
         binding.searchButton.setOnClickListener(v -> submitSearch());
         binding.voiceSearchButton.setOnClickListener(v -> launchVoiceSearch());
-        binding.settingsButton.setOnClickListener(v -> showSettingsDialog());
+    }
+
+    private void refreshSearchHistorySuggestions() {
+        if (binding == null || searchHistoryStore == null) {
+            return;
+        }
+        AppearanceArrayAdapter adapter = new AppearanceArrayAdapter(requireContext(),
+                searchHistoryStore.items());
+        binding.searchInput.setAdapter(adapter);
+    }
+
+    boolean handleBackPressed() {
+        if (!isSearchUiActive()) {
+            return false;
+        }
+        if (hideKeyboard()) {
+            return true;
+        }
+        if (binding.searchInput.isPopupShowing()) {
+            binding.searchInput.dismissDropDown();
+            return true;
+        }
+        if (binding.searchInput.getVisibility() == View.VISIBLE
+                && binding.searchInput.hasFocus()) {
+            binding.searchInput.clearFocus();
+            focusCategory(RutorSection.SEARCH);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean isSearchUiActive() {
+        return binding != null && binding.searchPanel.getVisibility() == View.VISIBLE;
     }
 
     private void selectSection(RutorSection section) {
+        if (section == RutorSection.SETTINGS) {
+            showSettingsDialog();
+            return;
+        }
         if (!section.isSearch() && section != currentSection) {
             loadSection(section, 0, false);
         } else if (section.isSearch()) {
@@ -168,6 +225,7 @@ public final class MainFragment extends Fragment {
         final int generation = ++loadGeneration;
         categoryAdapter.select(section);
         torrentAdapter.submitList(new ArrayList<>());
+        showEmptyState(0);
         binding.pageContainer.removeAllViews();
         binding.searchPanel.setVisibility(section.isSearch() ? View.VISIBLE : View.GONE);
         if (!section.isSearch()) {
@@ -178,11 +236,11 @@ public final class MainFragment extends Fragment {
             return;
         }
         if (section.isFavorites()) {
-            commitLocalList(favoritesStore.items(), -1, true, focusFirstTorrent);
+            commitLocalList(favoritesStore.items(), -1, focusFirstTorrent);
             return;
         }
         if (section.isHistory()) {
-            commitLocalList(watchHistoryStore.items(), -1, true, focusFirstTorrent);
+            commitLocalList(watchHistoryStore.items(), -1, focusFirstTorrent);
             return;
         }
 
@@ -241,9 +299,9 @@ public final class MainFragment extends Fragment {
                     focusTorrentPosition(0);
                 }
             });
-            if (results.isEmpty()) {
-                showToast(R.string.no_torrents);
-            }
+            showEmptyState(results.isEmpty()
+                    ? (section.isSearch() ? R.string.search_empty_results : R.string.no_torrents)
+                    : 0);
         });
     }
 
@@ -272,7 +330,7 @@ public final class MainFragment extends Fragment {
     }
 
     private void commitLocalList(List<TorrentItem> items, int preferredPosition,
-                                 boolean showEmptyToast, boolean focusFirst) {
+                                 boolean focusFirst) {
         List<TorrentItem> results = items == null ? new ArrayList<>() : new ArrayList<>(items);
         binding.pageContainer.removeAllViews();
         torrentAdapter.submitList(results, () -> {
@@ -288,10 +346,10 @@ public final class MainFragment extends Fragment {
                 }
             }
         });
-        if (showEmptyToast && results.isEmpty()) {
-            showToast(currentSection.isFavorites()
-                    ? R.string.favorites_empty : R.string.watch_history_empty);
-        }
+        showEmptyState(results.isEmpty()
+                ? (currentSection.isFavorites()
+                        ? R.string.favorites_empty : R.string.watch_history_empty)
+                : 0);
     }
 
     void toggleFavorite(TorrentItem item) {
@@ -300,12 +358,14 @@ public final class MainFragment extends Fragment {
         }
         int position = findPosition(item);
         boolean added = favoritesStore.toggle(item);
-        torrentAdapter.setFavoriteUrls(favoritesStore.urls());
         if (currentSection.isFavorites()) {
-            commitLocalList(favoritesStore.items(), position, false, false);
-            if (favoritesStore.items().isEmpty()) {
+            List<TorrentItem> favorites = favoritesStore.items();
+            commitLocalList(favorites, position, false);
+            if (favorites.isEmpty()) {
                 binding.categoryList.post(() -> focusCategory(RutorSection.FAVORITES));
             }
+        } else if (position >= 0) {
+            torrentAdapter.notifyItemChanged(position);
         }
         showToast(added ? R.string.favorite_added : R.string.favorite_removed);
         homeChannelsManager.syncAsync();
@@ -320,7 +380,7 @@ public final class MainFragment extends Fragment {
             return;
         }
         List<TorrentItem> remaining = watchHistoryStore.items();
-        commitLocalList(remaining, position, false, false);
+        commitLocalList(remaining, position, false);
         if (remaining.isEmpty()) {
             binding.categoryList.post(() -> focusCategory(RutorSection.HISTORY));
         }
@@ -427,7 +487,7 @@ public final class MainFragment extends Fragment {
                 return true;
             }
         }
-        return true;
+        return false;
     }
 
     private TextView createPageButton(int page) {
@@ -436,8 +496,7 @@ public final class MainFragment extends Fragment {
         button.setText(String.valueOf(page + 1));
         button.setTag(page);
         button.setTextColor(Color.WHITE);
-        button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,
-                currentUiScale.getFactor() * 13.0f);
+        button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13.0f);
         button.setGravity(android.view.Gravity.CENTER);
         button.setFocusable(true);
         button.setClickable(true);
@@ -457,6 +516,7 @@ public final class MainFragment extends Fragment {
                 loadSection(currentSection, page, true);
             }
         });
+        UiApplier.INSTANCE.bind(button);
         return button;
     }
 
@@ -470,6 +530,9 @@ public final class MainFragment extends Fragment {
             return;
         }
         currentQuery = query;
+        searchHistoryStore.add(query);
+        refreshSearchHistorySuggestions();
+        binding.searchInput.dismissDropDown();
         hideKeyboard();
         loadSection(RutorSection.SEARCH, 0, false);
     }
@@ -527,15 +590,33 @@ public final class MainFragment extends Fragment {
         });
     }
 
-    private void hideKeyboard() {
+    private boolean isImeVisible() {
         if (binding == null || getContext() == null) {
-            return;
+            return false;
+        }
+        View root = binding.getRoot();
+        int threshold = Math.max(Math.round(48.0f * getResources().getDisplayMetrics().density),
+                root.getHeight() / 8);
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            android.view.WindowInsets insets = root.getRootWindowInsets();
+            return insets != null
+                    && insets.getInsets(android.view.WindowInsets.Type.ime()).bottom > threshold;
+        }
+        Rect visibleFrame = new Rect();
+        root.getWindowVisibleDisplayFrame(visibleFrame);
+        return root.getHeight() - visibleFrame.bottom > threshold;
+    }
+
+    private boolean hideKeyboard() {
+        if (!isImeVisible()) {
+            return false;
         }
         InputMethodManager imm = (InputMethodManager) requireContext()
                 .getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
         if (imm != null) {
             imm.hideSoftInputFromWindow(binding.searchInput.getWindowToken(), 0);
         }
+        return true;
     }
 
     private void showSettingsDialog() {
@@ -554,10 +635,12 @@ public final class MainFragment extends Fragment {
         final TextView[] sortViews = {
                 dialogBinding.settingsSortSeeders,
                 dialogBinding.settingsSortNewest,
-                dialogBinding.settingsSortLeechers
+                dialogBinding.settingsSortLeechers,
+                dialogBinding.settingsSortSize
         };
         final TorrentSort[] sorts = {
-                TorrentSort.SEEDERS, TorrentSort.NEWEST, TorrentSort.LEECHERS
+                TorrentSort.SEEDERS, TorrentSort.NEWEST, TorrentSort.LEECHERS,
+                TorrentSort.SIZE
         };
         final Runnable renderSortSelection = () -> {
             for (int index = 0; index < sorts.length; index++) {
@@ -570,34 +653,70 @@ public final class MainFragment extends Fragment {
             sortViews[index].setOnClickListener(v -> selectSort(sort, renderSortSelection));
         }
 
-        final TextView[] scaleViews = {
-                dialogBinding.settingsFontStandard,
-                dialogBinding.settingsFontCompact,
-                dialogBinding.settingsFontExtraCompact,
-                dialogBinding.settingsFontUltraCompact
+        final SeekBar scaleSeekBar = dialogBinding.settingsUiScale;
+        final TextView scaleValue = dialogBinding.settingsUiScaleValue;
+        scaleSeekBar.setProgress(AppearanceState.INSTANCE.getScalePercent() - UiScale.MIN_PERCENT);
+        scaleValue.setText(AppearanceState.INSTANCE.getScalePercent() + "%");
+        scaleSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int percent = progress + UiScale.MIN_PERCENT;
+                scaleValue.setText(percent + "%");
+                selectScale(UiScale.fromPercent(percent));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+            }
+        });
+
+        final TextView[] fontTypeViews = {
+                dialogBinding.settingsFontSystem,
+                dialogBinding.settingsFontPlay,
+                dialogBinding.settingsFontPtSansNarrow
         };
-        final UiScale[] scales = {
-                UiScale.LEVEL_1, UiScale.LEVEL_2, UiScale.LEVEL_3, UiScale.LEVEL_4
+        final AppearanceState.FontType[] fontTypes = {
+                AppearanceState.FontType.SYSTEM,
+                AppearanceState.FontType.PLAY,
+                AppearanceState.FontType.PT_SANS_NARROW
         };
-        final Runnable renderScaleSelection = () -> {
-            for (int index = 0; index < scales.length; index++) {
-                scaleViews[index].setActivated(scales[index] == currentUiScale);
+        final AppearanceState.FontType[] selectedFontType = {
+                AppearanceState.INSTANCE.getFontType()
+        };
+        final Runnable renderFontSelection = () -> {
+            for (int index = 0; index < fontTypes.length; index++) {
+                fontTypeViews[index].setActivated(fontTypes[index] == selectedFontType[0]);
             }
         };
-        renderScaleSelection.run();
-        for (int index = 0; index < scales.length; index++) {
-            final UiScale scale = scales[index];
-            scaleViews[index].setOnClickListener(v -> selectScale(scale, renderScaleSelection));
+        renderFontSelection.run();
+        for (int index = 0; index < fontTypes.length; index++) {
+            final AppearanceState.FontType fontType = fontTypes[index];
+            fontTypeViews[index].setOnClickListener(v -> {
+                if (fontType == selectedFontType[0]) {
+                    return;
+                }
+                selectedFontType[0] = fontType;
+                AppearanceState.INSTANCE.setFont(fontType);
+                renderFontSelection.run();
+            });
         }
 
+        NetworkSettingsUi.bind(this, dialogBinding,
+                () -> loadSection(currentSection, currentPage, false));
+
         final Runnable updateHistoryButton = () -> {
-            boolean hasHistory = watchHistoryStore != null && !watchHistoryStore.items().isEmpty();
+            boolean hasHistory = watchHistoryStore != null && watchHistoryStore.hasAny();
             dialogBinding.settingsHistoryClear.setEnabled(hasHistory);
             dialogBinding.settingsHistoryClear.setAlpha(hasHistory ? 1.0f : 0.45f);
         };
         updateHistoryButton.run();
         dialogBinding.settingsHistoryClear.setOnClickListener(v -> confirmClearHistory(updateHistoryButton));
-        dialogBinding.settingsVersion.setText("Ру-Торчик · " + BuildConfig.VERSION_NAME);
+        dialogBinding.settingsVersion.setText(
+                getString(R.string.settings_version, BuildConfig.VERSION_NAME));
         dialogBinding.settingsClose.setOnClickListener(v -> dialog.dismiss());
         dialog.setOnShowListener(ignored -> {
             if (window == null) {
@@ -617,9 +736,35 @@ public final class MainFragment extends Fragment {
             selectedSort.requestFocus();
         });
         settingsDialog = dialog;
-        FullscreenActivity.bindEscapeToBack(dialog);
-        dialog.show();
+        showTrackedDialog(dialog, () -> {
+            if (settingsDialog == dialog) {
+                settingsDialog = null;
+            }
+        });
+        UiApplier.INSTANCE.trackDialog(dialog);
         FullscreenActivity.applyFullscreen(window);
+    }
+
+    void showTrackedDialog(Dialog dialog, @Nullable Runnable onDismiss) {
+        if (!viewReady || binding == null || !isAdded() || dialog.isShowing()) {
+            return;
+        }
+        final View invokingView = binding.getRoot().findFocus();
+        shownDialogs.add(dialog);
+        try {
+            DialogBackAdapter.show(this, dialog, () -> {
+                shownDialogs.remove(dialog);
+                if (onDismiss != null) {
+                    onDismiss.run();
+                }
+                if (viewReady && invokingView != null && invokingView.isAttachedToWindow()) {
+                    invokingView.requestFocus();
+                }
+            });
+        } catch (RuntimeException exception) {
+            shownDialogs.remove(dialog);
+            throw exception;
+        }
     }
 
     private void selectSort(TorrentSort sort, Runnable renderSelection) {
@@ -633,17 +778,8 @@ public final class MainFragment extends Fragment {
         loadSection(currentSection, 0, false);
     }
 
-    private void selectScale(UiScale scale, Runnable renderSelection) {
-        if (scale == currentUiScale) {
-            return;
-        }
-        currentUiScale = scale;
-        UiScaleStore.INSTANCE.save(requireContext(), scale);
-        categoryAdapter.setUiScale(scale);
-        torrentAdapter.setUiScale(scale);
-        applyMainUiScale();
-        renderPageNumbers();
-        renderSelection.run();
+    private void selectScale(UiScale scale) {
+        AppearanceState.INSTANCE.setScale(scale);
     }
 
     private void confirmClearHistory(Runnable updateHistoryButton) {
@@ -654,7 +790,7 @@ public final class MainFragment extends Fragment {
                 .setPositiveButton(R.string.watch_history_clear_confirm, (dialog, which) -> {
                     if (watchHistoryStore.clear()) {
                         if (currentSection.isHistory()) {
-                            commitLocalList(new ArrayList<>(), -1, false, false);
+                            commitLocalList(new ArrayList<>(), -1, false);
                             focusCategory(RutorSection.HISTORY);
                         }
                         homeChannelsManager.syncAsync();
@@ -663,28 +799,52 @@ public final class MainFragment extends Fragment {
                     updateHistoryButton.run();
                 })
                 .create();
-        FullscreenActivity.bindEscapeToBack(confirmDialog);
-        confirmDialog.show();
+        showTrackedDialog(confirmDialog, null);
+        UiApplier.INSTANCE.trackDialog(confirmDialog);
         FullscreenActivity.applyFullscreen(confirmDialog.getWindow());
     }
 
-    private void applyMainUiScale() {
+    private void fitCategoryPanelWidth() {
+        if (binding == null || getContext() == null) {
+            return;
+        }
+        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
+        UiScale scale = AppearanceState.INSTANCE.getScale();
+        float factor = scale.getFactor();
+        Paint paint = new Paint();
+        paint.setTypeface(UiApplier.INSTANCE.getCurrentTypeface(requireContext(), false));
+        float maxTextWidth = 0.0f;
+        boolean widestHasIcon = false;
+        for (RutorSection section : RutorSection.values()) {
+            float baselineSp = section == RutorSection.SETTINGS ? 15.0f : 16.0f;
+            paint.setTextSize(baselineSp * factor * metrics.scaledDensity);
+            float width = paint.measureText(getString(section.getLabelRes()));
+            if (width > maxTextWidth) {
+                maxTextWidth = width;
+                widestHasIcon = section.isSearch() || section.isFavorites()
+                        || section.isHistory() || section == RutorSection.SETTINGS;
+            }
+        }
+        float iconWidth = widestHasIcon ? 36.0f * factor * metrics.density : 0.0f;
+        float contentWidth = maxTextWidth * 1.15f + iconWidth
+                + 36.0f * factor * metrics.density;
+        float panelWidth = Math.max(120.0f * factor * metrics.density,
+                contentWidth + 16.0f * factor * metrics.density);
+        ViewGroup.LayoutParams params = binding.categoryPanel.getLayoutParams();
+        params.width = Math.round(panelWidth);
+        binding.categoryPanel.setLayoutParams(params);
+    }
+
+    private void showEmptyState(int messageRes) {
         if (binding == null) {
             return;
         }
-        float density = getResources().getDisplayMetrics().density;
-        ViewGroup.LayoutParams params = binding.categoryPanel.getLayoutParams();
-        params.width = Math.round(currentUiScale.getCategoryWidthDp() * density);
-        binding.categoryPanel.setLayoutParams(params);
-        ViewGroup.LayoutParams settingsParams = binding.settingsButton.getLayoutParams();
-        settingsParams.height = Math.round(currentUiScale.getCategoryHeightDp() * density);
-        binding.settingsButton.setLayoutParams(settingsParams);
-        binding.settingsButton.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,
-                currentUiScale.getFactor() * 15.0f);
-        binding.searchInput.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,
-                currentUiScale.getFactor() * 17.0f);
-        binding.searchButton.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,
-                currentUiScale.getFactor() * 15.0f);
+        boolean show = messageRes != 0;
+        binding.torrentList.setVisibility(show ? View.GONE : View.VISIBLE);
+        binding.emptyState.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            binding.emptyState.setText(messageRes);
+        }
     }
 
     private void showToast(int messageRes) {
@@ -705,12 +865,13 @@ public final class MainFragment extends Fragment {
         if (!viewReady || binding == null) {
             return;
         }
-        torrentAdapter.setFavoriteUrls(favoritesStore.urls());
+        torrentAdapter.notifyItemRangeChanged(0, torrentAdapter.getItemCount());
+        refreshSearchHistorySuggestions();
         if (!firstResume) {
             if (currentSection.isFavorites()) {
-                commitLocalList(favoritesStore.items(), -1, false, false);
+                commitLocalList(favoritesStore.items(), -1, false);
             } else if (currentSection.isHistory()) {
-                commitLocalList(watchHistoryStore.items(), -1, false, false);
+                commitLocalList(watchHistoryStore.items(), -1, false);
             }
         }
         firstResume = false;
@@ -729,10 +890,12 @@ public final class MainFragment extends Fragment {
         loadGeneration++;
         viewReady = false;
         firstResume = true;
-        if (settingsDialog != null) {
-            settingsDialog.dismiss();
-            settingsDialog = null;
+        AppearanceState.INSTANCE.removeListener(appearanceListener);
+        for (Dialog dialog : new ArrayList<>(shownDialogs)) {
+            dialog.dismiss();
         }
+        shownDialogs.clear();
+        settingsDialog = null;
         binding = null;
         super.onDestroyView();
     }

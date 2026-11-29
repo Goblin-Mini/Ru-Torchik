@@ -1,23 +1,40 @@
 package com.github.dimzon.rutorushka.tv.data;
 
+import androidx.annotation.Keep;
+
+import com.google.gson.annotations.SerializedName;
+
 import java.io.Serializable;
 import java.util.Objects;
 
 /** A torrent list entry and its optionally enriched metadata. */
+@Keep
 public class TorrentItem implements Serializable {
     private static final long serialVersionUID = 1L;
 
+    @SerializedName("title")
     private String title;
+    @SerializedName("size")
     private String size;
+    @SerializedName("seeds")
     private String seeds;
+    @SerializedName("leechers")
     private String leechers;
+    @SerializedName("detailUrl")
     private String detailUrl;
+    @SerializedName("isFreeContent")
     private boolean isFreeContent;
+    @SerializedName("posterUrl")
     private String posterUrl;
+    @SerializedName("originalPosterUrl")
     private String originalPosterUrl;
+    @SerializedName("magnetUrl")
     private String magnetUrl;
+    @SerializedName("kinopoiskPosterUrl")
     private String kinopoiskPosterUrl;
+    @SerializedName("kinopoiskBadgeUrl")
     private String kinopoiskBadgeUrl;
+    @SerializedName("rutorRating")
     private String rutorRating;
 
     public TorrentItem() {
@@ -104,16 +121,8 @@ public class TorrentItem implements Serializable {
         this.detailUrl = nonNull(detailUrl);
     }
 
-    public boolean getIsFreeContent() {
-        return isFreeContent;
-    }
-
     public boolean isFreeContent() {
         return isFreeContent;
-    }
-
-    public void setIsFreeContent(boolean isFreeContent) {
-        this.isFreeContent = isFreeContent;
     }
 
     public void setFreeContent(boolean isFreeContent) {

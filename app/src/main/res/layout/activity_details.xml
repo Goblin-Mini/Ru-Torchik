@@ -3,14 +3,6 @@
     android:background="#171a1d"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
-    <ImageView
-        android:background="@drawable/bg_geometric_tiled"
-        android:focusable="false"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:contentDescription="@null"
-        android:alpha="0.1"
-        android:importantForAccessibility="no"/>
     <LinearLayout
         android:orientation="horizontal"
         android:padding="24dp"
@@ -60,20 +52,18 @@
                     android:layout_height="match_parent"
                     android:text="@string/watch"
                     android:backgroundTint="@null"/>
-                <Button
+                <ImageButton
                     android:enabled="false"
-                    android:textSize="26sp"
-                    android:textColor="#f1f3f4"
-                    android:gravity="center"
                     android:id="@+id/favorite_button"
                     android:background="@drawable/bg_watch_button"
-                    android:padding="0dp"
+                    android:padding="12dp"
                     android:focusable="true"
                     android:layout_width="52dp"
                     android:layout_height="match_parent"
                     android:minWidth="0dp"
                     android:minHeight="0dp"
-                    android:text="☆"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_watch_later"
                     android:contentDescription="@string/add_favorite"
                     android:layout_marginStart="10dp"
                     android:backgroundTint="@null"/>

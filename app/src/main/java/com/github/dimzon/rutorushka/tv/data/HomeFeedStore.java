@@ -1,37 +1,48 @@
 package com.github.dimzon.rutorushka.tv.data;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 
 import java.util.List;
-import java.util.Objects;
 
-/** Uncapped storage for a named Android TV home feed. */
-public class HomeFeedStore extends HomeTorrentItemsStore {
+/** SQLite-backed Android TV home feeds, explicitly addressed by collection. */
+public class HomeFeedStore {
+    public static final int MOVIES = TorrentStoreRepository.HOME_MOVIES;
+    public static final int SERIES = TorrentStoreRepository.HOME_SERIES;
+
+    private final TorrentStoreRepository repository;
+
     public HomeFeedStore(Context context) {
-        super(context, "home_feeds");
+        this(TorrentStoreRepository.getInstance(context));
     }
 
-    public HomeFeedStore(Context context, String name) {
-        super(context, "home_feed_" + Objects.requireNonNull(name, "name"));
+    HomeFeedStore(TorrentStoreRepository repository) {
+        if (repository == null) {
+            throw new IllegalArgumentException("repository is required");
+        }
+        this.repository = repository;
     }
 
-    HomeFeedStore(SharedPreferences preferences) {
-        super(preferences, KEY_ITEMS);
+    public List<TorrentItem> items(int collection) {
+        return repository.items(collection);
     }
 
-    @Override
-    public synchronized List<TorrentItem> items(String rowKey) {
-        return super.items(rowKey);
+    public List<TorrentItem> items(int collection, int limit) {
+        return repository.items(collection, limit);
     }
 
-    @Override
-    public synchronized void replace(String rowKey, List<TorrentItem> items) {
-        super.replace(rowKey, items);
+    public void replace(int collection, List<TorrentItem> items) {
+        repository.replace(collection, items, 0);
     }
 
-    @Override
-    public synchronized void updateIfPresent(String rowKey, TorrentItem item) {
-        super.updateIfPresent(rowKey, item);
+    public void updateIfPresent(int collection, TorrentItem item) {
+        if (item == null) {
+            return;
+        }
+        try {
+            long torrentId = TorrentJsonCodec.extractTorrentId(item.getDetailUrl());
+            repository.updateIfPresent(collection, torrentId, item);
+        } catch (IllegalArgumentException ignored) {
+            // Invalid UI entries have no persisted identity to update.
+        }
     }
 }

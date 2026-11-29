@@ -1,51 +1,41 @@
 package com.github.dimzon.rutorushka.tv.data;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-
-/** Favorites are stored in display order, with newly added items first. */
+/** SQLite-backed favorites, ordered from most recently added to oldest. */
 public class FavoritesStore extends HomeTorrentItemsStore {
-    private static final String PREFS_NAME = "favorites";
-
     public FavoritesStore(Context context) {
-        super(context, PREFS_NAME);
+        this(TorrentStoreRepository.getInstance(context));
     }
 
-    FavoritesStore(SharedPreferences preferences) {
-        super(preferences, KEY_ITEMS);
+    FavoritesStore(TorrentStoreRepository repository) {
+        super(repository, TorrentStoreRepository.FAVORITES);
     }
 
-    public synchronized boolean toggle(TorrentItem item) {
-        Objects.requireNonNull(item, "item");
-        if (!hasUrl(item)) {
+    public boolean toggle(TorrentItem item) {
+        if (item == null) {
             return false;
         }
-        List<TorrentItem> current = new ArrayList<TorrentItem>(items());
-        boolean removed = false;
-        for (int index = current.size() - 1; index >= 0; index--) {
-            if (current.get(index).getDetailUrl().equals(item.getDetailUrl())) {
-                current.remove(index);
-                removed = true;
-            }
+        try {
+            long torrentId = TorrentJsonCodec.extractTorrentId(item.getDetailUrl());
+            return repository.toggle(TorrentStoreRepository.FAVORITES, torrentId, item);
+        } catch (IllegalArgumentException exception) {
+            return false;
         }
-        if (!removed) {
-            current.add(0, item);
-        }
-        save(current);
-        return !removed;
     }
 
-    public synchronized Set<String> urls() {
-        Set<String> urls = new LinkedHashSet<String>();
-        for (TorrentItem item : items()) {
-            urls.add(item.getDetailUrl());
+    public boolean contains(long torrentId) {
+        return repository.contains(TorrentStoreRepository.FAVORITES, torrentId);
+    }
+
+    public boolean contains(TorrentItem item) {
+        if (item == null) {
+            return false;
         }
-        return urls;
+        try {
+            return contains(TorrentJsonCodec.extractTorrentId(item.getDetailUrl()));
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
     }
 }

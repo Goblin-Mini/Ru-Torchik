@@ -1,0 +1,236 @@
+package com.github.dimzon.rutorushka.tv.data;
+
+import android.content.Context;
+import android.os.Build;
+import android.util.Log;
+
+import com.github.dimzon.rutorushka.tv.BuildConfig;
+
+import org.json.JSONObject;
+
+import okhttp3.MediaType;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.math.BigInteger;
+import java.security.MessageDigest;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/** Stores the last uncaught exception and sends it through FormSubmit on the next launch. */
+public final class CrashReporter {
+    private static final String TAG = "RutorushkaCrashReporter";
+    private static final String ENDPOINT = "https://formsubmit.co/ajax/44e36d25fc0b0a147876d92d6807267f";
+    private static final String DIR = "crash";
+    private static final String FILE = "last_crash.txt";
+    private static final int MAX_REPORT_CHARS = 14_000;
+    private static final int TIMEOUT_MS = 5_000;
+
+    private CrashReporter() {
+    }
+
+    public static void save(Context context, Thread thread, Throwable throwable) {
+        try {
+            String report = buildReport(context, thread, throwable);
+            File dir = new File(context.getFilesDir(), DIR);
+            if (!dir.exists() && !dir.mkdirs()) {
+                return;
+            }
+            try (FileOutputStream stream = new FileOutputStream(new File(dir, FILE))) {
+                stream.write(report.getBytes("UTF-8"));
+            }
+        } catch (Throwable exception) {
+            Log.e(TAG, "save failed", exception);
+        }
+    }
+
+    /** Sends a report from the previous run before the rest of the application starts. */
+    public static void uploadPendingBlocking(Context context) {
+        String report = readPending(context);
+        if (report == null) {
+            return;
+        }
+
+        Thread worker = new Thread(() -> sendBlocking(context, report), "crash-upload");
+        worker.setDaemon(true);
+        worker.start();
+
+        try {
+            worker.join(TIMEOUT_MS + 1_000);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static boolean sendBlocking(Context context, String report) {
+        try {
+            JSONObject json = new JSONObject();
+            json.put("_subject", subject(appLabel(context), appVersion(), BuildConfig.VERSION_CODE,
+                    signatureFromReport(report)));
+            json.put("_captcha", "false");
+            json.put("_template", "table");
+            json.put("report", report);
+
+            RequestBody body = RequestBody.create(
+                    MediaType.parse("application/json; charset=utf-8"),
+                    json.toString().getBytes("UTF-8"));
+            Request request = new Request.Builder()
+                    .url(ENDPOINT)
+                    .post(body)
+                    .header("Content-Type", "application/json; charset=utf-8")
+                    .header("Accept", "application/json")
+                    .header("Origin", "https://github.com")
+                    .header("Referer", "https://github.com/dimzon/Rutorushka")
+                    .header("User-Agent", "Rutorushka/" + appVersion())
+                    .build();
+
+            try (Response response = NetworkClient.getInstance(context).newCall(
+                    request, TIMEOUT_MS).execute()) {
+                int code = response.code();
+                ResponseBody responseBody = response.body();
+                String responseText = responseBody == null ? "" : responseBody.string();
+
+                if (code == 200
+                        && "true".equals(new JSONObject(responseText).optString("success"))) {
+                    clear(context);
+                    return true;
+                }
+
+                Log.e(TAG, "send failed: " + code + " " + responseText);
+            }
+        } catch (Throwable exception) {
+            Log.e(TAG, "send failed", exception);
+        }
+        return false;
+    }
+
+    private static String buildReport(Context context, Thread thread, Throwable throwable) {
+        StringWriter writer = new StringWriter();
+        PrintWriter printWriter = new PrintWriter(writer);
+
+        printWriter.println("Rutorushka crash report");
+        printWriter.println("Application: " + context.getPackageName());
+        printWriter.println("Version: " + appVersion() + " (" + BuildConfig.VERSION_CODE + ")");
+        printWriter.println("Android: " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
+        printWriter.println("Device: " + Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.DEVICE + ")");
+        printWriter.println("Locale: " + Locale.getDefault());
+        printWriter.println("Time: " + new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(new Date()));
+        printWriter.println("Thread: " + thread.getName() + " (" + thread.getId() + ")");
+        printWriter.println("signature " + signature(throwable));
+        printWriter.println("Exception: " + throwable.getClass().getName());
+        printWriter.println("Message: " + throwable.getMessage());
+        printWriter.println();
+        throwable.printStackTrace(printWriter);
+        printWriter.flush();
+
+        String report = writer.toString();
+        if (report.length() > MAX_REPORT_CHARS) {
+            report = report.substring(0, MAX_REPORT_CHARS) + "\n...[truncated]";
+        }
+        return report;
+    }
+
+    static String subject(String appName, String versionName, int versionCode, String signature) {
+        return appName + " " + versionName + " (" + versionCode + ") crash " + signature;
+    }
+
+    /** SHA-256 of the root exception class and its first 8 frames, shortened to 8 hex digits. */
+    static String signature(Throwable throwable) {
+        Throwable root = throwable;
+        for (int depth = 0; root.getCause() != null && root.getCause() != root && depth < 10; depth++) {
+            root = root.getCause();
+        }
+        return signature(root.getClass().getName(), root.getStackTrace());
+    }
+
+    static String signature(String rootClassName, StackTraceElement[] frames) {
+        try {
+            StringBuilder key = new StringBuilder(rootClassName);
+            for (int index = 0; index < Math.min(8, frames.length); index++) {
+                key.append('|').append(frames[index].getClassName())
+                        .append('#').append(frames[index].getMethodName());
+            }
+
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(key.toString().getBytes("UTF-8"));
+            String hex = new BigInteger(1, digest).toString(16);
+            while (hex.length() < 64) {
+                hex = "0" + hex;
+            }
+            return hex.substring(0, 8);
+        } catch (Throwable exception) {
+            return "unknown";
+        }
+    }
+
+    static String signatureFromReport(String report) {
+        if (report == null) {
+            return "unknown";
+        }
+        for (String line : report.split("\\r?\\n")) {
+            if (line.startsWith("signature ")) {
+                String signature = line.substring("signature ".length()).trim();
+                return signature.isEmpty() ? "unknown" : signature;
+            }
+        }
+        return "unknown";
+    }
+
+    private static String appLabel(Context context) {
+        try {
+            return context.getString(com.github.dimzon.rutorushka.tv.R.string.app_name);
+        } catch (Throwable exception) {
+            return "Rutorushka";
+        }
+    }
+
+    private static String appVersion() {
+        return BuildConfig.VERSION_NAME;
+    }
+
+    private static File crashFile(Context context) {
+        return new File(new File(context.getFilesDir(), DIR), FILE);
+    }
+
+    private static String readPending(Context context) {
+        File file = crashFile(context);
+        if (!file.isFile()) {
+            return null;
+        }
+
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(file), "UTF-8"))) {
+            StringBuilder result = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                result.append(line).append('\n');
+            }
+
+            String report = result.toString();
+            String reason = CrashBlacklist.reasonFor(report);
+            if (reason != null) {
+                Log.i(TAG, "crash upload suppressed: " + reason);
+                clear(context);
+                return null;
+            }
+            return report;
+        } catch (Throwable exception) {
+            Log.e(TAG, "read failed", exception);
+            return null;
+        }
+    }
+
+    private static void clear(Context context) {
+        crashFile(context).delete();
+    }
+}

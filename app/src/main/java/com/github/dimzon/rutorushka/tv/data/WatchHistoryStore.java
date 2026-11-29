@@ -1,67 +1,41 @@
 package com.github.dimzon.rutorushka.tv.data;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-
-/** Bounded watch history, ordered from most recently opened to oldest. */
+/** Bounded SQLite-backed watch history, most recent first. */
 public class WatchHistoryStore extends HomeTorrentItemsStore {
-    public static final int MAX_ITEMS = 50;
-    private static final String PREFS_NAME = "watch_history";
+    public static final int MAX_ITEMS = 1000;
 
     public WatchHistoryStore(Context context) {
-        super(context, PREFS_NAME);
+        this(TorrentStoreRepository.getInstance(context));
     }
 
-    WatchHistoryStore(SharedPreferences preferences) {
-        super(preferences, KEY_ITEMS);
+    WatchHistoryStore(TorrentStoreRepository repository) {
+        super(repository, TorrentStoreRepository.WATCH_HISTORY);
     }
 
-    public synchronized void add(TorrentItem item) {
-        Objects.requireNonNull(item, "item");
-        if (!hasUrl(item)) {
+    public void add(TorrentItem item) {
+        if (item == null) {
             return;
         }
-        List<TorrentItem> current = new ArrayList<TorrentItem>();
-        for (TorrentItem existing : items()) {
-            if (!existing.getDetailUrl().equals(item.getDetailUrl())) {
-                current.add(existing);
-            }
+        try {
+            long torrentId = TorrentJsonCodec.extractTorrentId(item.getDetailUrl());
+            repository.add(TorrentStoreRepository.WATCH_HISTORY, torrentId, item, MAX_ITEMS);
+        } catch (IllegalArgumentException ignored) {
+            // Invalid entries are not persisted.
         }
-        current.add(0, item);
-        save(capped(current, MAX_ITEMS));
     }
 
-    public synchronized boolean remove(String detailUrl) {
-        Objects.requireNonNull(detailUrl, "detailUrl");
-        List<TorrentItem> current = items();
-        List<TorrentItem> remaining = new ArrayList<TorrentItem>();
-        for (TorrentItem item : current) {
-            if (!item.getDetailUrl().equals(detailUrl)) {
-                remaining.add(item);
-            }
-        }
-        if (remaining.size() == current.size()) {
+    public boolean remove(String detailUrl) {
+        try {
+            long torrentId = TorrentJsonCodec.extractTorrentId(detailUrl);
+            return repository.remove(TorrentStoreRepository.WATCH_HISTORY, torrentId);
+        } catch (IllegalArgumentException exception) {
             return false;
         }
-        save(remaining);
-        return true;
     }
 
-    public synchronized boolean clear() {
-        if (items().isEmpty()) {
-            return false;
-        }
-        preferences.edit().remove(KEY_ITEMS).apply();
-        return true;
-    }
-
-    @Override
-    public synchronized void replace(List<TorrentItem> items) {
-        Objects.requireNonNull(items, "items");
-        save(capped(items, MAX_ITEMS));
+    public boolean clear() {
+        return repository.clear(TorrentStoreRepository.WATCH_HISTORY);
     }
 }

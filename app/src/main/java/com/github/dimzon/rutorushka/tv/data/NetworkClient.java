@@ -1,0 +1,552 @@
+package com.github.dimzon.rutorushka.tv.data;
+
+import android.content.Context;
+
+import com.github.dimzon.rutorushka.tv.utils.Constants;
+
+import org.jsoup.Jsoup;
+import org.xbill.DNS.AAAARecord;
+import org.xbill.DNS.ARecord;
+import org.xbill.DNS.Lookup;
+import org.xbill.DNS.Record;
+import org.xbill.DNS.SimpleResolver;
+import org.xbill.DNS.Type;
+
+import java.io.IOException;
+import java.net.Authenticator;
+import java.net.Inet4Address;
+import java.net.Inet6Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.PasswordAuthentication;
+import java.net.Proxy;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyManagementException;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+import javax.net.ssl.HostnameVerifier;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
+
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.Credentials;
+import okhttp3.Dns;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+
+/** Process-wide, atomically reloadable OkHttp client and stable Glide call factory. */
+public final class NetworkClient implements Call.Factory {
+    private static final long DNS_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(5);
+    private static final long RETIRE_DELAY_SECONDS = 30;
+    private static final Object SOCKS_AUTH_LOCK = new Object();
+    private static final ScheduledExecutorService RETIRE_EXECUTOR =
+            Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "rutor-network-retire");
+                thread.setDaemon(true);
+                return thread;
+            });
+
+    private static volatile NetworkClient instance;
+    private static SocksAuthenticator installedSocksAuthenticator;
+    private static boolean ownsSocksProperties;
+
+    private final Context appContext;
+    private volatile OkHttpClient currentClient;
+    private volatile NetworkSettings.Config currentConfig;
+    private final Call.Factory callFactory = request -> currentClient.newCall(request);
+
+    private NetworkClient(Context context) {
+        appContext = context.getApplicationContext();
+        NetworkSettings.Config config = validConfig(NetworkSettings.load(appContext));
+        OkHttpClient client = buildClient(config);
+        currentConfig = config;
+        currentClient = client;
+        updateSocksAuthentication(config);
+    }
+
+    public static synchronized NetworkClient initialize(Context context) {
+        if (instance == null) {
+            instance = new NetworkClient(context);
+        }
+        return instance;
+    }
+
+    public static NetworkClient getInstance(Context context) {
+        NetworkClient existing = instance;
+        return existing == null ? initialize(context) : existing;
+    }
+
+    /** Returns the application-initialized singleton. */
+    public static NetworkClient getInstance() {
+        NetworkClient existing = instance;
+        if (existing == null) {
+            throw new IllegalStateException("NetworkClient has not been initialized");
+        }
+        return existing;
+    }
+
+    /** Reads persisted settings and swaps the client without restarting the process. */
+    public synchronized void reload() {
+        NetworkSettings.Config config = validConfig(NetworkSettings.load(appContext));
+        OkHttpClient replacement = buildClient(config);
+        OkHttpClient previous = currentClient;
+        synchronized (SOCKS_AUTH_LOCK) {
+            updateSocksAuthentication(config);
+            currentConfig = config;
+            currentClient = replacement;
+        }
+        if (previous != replacement) {
+            retireClient(previous);
+        }
+        RutorParser.resetSourceSelection();
+    }
+
+    public OkHttpClient getCurrentClient() {
+        return currentClient;
+    }
+
+    public NetworkSettings.Config currentConfig() {
+        return currentConfig;
+    }
+
+    /** This factory identity never changes; every call resolves the current client. */
+    public Call.Factory getCallFactory() {
+        return callFactory;
+    }
+
+    @Override
+    public Call newCall(Request request) {
+        return currentClient.newCall(request);
+    }
+
+    /** Applies legacy per-request timeouts while retaining the current DNS/proxy/TLS setup. */
+    public Call newCall(Request request, int timeoutMs) {
+        if (timeoutMs <= 0) {
+            throw new IllegalArgumentException("timeoutMs must be positive");
+        }
+        OkHttpClient client = currentClient.newBuilder()
+                .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                .writeTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                .build();
+        return client.newCall(request);
+    }
+
+    /** Tests a candidate snapshot without saving it or changing the active client. */
+    public List<DiagnosticResult> diagnose(NetworkSettings.Config candidate) {
+        List<DiagnosticResult> results = new ArrayList<DiagnosticResult>();
+        String validationError = NetworkSettings.validate(candidate);
+        if (validationError != null) {
+            results.add(new DiagnosticResult("rutor.info", false, validationError));
+            results.add(new DiagnosticResult("rutor.is", false, validationError));
+            results.add(new DiagnosticResult("rutor.lib", false, validationError));
+            return results;
+        }
+
+        OkHttpClient diagnosticClient = buildClient(candidate);
+        try {
+            if (candidate.proxyType == NetworkSettings.ProxyType.SOCKS) {
+                synchronized (SOCKS_AUTH_LOCK) {
+                    NetworkSettings.Config activeConfig = currentConfig;
+                    try {
+                        updateSocksAuthentication(candidate);
+                        return diagnoseMirrors(diagnosticClient, candidate);
+                    } finally {
+                        updateSocksAuthentication(activeConfig);
+                    }
+                }
+            }
+            return diagnoseMirrors(diagnosticClient, candidate);
+        } finally {
+            diagnosticClient.dispatcher().executorService().shutdown();
+            diagnosticClient.connectionPool().evictAll();
+        }
+    }
+
+    private static List<DiagnosticResult> diagnoseMirrors(OkHttpClient client,
+                                                          NetworkSettings.Config config) {
+        List<DiagnosticResult> results = new ArrayList<DiagnosticResult>();
+        results.add(diagnoseMirror(client, "rutor.info",
+                "https://rutor.info/browse/0/1/0/2", config));
+        results.add(diagnoseMirror(client, "rutor.is",
+                "https://rutor.is/browse/0/1/0/2", config));
+        results.add(diagnoseMirror(client, "rutor.lib",
+                "http://rutor.lib/browse/0/1/0/2", config));
+        return results;
+    }
+
+    public static final class DiagnosticResult {
+        public final String label;
+        public final boolean success;
+        public final String detail;
+
+        public DiagnosticResult(String label, boolean success, String detail) {
+            this.label = label;
+            this.success = success;
+            this.detail = detail;
+        }
+    }
+
+    private static DiagnosticResult diagnoseMirror(OkHttpClient client, String label,
+                                                   String url, NetworkSettings.Config config) {
+        Request request = new Request.Builder()
+                .url(url)
+                .header("User-Agent", Constants.USER_AGENT)
+                .get()
+                .build();
+        try (Response response = client.newCall(request).execute()) {
+            ResponseBody body = response.body();
+            String content = body == null ? "" : body.string();
+            if (!response.isSuccessful()) {
+                return new DiagnosticResult(label, false,
+                        "HTTP " + response.code());
+            }
+            boolean catalogFound = Jsoup.parse(content)
+                    .selectFirst("tr.gai, tr.tum") != null;
+            return new DiagnosticResult(label, catalogFound,
+                    catalogFound ? "Каталог доступен" : "В ответе нет строк каталога");
+        } catch (Exception exception) {
+            return new DiagnosticResult(label, false,
+                    redact(exceptionMessage(exception), config));
+        }
+    }
+
+    private static OkHttpClient buildClient(NetworkSettings.Config config) {
+        OkHttpClient.Builder builder = new OkHttpClient.Builder()
+                .callTimeout(20, TimeUnit.SECONDS)
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .writeTimeout(15, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .followSslRedirects(true)
+                .dns(dnsFor(config))
+                .proxy(proxyFor(config));
+
+        if (config.proxyType == NetworkSettings.ProxyType.HTTP
+                && hasProxyCredentials(config)) {
+            builder.proxyAuthenticator((route, response) -> {
+                if (response.code() != 407 || route.proxy() == null
+                        || route.proxy().type() != Proxy.Type.HTTP) {
+                    return null;
+                }
+                return response.request().newBuilder()
+                        .header("Proxy-Authorization", Credentials.basic(
+                                config.proxyUsername, config.proxyPassword,
+                                StandardCharsets.UTF_8))
+                        .build();
+            });
+        }
+        if (config.trustAllTls) {
+            installTrustAllTls(builder);
+        }
+        return builder.build();
+    }
+
+    private static Proxy proxyFor(NetworkSettings.Config config) {
+        if (config.proxyType == NetworkSettings.ProxyType.OFF) {
+            return Proxy.NO_PROXY;
+        }
+        return new Proxy(config.proxyType == NetworkSettings.ProxyType.HTTP
+                        ? Proxy.Type.HTTP : Proxy.Type.SOCKS,
+                InetSocketAddress.createUnresolved(config.proxyHost.trim(), config.proxyPort));
+    }
+
+    private static Dns dnsFor(NetworkSettings.Config config) {
+        switch (config.dnsProvider) {
+            case IPV4_FIRST:
+                return hostname -> ipv4First(Dns.SYSTEM.lookup(hostname));
+            case YANDEX:
+                return new CustomDns("77.88.8.8", "77.88.8.1");
+            case CLOUDFLARE:
+                return new CustomDns("1.1.1.1", "1.0.0.1");
+            case GOOGLE:
+                return new CustomDns("8.8.8.8", "8.8.4.4");
+            case QUAD9:
+                return new CustomDns("9.9.9.9", "149.112.112.112");
+            case CUSTOM:
+                if (NetworkSettings.validate(config) == null) {
+                    return new CustomDns(config.customDnsPrimary,
+                            config.customDnsSecondary.trim());
+                }
+                return Dns.SYSTEM;
+            case SYSTEM:
+            default:
+                return Dns.SYSTEM;
+        }
+    }
+
+    private static void installTrustAllTls(OkHttpClient.Builder builder) {
+        X509TrustManager trustManager = new X509TrustManager() {
+            @Override
+            public void checkClientTrusted(X509Certificate[] chain, String authType) {
+            }
+
+            @Override
+            public void checkServerTrusted(X509Certificate[] chain, String authType) {
+            }
+
+            @Override
+            public X509Certificate[] getAcceptedIssuers() {
+                return new X509Certificate[0];
+            }
+        };
+        try {
+            SSLContext sslContext = SSLContext.getInstance("TLS");
+            sslContext.init(null, new TrustManager[]{trustManager}, new SecureRandom());
+            SSLSocketFactory socketFactory = sslContext.getSocketFactory();
+            builder.sslSocketFactory(socketFactory, trustManager)
+                    .hostnameVerifier((hostname, session) -> true);
+        } catch (NoSuchAlgorithmException | KeyManagementException exception) {
+            throw new IllegalStateException("Unable to configure requested TLS mode", exception);
+        }
+    }
+
+    private static NetworkSettings.Config validConfig(NetworkSettings.Config config) {
+        return NetworkSettings.validate(config) == null ? config : NetworkSettings.defaults();
+    }
+
+    private static boolean hasProxyCredentials(NetworkSettings.Config config) {
+        return !config.proxyUsername.isEmpty() || !config.proxyPassword.isEmpty();
+    }
+
+    private static void updateSocksAuthentication(NetworkSettings.Config config) {
+        synchronized (SOCKS_AUTH_LOCK) {
+            boolean credentialsPresent = config.proxyType == NetworkSettings.ProxyType.SOCKS
+                    && hasProxyCredentials(config);
+            if (credentialsPresent) {
+                installedSocksAuthenticator = new SocksAuthenticator(config);
+                try {
+                    Authenticator.setDefault(installedSocksAuthenticator);
+                    System.setProperty("socksProxyUser", config.proxyUsername);
+                    System.setProperty("socksProxyPassword", config.proxyPassword);
+                    ownsSocksProperties = true;
+                } catch (SecurityException ignored) {
+                    // SOCKS authentication is best effort on restricted runtimes.
+                }
+            } else {
+                if (installedSocksAuthenticator != null) {
+                    try {
+                        // Android does not expose Authenticator.getDefault(); clear our
+                        // process-local authenticator when SOCKS credentials are disabled.
+                        Authenticator.setDefault(null);
+                    } catch (SecurityException ignored) {
+                        // Keep the process stable if a security manager blocks restoration.
+                    }
+                    installedSocksAuthenticator = null;
+                }
+                if (ownsSocksProperties) {
+                    System.clearProperty("socksProxyUser");
+                    System.clearProperty("socksProxyPassword");
+                    ownsSocksProperties = false;
+                }
+            }
+        }
+    }
+
+    private static final class SocksAuthenticator extends Authenticator {
+        private final String proxyHost;
+        private final int proxyPort;
+        private final String username;
+        private final char[] password;
+
+        private SocksAuthenticator(NetworkSettings.Config config) {
+            proxyHost = config.proxyHost.trim().toLowerCase(Locale.US);
+            proxyPort = config.proxyPort;
+            username = config.proxyUsername;
+            password = config.proxyPassword.toCharArray();
+        }
+
+        @Override
+        protected PasswordAuthentication getPasswordAuthentication() {
+            String requestingHost = getRequestingHost();
+            if (!"socks".equalsIgnoreCase(getRequestingProtocol())
+                    || getRequestingPort() != proxyPort
+                    || requestingHost == null
+                    || !proxyHost.equals(requestingHost.toLowerCase(Locale.US))) {
+                return null;
+            }
+            return new PasswordAuthentication(username, password.clone());
+        }
+    }
+
+    private static final class CustomDns implements Dns {
+        private final String primary;
+        private final String secondary;
+
+        private CustomDns(String primary, String secondary) {
+            this.primary = primary;
+            this.secondary = secondary;
+        }
+
+        @Override
+        public List<InetAddress> lookup(String hostname) throws UnknownHostException {
+            List<InetAddress> addresses = lookupDirect(hostname, primary, secondary);
+            if (addresses.isEmpty()) {
+                addresses = ipv4First(Dns.SYSTEM.lookup(hostname));
+            }
+            if (addresses.isEmpty()) {
+                throw new UnknownHostException("No addresses for " + hostname);
+            }
+            return addresses;
+        }
+
+        private static List<InetAddress> lookupDirect(String hostname, String primary,
+                                                      String secondary) {
+            String absoluteName = hostname.endsWith(".") ? hostname : hostname + ".";
+            long deadline = System.nanoTime() + DNS_TIMEOUT_NANOS;
+            ExecutorService executor = Executors.newFixedThreadPool(2, runnable -> {
+                Thread thread = new Thread(runnable, "rutor-direct-dns");
+                thread.setDaemon(true);
+                return thread;
+            });
+            try {
+                List<InetAddress> addresses = queryServer(executor, absoluteName,
+                        primary, deadline);
+                if (addresses.isEmpty() && !secondary.isEmpty()
+                        && remainingNanos(deadline) > 0) {
+                    addresses = queryServer(executor, absoluteName, secondary, deadline);
+                }
+                return mergeIpv4Ipv6(addresses);
+            } finally {
+                executor.shutdownNow();
+            }
+        }
+
+        private static List<InetAddress> queryServer(ExecutorService executor,
+                                                     String hostname, String server,
+                                                     long deadline) {
+            Future<List<InetAddress>> ipv4 = executor.submit(
+                    query(hostname, server, Type.A));
+            Future<List<InetAddress>> ipv6 = executor.submit(
+                    query(hostname, server, Type.AAAA));
+            List<InetAddress> result = new ArrayList<InetAddress>();
+            result.addAll(await(ipv4, deadline));
+            result.addAll(await(ipv6, deadline));
+            return result;
+        }
+
+        private static Callable<List<InetAddress>> query(String hostname, String server,
+                                                         int type) {
+            return () -> {
+                SimpleResolver resolver = new SimpleResolver(server);
+                resolver.setTimeout(5);
+                Lookup lookup = new Lookup(hostname, type);
+                lookup.setResolver(resolver);
+                Record[] records = lookup.run();
+                if (records == null) {
+                    return Collections.emptyList();
+                }
+                List<InetAddress> result = new ArrayList<InetAddress>();
+                for (Record record : records) {
+                    if (record instanceof ARecord) {
+                        result.add(((ARecord) record).getAddress());
+                    } else if (record instanceof AAAARecord) {
+                        result.add(((AAAARecord) record).getAddress());
+                    }
+                }
+                return result;
+            };
+        }
+
+        private static List<InetAddress> await(Future<List<InetAddress>> future,
+                                               long deadline) {
+            long remaining = remainingNanos(deadline);
+            if (remaining <= 0) {
+                future.cancel(true);
+                return Collections.emptyList();
+            }
+            try {
+                return future.get(remaining, TimeUnit.NANOSECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                future.cancel(true);
+                return Collections.emptyList();
+            } catch (Exception exception) {
+                future.cancel(true);
+                return Collections.emptyList();
+            }
+        }
+    }
+
+    private static long remainingNanos(long deadline) {
+        return deadline - System.nanoTime();
+    }
+
+    static List<InetAddress> ipv4First(List<InetAddress> source) {
+        if (source == null || source.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<InetAddress> ipv4 = new ArrayList<InetAddress>();
+        List<InetAddress> ipv6 = new ArrayList<InetAddress>();
+        for (InetAddress address : source) {
+            if (address instanceof Inet4Address) {
+                ipv4.add(address);
+            } else {
+                ipv6.add(address);
+            }
+        }
+        ipv4.addAll(ipv6);
+        return ipv4;
+    }
+
+    static List<InetAddress> mergeIpv4Ipv6(List<InetAddress> source) {
+        Map<String, InetAddress> unique = new LinkedHashMap<String, InetAddress>();
+        for (InetAddress address : source) {
+            unique.put(address.getHostAddress(), address);
+        }
+        return ipv4First(new ArrayList<InetAddress>(unique.values()));
+    }
+
+    private static void retireClient(OkHttpClient client) {
+        RETIRE_EXECUTOR.schedule(() -> {
+            client.dispatcher().executorService().shutdown();
+            client.connectionPool().evictAll();
+        }, RETIRE_DELAY_SECONDS, TimeUnit.SECONDS);
+    }
+
+    private static String exceptionMessage(Exception exception) {
+        Throwable current = exception;
+        for (int depth = 0; current != null && depth < 5; depth++) {
+            String message = current.getMessage();
+            if (message != null && !message.trim().isEmpty()) {
+                return message;
+            }
+            current = current.getCause();
+        }
+        return current == null ? "Сетевая ошибка" : current.getClass().getSimpleName();
+    }
+
+    private static String redact(String message, NetworkSettings.Config config) {
+        String result = message;
+        if (!config.proxyUsername.isEmpty()) {
+            result = result.replace(config.proxyUsername, "[credentials]");
+        }
+        if (!config.proxyPassword.isEmpty()) {
+            result = result.replace(config.proxyPassword, "[credentials]");
+        }
+        return result;
+    }
+}

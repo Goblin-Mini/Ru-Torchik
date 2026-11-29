@@ -1,0 +1,22 @@
+<!--
+  adaptive-background.svg
+  Назначение: Векторный фон adaptive icon 108dp; источник ic_launcher_background.
+  Сгенерировано: ru-torchik-brand/brand_pack.py
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bgab" cx="0.30" cy="0.24" r="1.05">
+      <stop offset="0" stop-color="#4A1018"/>
+      <stop offset="0.52" stop-color="#5A0308"/>
+      <stop offset="1" stop-color="#120508"/>
+    </radialGradient>
+    <radialGradient id="glowab" cx="0.24" cy="0.36" r="0.55">
+      <stop offset="0" stop-color="#FF7A45" stop-opacity="0.28"/>
+      <stop offset="0.55" stop-color="#D4131B" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#D4131B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g>
+    <path d="M0,0H1024V1024H0Z" fill="url(#bgab)"/>
+  </g>
+</svg>

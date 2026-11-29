@@ -14,27 +14,9 @@
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/category_list"
             android:nextFocusRight="@+id/torrent_list"
-            android:nextFocusDown="@+id/settings_button"
             android:clipToPadding="false"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"/>
-        <TextView
-            android:textSize="15sp"
-            android:textColor="@android:color/white"
-            android:gravity="center_vertical"
-            android:id="@+id/settings_button"
-            android:background="@drawable/bg_tv_list_item"
-            android:paddingLeft="18dp"
-            android:paddingRight="18dp"
-            android:focusable="true"
-            android:nextFocusRight="@+id/torrent_list"
-            android:nextFocusUp="@+id/category_list"
-            android:clickable="true"
-            android:layout_width="match_parent"
-            android:layout_height="54dp"
-            android:text="@string/settings_button"
-            android:paddingHorizontal="18dp"/>
+            android:layout_height="match_parent"/>
     </LinearLayout>
     <LinearLayout
         android:orientation="vertical"
@@ -48,7 +30,7 @@
             android:layout_width="match_parent"
             android:layout_height="58dp"
             android:layout_marginBottom="8dp">
-            <EditText
+            <com.github.dimzon.rutorushka.tv.ui.SearchInputView
                 android:textSize="17sp"
                 android:textColor="@android:color/white"
                 android:textColorHint="#90a4ae"
@@ -63,6 +45,7 @@
                 android:layout_weight="1"
                 android:inputType="text"
                 android:imeOptions="actionSearch"
+                android:completionThreshold="0"
                 android:paddingHorizontal="16dp"/>
             <ImageButton
                 android:id="@+id/voice_search_button"
@@ -91,6 +74,16 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"/>
+        <TextView
+            android:id="@+id/empty_state"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="24dp"
+            android:textColor="#B0BEC5"
+            android:textSize="18sp"
+            android:visibility="gone" />
         <LinearLayout
             android:gravity="center"
             android:orientation="horizontal"
