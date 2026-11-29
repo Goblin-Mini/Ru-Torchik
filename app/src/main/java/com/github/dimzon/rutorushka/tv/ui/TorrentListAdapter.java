@@ -1,8 +1,6 @@
 package com.github.dimzon.rutorushka.tv.ui;
 
 import android.view.KeyEvent;
-import android.view.LayoutInflater;
-import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -10,10 +8,8 @@ import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.github.dimzon.rutorushka.tv.R;
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
 import com.github.dimzon.rutorushka.tv.data.TorrentJsonCodec;
-import com.github.dimzon.rutorushka.tv.databinding.ItemTorrentRowBinding;
 
 import java.util.Objects;
 
@@ -51,9 +47,10 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentLi
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        ItemTorrentRowBinding binding = ItemTorrentRowBinding.inflate(
-                LayoutInflater.from(parent.getContext()), parent, false);
-        return new ViewHolder(binding);
+        TorrentRowView row = new TorrentRowView(parent.getContext());
+        row.setLayoutParams(new RecyclerView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return new ViewHolder(row);
     }
 
     @Override
@@ -62,24 +59,21 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentLi
     }
 
     final class ViewHolder extends RecyclerView.ViewHolder {
-        private final ItemTorrentRowBinding binding;
+        private final TorrentRowView row;
 
-        ViewHolder(ItemTorrentRowBinding binding) {
-            super(binding.getRoot());
-            this.binding = binding;
+        ViewHolder(TorrentRowView row) {
+            super(row);
+            this.row = row;
         }
 
         void bind(TorrentItem item) {
-            binding.torrentTitle.setText(item.getTitle());
-            binding.torrentSize.setText(item.getSize());
-            binding.torrentSeeds.setText(itemView.getContext().getString(
-                    R.string.seed_count, capCount(item.getSeeds())));
-            binding.torrentLeechers.setText(itemView.getContext().getString(
-                    R.string.leech_count, capCount(item.getLeechers())));
-            bindFavorite(item);
-            itemView.setOnClickListener(v -> clickListener.onItemClick(item));
-            itemView.setOnKeyListener((v, keyCode, event) -> onRowKey(item, keyCode, event));
-            UiApplier.INSTANCE.bind(itemView);
+            row.bind(item, this::isFavorite,
+                    v -> clickListener.onItemClick(item),
+                    (v, keyCode, event) -> onRowKey(item, keyCode, event));
+        }
+
+        private boolean isFavorite(TorrentItem item) {
+            return favoriteLookup.isFavorite(torrentIdOf(item));
         }
 
         private boolean onRowKey(TorrentItem item, int keyCode, KeyEvent event) {
@@ -99,23 +93,6 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentLi
                 return true;
             }
             return false;
-        }
-
-        void bindFavorite(TorrentItem item) {
-            binding.torrentFavorite.setVisibility(
-                    favoriteLookup.isFavorite(torrentIdOf(item)) ? View.VISIBLE : View.GONE);
-        }
-    }
-
-    static String capCount(String raw) {
-        if (raw == null) {
-            return "";
-        }
-        String value = raw.trim();
-        try {
-            return String.valueOf(Math.max(0L, Math.min(999L, Long.parseLong(value))));
-        } catch (NumberFormatException ignored) {
-            return value;
         }
     }
 

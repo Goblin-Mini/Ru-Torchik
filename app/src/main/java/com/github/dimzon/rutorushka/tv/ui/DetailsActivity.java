@@ -8,7 +8,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.KeyEvent;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ScrollView;
 import android.widget.Toast;
@@ -34,7 +33,6 @@ import com.github.dimzon.rutorushka.tv.data.TorrentDetails;
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
 import com.github.dimzon.rutorushka.tv.data.WatchHistoryStore;
 import com.github.dimzon.rutorushka.tv.databinding.ActivityDetailsBinding;
-import com.github.dimzon.rutorushka.tv.databinding.ItemTorrentRowBinding;
 import com.github.dimzon.rutorushka.tv.utils.Constants;
 
 import okhttp3.Request;
@@ -231,18 +229,10 @@ public final class DetailsActivity extends FullscreenActivity {
             return;
         }
         for (TorrentItem item : items) {
-            ItemTorrentRowBinding rowBinding = ItemTorrentRowBinding.inflate(
-                    LayoutInflater.from(this), binding.relatedContainer, false);
-            rowBinding.torrentTitle.setText(item.getTitle());
-            rowBinding.torrentSize.setText(item.getSize());
-            rowBinding.torrentSeeds.setText(getString(
-                    R.string.seed_count, TorrentListAdapter.capCount(item.getSeeds())));
-            rowBinding.torrentLeechers.setVisibility(View.GONE);
-            rowBinding.torrentFavorite.setVisibility(View.GONE);
-            rowBinding.getRoot().setOnClickListener(v ->
-                    loadDetails(item.getDetailUrl(), item.isFreeContent(), item));
-            binding.relatedContainer.addView(rowBinding.getRoot());
-            UiApplier.INSTANCE.bind(rowBinding.getRoot());
+            TorrentRowView row = new TorrentRowView(this);
+            row.bind(item, null,
+                    v -> loadDetails(item.getDetailUrl(), item.isFreeContent(), item), null);
+            binding.relatedContainer.addView(row);
         }
     }
 
