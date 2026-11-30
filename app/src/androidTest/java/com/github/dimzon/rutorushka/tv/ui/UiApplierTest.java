@@ -15,6 +15,7 @@ import android.util.TypedValue;
 import android.view.View;
 import android.view.KeyEvent;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -33,6 +34,38 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class UiApplierTest {
+    @Test
+    public void windowManagerLayoutParamsAreNeverSpatiallyScaled() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+            Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+            AppearanceState state = AppearanceState.INSTANCE;
+            UiScale previousScale = state.getScale();
+            try {
+                state.setScale(150);
+
+                View windowView = new View(context);
+                WindowManager.LayoutParams windowParams = new WindowManager.LayoutParams();
+                windowParams.width = 1805;
+                windowParams.height = 972;
+                windowView.setLayoutParams(windowParams);
+                assertEquals(1805, windowView.getLayoutParams().width);
+                UiApplier.INSTANCE.bind(windowView);
+                assertEquals(1805, windowParams.width);
+                assertEquals(972, windowParams.height);
+
+                View regularView = new View(context);
+                ViewGroup.LayoutParams regularParams =
+                        new ViewGroup.LayoutParams(100, 80);
+                regularView.setLayoutParams(regularParams);
+                UiApplier.INSTANCE.bind(regularView);
+                assertEquals(150, regularParams.width);
+                assertEquals(120, regularParams.height);
+            } finally {
+                state.setScale(previousScale);
+            }
+        });
+    }
+
     @Test
     public void repeatedBindsAreIdempotentAndRestoreTheBaseline() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {

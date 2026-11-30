@@ -85,12 +85,8 @@ public final class ChoiceDialog extends AppCompatDialog {
         int desiredHeight = fixedHeight + binding.choiceContainer.getHeight();
         int maxHeight = Math.round(realScreenSize(getContext()).y * 0.90f);
         WindowManager.LayoutParams params = window.getAttributes();
-        int width = desiredDialogWidth(getContext());
         int height = Math.min(desiredHeight, maxHeight);
-        if (params.width != width || params.height != height) {
-            // The system may scale floating window attributes before the first layout. Reapply
-            // the exact physical cap here so the dialog cannot grow beyond the screen.
-            params.width = width;
+        if (params.height != height) {
             params.height = height;
             window.setAttributes(params);
         }

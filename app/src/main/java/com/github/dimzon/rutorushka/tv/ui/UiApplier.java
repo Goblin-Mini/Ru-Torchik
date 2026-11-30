@@ -10,6 +10,7 @@ import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
@@ -189,7 +190,10 @@ public final class UiApplier {
                     scale(minimumWidth, spatialFactor), scale(minimumHeight, spatialFactor));
 
             ViewGroup.LayoutParams params = view.getLayoutParams();
-            if (params != null) {
+            // The dialog decor's LayoutParams are the window attributes themselves. Scaling
+            // width/height here changes the window size behind Window's back, without
+            // Window.setAttributes() and without any callback/stack trace.
+            if (params != null && !(params instanceof WindowManager.LayoutParams)) {
                 int scaledWidth = scaleFixedDimension(width, spatialFactor);
                 int scaledHeight = scaleFixedDimension(height, spatialFactor);
                 boolean layoutParamsChanged = params.width != scaledWidth
