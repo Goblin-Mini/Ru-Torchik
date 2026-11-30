@@ -13,12 +13,25 @@ import android.view.WindowManager;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.github.dimzon.rutorushka.tv.R;
+
 /** Shared TV fullscreen and scrcpy/keyboard back-key behavior. */
 public abstract class FullscreenActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        applyColorScheme();
         super.onCreate(savedInstanceState);
         applyFullscreen(getWindow());
+    }
+
+    private void applyColorScheme() {
+        AppearanceState.ColorScheme scheme = AppearanceState.INSTANCE.getColorScheme();
+        if (scheme.isOled()) {
+            getTheme().applyStyle(R.style.ThemeOverlay_Rutorushka_Oled, true);
+        }
+        if (scheme.getAccentOverlayRes() != 0) {
+            getTheme().applyStyle(scheme.getAccentOverlayRes(), true);
+        }
     }
 
     @Override

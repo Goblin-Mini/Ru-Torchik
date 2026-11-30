@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:orientation="horizontal"
-    android:background="#171a1d"
+    android:background="?attr/uiBackground"
     android:padding="10dp"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -57,8 +57,8 @@
                     android:paddingEnd="9dp"
                     android:paddingTop="2dp"
                     android:paddingBottom="2dp"
-                    android:textColor="@android:color/white"
-                    android:textColorHint="#90a4ae"
+                    android:textColor="?attr/uiTextPrimary"
+                    android:textColorHint="?attr/uiTextHint"
                     android:textSize="17sp"
                     app:tvEditOnFocus="true" />
 
@@ -93,7 +93,7 @@
                     android:paddingTop="2dp"
                     android:paddingBottom="2dp"
                     android:text="@string/search_action"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/uiTextPrimary"
                     android:textSize="15sp" />
             </LinearLayout>
 
@@ -104,6 +104,13 @@
                 android:layout_marginTop="3dp"
                 android:nextFocusUp="@id/search_button" />
         </LinearLayout>
+        <FrameLayout
+            android:id="@+id/settings_panel"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="?attr/uiBackground"
+            android:visibility="gone" />
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/torrent_list"
             android:paddingBottom="8dp"
@@ -119,7 +126,7 @@
             android:layout_weight="1"
             android:gravity="center"
             android:padding="24dp"
-            android:textColor="#B0BEC5"
+            android:textColor="?attr/uiTextMuted"
             android:textSize="18sp"
             android:visibility="gone" />
         <LinearLayout

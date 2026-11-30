@@ -125,5 +125,14 @@
     <string name="keyboard_backspace">წაშლა</string>
     <string name="keyboard_clear">გასუფთავება</string>
     <string name="keyboard_done">მზადაა</string>
+    <string name="color_scheme_title">ფერის სქემა</string>
+    <string name="color_scheme_green">მწვანე</string>
+    <string name="color_scheme_green_oled">მწვანე (OLED)</string>
+    <string name="color_scheme_blue">ლურჯი</string>
+    <string name="color_scheme_blue_oled">ლურჯი (OLED)</string>
+    <string name="color_scheme_amber">ქარვისფერი</string>
+    <string name="color_scheme_amber_oled">ქარვისფერი (OLED)</string>
+    <string name="color_scheme_violet">იისფერი</string>
+    <string name="color_scheme_violet_oled">იისფერი (OLED)</string>
     <string name="choice_value_format">%1$s: %2$s</string>
 </resources>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape>
+            <solid android:color="?attr/uiAccentFocus" />
+            <stroke
+                android:width="2dp"
+                android:color="?attr/uiFocusStroke" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape>
+            <solid android:color="?attr/uiAccentPressed" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+    <item android:state_activated="true">
+        <shape>
+            <solid android:color="?attr/uiAccentSelected" />
+            <stroke
+                android:width="2dp"
+                android:color="?attr/uiSelectedStroke" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="?attr/uiSurface" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+</selector>

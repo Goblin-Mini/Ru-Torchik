@@ -125,5 +125,14 @@
     <string name="keyboard_backspace">Өшіру</string>
     <string name="keyboard_clear">Тазалау</string>
     <string name="keyboard_done">Дайын</string>
+    <string name="color_scheme_title">Түс схемасы</string>
+    <string name="color_scheme_green">Жасыл</string>
+    <string name="color_scheme_green_oled">Жасыл (OLED)</string>
+    <string name="color_scheme_blue">Көк</string>
+    <string name="color_scheme_blue_oled">Көк (OLED)</string>
+    <string name="color_scheme_amber">Кәріптас</string>
+    <string name="color_scheme_amber_oled">Кәріптас (OLED)</string>
+    <string name="color_scheme_violet">Күлгін</string>
+    <string name="color_scheme_violet_oled">Күлгін (OLED)</string>
     <string name="choice_value_format">%1$s: %2$s</string>
 </resources>

@@ -3,4 +3,28 @@
     <declare-styleable name="TvEditText">
         <attr name="tvEditOnFocus" format="boolean" />
     </declare-styleable>
+
+    <!-- Semantic palette colors shared by all focusable controls. -->
+    <attr name="uiAccent" format="color" />
+    <attr name="uiAccentFocus" format="color" />
+    <attr name="uiAccentPressed" format="color" />
+    <attr name="uiAccentSelected" format="color" />
+    <attr name="uiFocusStroke" format="color" />
+    <attr name="uiSelectedStroke" format="color" />
+
+    <!-- Neutral palette values; OLED schemes override these with true black. -->
+    <attr name="uiBackground" format="color" />
+    <attr name="uiSurface" format="color" />
+    <attr name="uiSurfaceAlt" format="color" />
+    <attr name="uiControl" format="color" />
+    <attr name="uiControlBorder" format="color" />
+    <attr name="uiDivider" format="color" />
+    <attr name="uiTextPrimary" format="color" />
+    <attr name="uiTextSecondary" format="color" />
+    <attr name="uiTextMuted" format="color" />
+    <attr name="uiTextHint" format="color" />
+    <attr name="uiDialogBackground" format="color" />
+    <attr name="uiDialogBorder" format="color" />
+    <attr name="uiPosterSurface" format="color" />
+    <attr name="uiPosterBorder" format="color" />
 </resources>

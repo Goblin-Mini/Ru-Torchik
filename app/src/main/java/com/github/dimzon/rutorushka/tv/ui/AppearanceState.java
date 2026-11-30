@@ -7,6 +7,8 @@ import android.os.Looper;
 
 import androidx.annotation.NonNull;
 
+import com.github.dimzon.rutorushka.tv.R;
+
 import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -18,6 +20,7 @@ public final class AppearanceState {
     private static final String PREFS_UI = "main_ui";
     private static final String PREF_UI_SCALE = "ui_scale";
     private static final String PREF_FONT_TYPE = "font_type";
+    private static final String PREF_COLOR_SCHEME = "color_scheme";
 
     public enum FontType {
         SYSTEM(0),
@@ -44,6 +47,50 @@ public final class AppearanceState {
         }
     }
 
+    public enum ColorScheme {
+        GREEN(R.string.color_scheme_green, 0, false),
+        GREEN_OLED(R.string.color_scheme_green_oled, 0, true),
+        BLUE(R.string.color_scheme_blue, R.style.ThemeOverlay_Rutorushka_Blue, false),
+        BLUE_OLED(R.string.color_scheme_blue_oled, R.style.ThemeOverlay_Rutorushka_Blue, true),
+        AMBER(R.string.color_scheme_amber, R.style.ThemeOverlay_Rutorushka_Amber, false),
+        AMBER_OLED(R.string.color_scheme_amber_oled, R.style.ThemeOverlay_Rutorushka_Amber, true),
+        VIOLET(R.string.color_scheme_violet, R.style.ThemeOverlay_Rutorushka_Violet, false),
+        VIOLET_OLED(R.string.color_scheme_violet_oled, R.style.ThemeOverlay_Rutorushka_Violet, true);
+
+        private final int labelRes;
+        private final int accentOverlayRes;
+        private final boolean oled;
+
+        ColorScheme(int labelRes, int accentOverlayRes, boolean oled) {
+            this.labelRes = labelRes;
+            this.accentOverlayRes = accentOverlayRes;
+            this.oled = oled;
+        }
+
+        public int getLabelRes() {
+            return labelRes;
+        }
+
+        public int getAccentOverlayRes() {
+            return accentOverlayRes;
+        }
+
+        public boolean isOled() {
+            return oled;
+        }
+
+        public static ColorScheme fromStoredValue(String value) {
+            if (value != null) {
+                for (ColorScheme scheme : values()) {
+                    if (scheme.name().equals(value)) {
+                        return scheme;
+                    }
+                }
+            }
+            return GREEN;
+        }
+    }
+
     public interface Listener {
         void onAppearanceChanged(@NonNull UiScale scale, @NonNull FontType fontType);
     }
@@ -55,6 +102,7 @@ public final class AppearanceState {
     private Handler mainHandler;
     private volatile UiScale scale = UiScale.DEFAULT;
     private volatile FontType fontType = FontType.SYSTEM;
+    private volatile ColorScheme colorScheme = ColorScheme.GREEN;
     private volatile boolean initialized;
 
     private AppearanceState() {
@@ -69,6 +117,8 @@ public final class AppearanceState {
         mainHandler = new Handler(Looper.getMainLooper());
         scale = readScale(preferences);
         fontType = FontType.fromStoredValue(readFontType(preferences));
+        colorScheme = ColorScheme.fromStoredValue(
+                preferences.getString(PREF_COLOR_SCHEME, null));
         initialized = true;
     }
 
@@ -106,6 +156,23 @@ public final class AppearanceState {
         }
         if (changed) {
             notifyListeners();
+        }
+    }
+
+    @NonNull
+    public ColorScheme getColorScheme() {
+        checkInitialized();
+        return colorScheme;
+    }
+
+    public void setColorScheme(@NonNull ColorScheme value) {
+        synchronized (lock) {
+            checkInitialized();
+            if (colorScheme == value) {
+                return;
+            }
+            colorScheme = value;
+            preferences.edit().putString(PREF_COLOR_SCHEME, value.name()).apply();
         }
     }
 

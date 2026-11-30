@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:background="@drawable/bg_dialog"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -22,7 +22,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/settings_title"
-                android:textColor="@android:color/white"
+                android:textColor="?attr/uiTextPrimary"
                 android:textSize="26sp"
                 android:textStyle="bold" />
 
@@ -32,7 +32,7 @@
                 android:layout_marginTop="12dp"
                 android:layout_marginBottom="6dp"
                 android:text="@string/torrent_font_size_title"
-                android:textColor="#CFD8DC"
+                android:textColor="?attr/uiTextSecondary"
                 android:textSize="17sp" />
 
             <TextView
@@ -40,7 +40,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="6dp"
                 android:text="@string/torrent_font_size_hint"
-                android:textColor="#90A4AE"
+                android:textColor="?attr/uiTextHint"
                 android:textSize="13sp" />
 
             <LinearLayout
@@ -55,6 +55,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:focusable="true"
+                    android:focusableInTouchMode="true"
                     android:max="150" />
 
                 <TextView
@@ -63,7 +64,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="12dp"
                     android:gravity="end"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/uiTextPrimary"
                     android:textSize="16sp" />
             </LinearLayout>
 
@@ -73,13 +74,19 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp" />
 
+            <com.github.dimzon.rutorushka.tv.ui.ChoiceFieldView
+                android:id="@+id/settings_color_scheme_value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:layout_marginBottom="6dp"
                 android:text="@string/network_title"
-                android:textColor="#FFFFFF"
+                android:textColor="?attr/uiTextPrimary"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
@@ -113,8 +120,8 @@
                     android:inputType="text"
                     android:imeOptions="actionDone"
                     android:maxLines="2"
-                    android:textColor="@android:color/white"
-                    android:textColorHint="#90A4AE"
+                    android:textColor="?attr/uiTextPrimary"
+                    android:textColorHint="?attr/uiTextHint"
                     android:textSize="16sp" />
 
                 <com.github.dimzon.rutorushka.tv.ui.TvEditText
@@ -128,8 +135,8 @@
                     android:inputType="text"
                     android:imeOptions="actionDone"
                     android:maxLines="2"
-                    android:textColor="@android:color/white"
-                    android:textColorHint="#90A4AE"
+                    android:textColor="?attr/uiTextPrimary"
+                    android:textColorHint="?attr/uiTextHint"
                     android:textSize="16sp" />
             </LinearLayout>
 
@@ -157,8 +164,8 @@
                     android:inputType="text"
                     android:imeOptions="actionDone"
                     android:maxLines="2"
-                    android:textColor="@android:color/white"
-                    android:textColorHint="#90A4AE"
+                    android:textColor="?attr/uiTextPrimary"
+                    android:textColorHint="?attr/uiTextHint"
                     android:textSize="16sp" />
 
                 <com.github.dimzon.rutorushka.tv.ui.TvEditText
@@ -172,8 +179,8 @@
                     android:inputType="number"
                     android:imeOptions="actionDone"
                     android:maxLines="2"
-                    android:textColor="@android:color/white"
-                    android:textColorHint="#90A4AE"
+                    android:textColor="?attr/uiTextPrimary"
+                    android:textColorHint="?attr/uiTextHint"
                     android:textSize="16sp" />
 
                 <com.github.dimzon.rutorushka.tv.ui.TvEditText
@@ -187,8 +194,8 @@
                     android:inputType="text"
                     android:imeOptions="actionDone"
                     android:maxLines="2"
-                    android:textColor="@android:color/white"
-                    android:textColorHint="#90A4AE"
+                    android:textColor="?attr/uiTextPrimary"
+                    android:textColorHint="?attr/uiTextHint"
                     android:textSize="16sp" />
 
                 <com.github.dimzon.rutorushka.tv.ui.TvEditText
@@ -202,8 +209,8 @@
                     android:inputType="textPassword"
                     android:imeOptions="actionDone"
                     android:maxLines="2"
-                    android:textColor="@android:color/white"
-                    android:textColorHint="#90A4AE"
+                    android:textColor="?attr/uiTextPrimary"
+                    android:textColorHint="?attr/uiTextHint"
                     android:textSize="16sp" />
             </LinearLayout>
 
@@ -219,7 +226,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/tls_trust_all"
-                    android:textColor="#CFD8DC"
+                    android:textColor="?attr/uiTextSecondary"
                     android:textSize="16sp" />
 
                 <Switch
@@ -233,7 +240,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/tls_warning"
-                android:textColor="#FFB74D"
+                android:textColor="@color/warning"
                 android:textSize="13sp" />
 
             <TextView
@@ -241,7 +248,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:textColor="#B0BEC5"
+                android:textColor="?attr/uiTextMuted"
                 android:textSize="14sp" />
 
             <LinearLayout
@@ -260,7 +267,7 @@
                     android:background="@drawable/bg_action_button"
                     android:backgroundTint="@null"
                     android:text="@string/network_diagnose"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/uiTextPrimary"
                     android:textSize="14sp" />
 
                 <Button
@@ -273,7 +280,7 @@
                     android:background="@drawable/bg_action_button"
                     android:backgroundTint="@null"
                     android:text="@string/network_apply"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/uiTextPrimary"
                     android:textSize="14sp" />
             </LinearLayout>
 
@@ -289,7 +296,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/watch_history_settings_title"
-                    android:textColor="#CFD8DC"
+                    android:textColor="?attr/uiTextSecondary"
                     android:textSize="17sp" />
 
                 <Button
@@ -300,7 +307,7 @@
                     android:background="@drawable/bg_action_button"
                     android:backgroundTint="@null"
                     android:text="@string/watch_history_clear"
-                    android:textColor="@android:color/white" />
+                    android:textColor="?attr/uiTextPrimary" />
             </LinearLayout>
 
             <com.github.dimzon.rutorushka.tv.ui.ChoiceFieldView
@@ -313,7 +320,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginTop="14dp"
-                android:background="#455A64" />
+                android:background="?attr/uiDivider" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -330,7 +337,7 @@
                     android:background="@drawable/bg_action_button"
                     android:backgroundTint="@null"
                     android:text="@string/close"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/uiTextPrimary"
                     android:textSize="15sp" />
 
                 <TextView
@@ -340,7 +347,7 @@
                     android:layout_marginStart="20dp"
                     android:layout_weight="1"
                     android:gravity="end"
-                    android:textColor="#90A4AE"
+                    android:textColor="?attr/uiTextHint"
                     android:textSize="14sp" />
             </LinearLayout>
         </LinearLayout>

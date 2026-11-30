@@ -2,15 +2,41 @@
 <resources>
     <color name="background">#171A1D</color>
     <color name="surface">#22272B</color>
-    <color name="surface_activated">#30475B</color>
-    <color name="surface_focused">#3D5468</color>
-    <color name="focus_stroke">#80CBC4</color>
-    <color name="accent">#4CAF50</color>
     <color name="text_primary">#F1F3F4</color>
     <color name="text_secondary">#B8C2C7</color>
     <color name="seed">#66BB6A</color>
     <color name="leech">#EF9A9A</color>
     <color name="size">#64B5F6</color>
+    <color name="warning">#FFB74D</color>
+
+    <!-- Color schemes: focus, pressed, selected and stroke colors. -->
+    <color name="palette_green_accent">#4CAF50</color>
+    <color name="palette_green_focus">#43A047</color>
+    <color name="palette_green_pressed">#2E7D32</color>
+    <color name="palette_green_selected">#1B5E20</color>
+    <color name="palette_green_focus_stroke">#E8F5E9</color>
+    <color name="palette_green_selected_stroke">#66BB6A</color>
+
+    <color name="palette_blue_accent">#42A5F5</color>
+    <color name="palette_blue_focus">#1E88E5</color>
+    <color name="palette_blue_pressed">#1565C0</color>
+    <color name="palette_blue_selected">#0D47A1</color>
+    <color name="palette_blue_focus_stroke">#E3F2FD</color>
+    <color name="palette_blue_selected_stroke">#90CAF9</color>
+
+    <color name="palette_amber_accent">#FFB300</color>
+    <color name="palette_amber_focus">#F57C00</color>
+    <color name="palette_amber_pressed">#E65100</color>
+    <color name="palette_amber_selected">#4E342E</color>
+    <color name="palette_amber_focus_stroke">#FFF8E1</color>
+    <color name="palette_amber_selected_stroke">#FFD54F</color>
+
+    <color name="palette_violet_accent">#AB47BC</color>
+    <color name="palette_violet_focus">#8E24AA</color>
+    <color name="palette_violet_pressed">#6A1B9A</color>
+    <color name="palette_violet_selected">#4A148C</color>
+    <color name="palette_violet_focus_stroke">#F3E5F5</color>
+    <color name="palette_violet_selected_stroke">#CE93D8</color>
     <dimen name="settings_dialog_width">900dp</dimen>
     <dimen name="choice_dialog_width">1200dp</dimen>
     <dimen name="tv_keyboard_width">430dp</dimen>

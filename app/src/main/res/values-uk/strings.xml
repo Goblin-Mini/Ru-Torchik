@@ -125,5 +125,14 @@
     <string name="keyboard_backspace">Стерти</string>
     <string name="keyboard_clear">Очистити</string>
     <string name="keyboard_done">Готово</string>
+    <string name="color_scheme_title">Колірна схема</string>
+    <string name="color_scheme_green">Зелена</string>
+    <string name="color_scheme_green_oled">Зелена (OLED)</string>
+    <string name="color_scheme_blue">Синя</string>
+    <string name="color_scheme_blue_oled">Синя (OLED)</string>
+    <string name="color_scheme_amber">Бурштинова</string>
+    <string name="color_scheme_amber_oled">Бурштинова (OLED)</string>
+    <string name="color_scheme_violet">Фіолетова</string>
+    <string name="color_scheme_violet_oled">Фіолетова (OLED)</string>
     <string name="choice_value_format">%1$s: %2$s</string>
 </resources>

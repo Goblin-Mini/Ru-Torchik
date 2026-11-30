@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Rutorushka" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">@color/background</item>
+        <item name="android:windowBackground">?attr/uiBackground</item>
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">@color/accent</item>
-        <item name="colorAccent">@color/accent</item>
+        <item name="android:colorAccent">?attr/uiAccent</item>
+        <item name="colorAccent">?attr/uiAccent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
@@ -15,9 +15,70 @@
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+
+        <item name="uiBackground">@color/background</item>
+        <item name="uiSurface">@color/surface</item>
+        <item name="uiSurfaceAlt">#2A3034</item>
+        <item name="uiControl">#37474F</item>
+        <item name="uiControlBorder">#607D8B</item>
+        <item name="uiDivider">#455A64</item>
+        <item name="uiTextPrimary">@color/text_primary</item>
+        <item name="uiTextSecondary">@color/text_secondary</item>
+        <item name="uiTextMuted">#B0BEC5</item>
+        <item name="uiTextHint">#90A4AE</item>
+        <item name="uiDialogBackground">#F0212428</item>
+        <item name="uiDialogBorder">#455A64</item>
+        <item name="uiPosterSurface">#202428</item>
+        <item name="uiPosterBorder">#596065</item>
+        <item name="uiAccent">@color/palette_green_accent</item>
+        <item name="uiAccentFocus">@color/palette_green_focus</item>
+        <item name="uiAccentPressed">@color/palette_green_pressed</item>
+        <item name="uiAccentSelected">@color/palette_green_selected</item>
+        <item name="uiFocusStroke">@color/palette_green_focus_stroke</item>
+        <item name="uiSelectedStroke">@color/palette_green_selected_stroke</item>
+    </style>
+
+    <style name="ThemeOverlay.Rutorushka.Oled" parent="">
+        <item name="uiBackground">#000000</item>
+        <item name="uiSurface">#0A0A0A</item>
+        <item name="uiSurfaceAlt">#0F0F0F</item>
+        <item name="uiControl">#141414</item>
+        <item name="uiControlBorder">#3A3A3A</item>
+        <item name="uiDivider">#2A2A2A</item>
+        <item name="uiDialogBackground">#FA000000</item>
+        <item name="uiDialogBorder">#333333</item>
+        <item name="uiPosterSurface">#080808</item>
+        <item name="uiPosterBorder">#333333</item>
+    </style>
+
+    <style name="ThemeOverlay.Rutorushka.Blue" parent="">
+        <item name="uiAccent">@color/palette_blue_accent</item>
+        <item name="uiAccentFocus">@color/palette_blue_focus</item>
+        <item name="uiAccentPressed">@color/palette_blue_pressed</item>
+        <item name="uiAccentSelected">@color/palette_blue_selected</item>
+        <item name="uiFocusStroke">@color/palette_blue_focus_stroke</item>
+        <item name="uiSelectedStroke">@color/palette_blue_selected_stroke</item>
+    </style>
+
+    <style name="ThemeOverlay.Rutorushka.Amber" parent="">
+        <item name="uiAccent">@color/palette_amber_accent</item>
+        <item name="uiAccentFocus">@color/palette_amber_focus</item>
+        <item name="uiAccentPressed">@color/palette_amber_pressed</item>
+        <item name="uiAccentSelected">@color/palette_amber_selected</item>
+        <item name="uiFocusStroke">@color/palette_amber_focus_stroke</item>
+        <item name="uiSelectedStroke">@color/palette_amber_selected_stroke</item>
+    </style>
+
+    <style name="ThemeOverlay.Rutorushka.Violet" parent="">
+        <item name="uiAccent">@color/palette_violet_accent</item>
+        <item name="uiAccentFocus">@color/palette_violet_focus</item>
+        <item name="uiAccentPressed">@color/palette_violet_pressed</item>
+        <item name="uiAccentSelected">@color/palette_violet_selected</item>
+        <item name="uiFocusStroke">@color/palette_violet_focus_stroke</item>
+        <item name="uiSelectedStroke">@color/palette_violet_selected_stroke</item>
     </style>
     <style name="Theme.Rutorushka.Details" parent="Theme.Rutorushka">
-        <item name="android:windowBackground">#171A1D</item>
+        <item name="android:windowBackground">?attr/uiBackground</item>
     </style>
     <style name="Theme.Rutorushka.ChoiceDialog" parent="Theme.Rutorushka">
         <item name="android:windowIsFloating">true</item>

@@ -10,7 +10,6 @@ import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Color;
-import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.RecognitionListener;
@@ -21,8 +20,6 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
-import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -70,6 +67,7 @@ public final class MainFragment extends Fragment {
     private static final String STATE_SECTION = "section";
     private static final String STATE_PAGE = "page";
     private static final String STATE_QUERY = "query";
+    private static final String STATE_SETTINGS = "settings";
     private static final TorrentSort[] SORTS = {
             TorrentSort.SEEDERS, TorrentSort.NEWEST_DESC, TorrentSort.NEWEST_ASC,
             TorrentSort.LEECHERS, TorrentSort.SIZE_DESC, TorrentSort.SIZE_ASC
@@ -94,7 +92,14 @@ public final class MainFragment extends Fragment {
     private SpeechRecognizer speechRecognizer;
 
     private FragmentMainBinding binding;
-    private Dialog settingsDialog;
+    private boolean settingsVisible;
+    private int torrentVisibilityBeforeSettings;
+    private int emptyVisibilityBeforeSettings;
+    private int pageVisibilityBeforeSettings;
+    private int searchVisibilityBeforeSettings;
+    private int pendingEmptyStateMessage = -1;
+    @Nullable
+    private View.OnLayoutChangeListener settingsFocusListener;
     private final List<Dialog> shownDialogs = new ArrayList<>();
     private CategoryAdapter categoryAdapter;
     private TorrentListAdapter torrentAdapter;
@@ -116,9 +121,6 @@ public final class MainFragment extends Fragment {
         }
         UiApplier.INSTANCE.refreshAll();
         refreshSearchHistoryAdapter();
-        if (settingsDialog != null && settingsDialog.isShowing()) {
-            updateSettingsDialogWidth(settingsDialog);
-        }
     };
     private int loadGeneration;
     private boolean viewReady;
@@ -183,6 +185,9 @@ public final class MainFragment extends Fragment {
         }
         homeChannelsManager.syncAsync();
         loadSection(currentSection, currentPage, false);
+        if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_SETTINGS, false)) {
+            binding.getRoot().post(this::showSettingsPanel);
+        }
     }
 
     private void setupViews() {
@@ -241,6 +246,10 @@ public final class MainFragment extends Fragment {
     }
 
     boolean handleBackPressed() {
+        if (settingsVisible) {
+            hideSettingsPanel(true);
+            return true;
+        }
         if (!isSearchUiActive()) {
             return false;
         }
@@ -272,9 +281,10 @@ public final class MainFragment extends Fragment {
 
     private void selectSection(RutorSection section) {
         if (section == RutorSection.SETTINGS) {
-            showSettingsDialog();
+            showSettingsPanel();
             return;
         }
+        hideSettingsPanel(false);
         if (!section.isSearch() && section != currentSection) {
             loadSection(section, 0, false);
         } else if (section.isSearch()) {
@@ -286,6 +296,9 @@ public final class MainFragment extends Fragment {
     void loadSection(RutorSection section, int page, boolean focusFirstTorrent) {
         if (!viewReady || binding == null || torrentAdapter == null) {
             return;
+        }
+        if (settingsVisible) {
+            hideSettingsPanel(false);
         }
         currentSection = section;
         currentPage = section.isFavorites() || section.isHistory() ? 0 : Math.max(0, page);
@@ -791,34 +804,31 @@ public final class MainFragment extends Fragment {
         return binding != null && binding.searchInput.hideKeyboard();
     }
 
-    private void updateSettingsDialogWidth(Dialog dialog) {
-        Window window = dialog.getWindow();
-        if (window == null) {
+    private void showSettingsPanel() {
+        if (!viewReady || binding == null) {
             return;
         }
-        WindowManager.LayoutParams params = window.getAttributes();
-        float spatialFactor = AppearanceState.INSTANCE.getScale().getSpatialFactor();
-        params.width = Math.min(
-                Math.round(getResources().getDimensionPixelSize(R.dimen.settings_dialog_width)
-                        * spatialFactor),
-                Math.round(getResources().getDisplayMetrics().widthPixels * 0.90f));
-        params.height = Math.round(getResources().getDisplayMetrics().heightPixels * 0.94f);
-        window.setAttributes(params);
-    }
-
-    private void showSettingsDialog() {
-        if (!viewReady || binding == null || settingsDialog != null) {
+        if (settingsVisible) {
             return;
         }
-        final Dialog dialog = new Dialog(requireContext());
+        binding.settingsPanel.removeAllViews();
         final DialogSettingsBinding dialogBinding = DialogSettingsBinding.inflate(
-                LayoutInflater.from(requireContext()));
-        dialog.setContentView(dialogBinding.getRoot());
-        Window window = dialog.getWindow();
-        if (window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
-        }
+                getLayoutInflater(), binding.settingsPanel, true);
+        UiApplier.INSTANCE.bind(binding.settingsPanel);
+
+        settingsVisible = true;
+        torrentVisibilityBeforeSettings = binding.torrentList.getVisibility();
+        emptyVisibilityBeforeSettings = binding.emptyState.getVisibility();
+        pageVisibilityBeforeSettings = binding.pageContainer.getVisibility();
+        searchVisibilityBeforeSettings = binding.searchPanel.getVisibility();
+        pendingEmptyStateMessage = -1;
+        categoryAdapter.select(RutorSection.SETTINGS);
+        binding.categoryList.setNextFocusRightId(R.id.settings_font_value);
+        binding.searchPanel.setVisibility(View.GONE);
+        binding.torrentList.setVisibility(View.GONE);
+        binding.emptyState.setVisibility(View.GONE);
+        binding.pageContainer.setVisibility(View.GONE);
+        binding.settingsPanel.setVisibility(View.VISIBLE);
 
         final SeekBar scaleSeekBar = dialogBinding.settingsUiScale;
         final TextView scaleValue = dialogBinding.settingsUiScaleValue;
@@ -862,11 +872,33 @@ public final class MainFragment extends Fragment {
                     renderFontSelection.run();
                 }));
 
-        NetworkSettingsUi.bind(this, dialogBinding,
-                () -> loadSection(currentSection, currentPage, false));
+        final AppearanceState.ColorScheme[] colorSchemes =
+                AppearanceState.ColorScheme.values();
+        final List<Object> colorSchemeLabels = new ArrayList<>();
+        for (AppearanceState.ColorScheme scheme : colorSchemes) {
+            colorSchemeLabels.add(getString(scheme.getLabelRes()));
+        }
+        final ChoiceFieldView colorSchemeValue = dialogBinding.settingsColorSchemeValue;
+        final Runnable renderColorScheme = () -> colorSchemeValue.setChoice(
+                R.string.color_scheme_title,
+                getString(AppearanceState.INSTANCE.getColorScheme().getLabelRes()));
+        renderColorScheme.run();
+        colorSchemeValue.setOnClickListener(v -> NetworkSettingsUi.showChoice(this,
+                R.string.color_scheme_title, colorSchemeLabels,
+                Arrays.asList(colorSchemes).indexOf(AppearanceState.INSTANCE.getColorScheme()),
+                which -> {
+                    if (colorSchemes[which] == AppearanceState.INSTANCE.getColorScheme()) {
+                        return;
+                    }
+                    AppearanceState.INSTANCE.setColorScheme(colorSchemes[which]);
+                    requireActivity().recreate();
+                }));
+
+        NetworkSettingsUi.bind(this, dialogBinding, () -> {
+        });
 
         // Language picker: appcompat persists the choice (autoStoreLocales in the manifest)
-        // and recreates the activity, which dismisses the settings dialog on apply.
+        // and recreates the activity; the settings panel is restored from saved state.
         final Context dialogContext = requireContext();
         final LocaleListCompat systemLocales = LocaleListCompat.getEmptyLocaleList();
         final String[] languageTags = {"", "ru", "be", "uk", "kk", "ka", "hy", "az"};
@@ -905,28 +937,61 @@ public final class MainFragment extends Fragment {
         dialogBinding.settingsHistoryClear.setOnClickListener(v -> confirmClearHistory(updateHistoryButton));
         dialogBinding.settingsVersion.setText(
                 getString(R.string.settings_version, BuildConfig.VERSION_NAME));
-        dialogBinding.settingsClose.setOnClickListener(v -> dialog.dismiss());
-        dialog.setOnShowListener(ignored -> {
-            updateSettingsDialogWidth(dialog);
-            dialogBinding.settingsUiScale.requestFocus();
-        });
-        settingsDialog = dialog;
-        showTrackedDialog(dialog, () -> {
-            if (settingsDialog == dialog) {
-                settingsDialog = null;
+        dialogBinding.settingsClose.setOnClickListener(v -> hideSettingsPanel(true));
+        if (settingsFocusListener != null) {
+            binding.settingsPanel.removeOnLayoutChangeListener(settingsFocusListener);
+        }
+        settingsFocusListener = (view, left, top, right, bottom,
+                                 oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (binding != null && settingsVisible
+                    && binding.settingsPanel.getHeight() > 0
+                    && !binding.settingsPanel.hasFocus()) {
+                focusSettingsPanel(dialogBinding);
             }
-        });
-        UiApplier.INSTANCE.trackDialog(dialog);
-        FullscreenActivity.applyFullscreen(window);
+        };
+        binding.settingsPanel.addOnLayoutChangeListener(settingsFocusListener);
+        binding.settingsPanel.post(() -> focusSettingsPanel(dialogBinding));
+    }
+
+    private void focusSettingsPanel(DialogSettingsBinding dialogBinding) {
+        if (!settingsVisible || binding == null) {
+            return;
+        }
+        if (!dialogBinding.settingsUiScale.requestFocus()) {
+            dialogBinding.settingsFontValue.requestFocus();
+        }
+    }
+
+    private void hideSettingsPanel(boolean restoreCategory) {
+        if (!settingsVisible || binding == null) {
+            return;
+        }
+        settingsVisible = false;
+        if (settingsFocusListener != null) {
+            binding.settingsPanel.removeOnLayoutChangeListener(settingsFocusListener);
+            settingsFocusListener = null;
+        }
+        binding.settingsPanel.setVisibility(View.GONE);
+        binding.torrentList.setVisibility(torrentVisibilityBeforeSettings);
+        binding.emptyState.setVisibility(emptyVisibilityBeforeSettings);
+        binding.pageContainer.setVisibility(pageVisibilityBeforeSettings);
+        binding.searchPanel.setVisibility(searchVisibilityBeforeSettings);
+        binding.categoryList.setNextFocusRightId(R.id.torrent_list);
+        if (pendingEmptyStateMessage >= 0) {
+            showEmptyState(pendingEmptyStateMessage);
+            pendingEmptyStateMessage = -1;
+        }
+        categoryAdapter.select(currentSection);
+        if (restoreCategory) {
+            focusCategory(currentSection);
+        }
     }
 
     void showTrackedDialog(Dialog dialog, @Nullable Runnable onDismiss) {
         if (!viewReady || binding == null || !isAdded() || dialog.isShowing()) {
             return;
         }
-        final View invokingView = settingsDialog != null && settingsDialog.isShowing()
-                ? settingsDialog.getCurrentFocus()
-                : binding.getRoot().findFocus();
+        final View invokingView = binding.getRoot().findFocus();
         shownDialogs.add(dialog);
         try {
             DialogBackAdapter.show(this, dialog, () -> {
@@ -1013,6 +1078,10 @@ public final class MainFragment extends Fragment {
         if (binding == null) {
             return;
         }
+        if (settingsVisible) {
+            pendingEmptyStateMessage = messageRes;
+            return;
+        }
         boolean show = messageRes != 0;
         binding.torrentList.setVisibility(show ? View.GONE : View.VISIBLE);
         binding.emptyState.setVisibility(show ? View.VISIBLE : View.GONE);
@@ -1056,6 +1125,7 @@ public final class MainFragment extends Fragment {
         outState.putString(STATE_SECTION, currentSection.name());
         outState.putInt(STATE_PAGE, currentPage);
         outState.putString(STATE_QUERY, currentQuery);
+        outState.putBoolean(STATE_SETTINGS, settingsVisible);
         super.onSaveInstanceState(outState);
     }
 
@@ -1076,7 +1146,8 @@ public final class MainFragment extends Fragment {
             dialog.dismiss();
         }
         shownDialogs.clear();
-        settingsDialog = null;
+        settingsVisible = false;
+        settingsFocusListener = null;
         binding = null;
         super.onDestroyView();
     }

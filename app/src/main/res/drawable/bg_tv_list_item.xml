@@ -2,23 +2,32 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape>
-            <solid android:color="#3d5468"/>
+            <solid android:color="?attr/uiAccentFocus" />
             <stroke
                 android:width="2dp"
-                android:color="#80cbc4"/>
-            <corners android:radius="4dp"/>
+                android:color="?attr/uiFocusStroke" />
+            <corners android:radius="4dp" />
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape>
+            <solid android:color="?attr/uiAccentPressed" />
+            <corners android:radius="4dp" />
         </shape>
     </item>
     <item android:state_activated="true">
         <shape>
-            <solid android:color="#30475b"/>
-            <corners android:radius="4dp"/>
+            <solid android:color="?attr/uiAccentSelected" />
+            <stroke
+                android:width="2dp"
+                android:color="?attr/uiSelectedStroke" />
+            <corners android:radius="4dp" />
         </shape>
     </item>
     <item>
         <shape>
-            <solid android:color="#22272b"/>
-            <corners android:radius="4dp"/>
+            <solid android:color="?attr/uiSurface" />
+            <corners android:radius="4dp" />
         </shape>
     </item>
 </selector>

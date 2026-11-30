@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:background="#171a1d"
+    android:background="?attr/uiBackground"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
     <LinearLayout
@@ -18,7 +18,7 @@
             android:outlineProvider="background">
             <ImageView
                 android:id="@+id/details_poster"
-                android:background="#2a3034"
+                android:background="?attr/uiSurfaceAlt"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:scaleType="centerCrop"
@@ -32,7 +32,7 @@
             <TextView
                 android:textSize="24sp"
                 android:textStyle="bold"
-                android:textColor="@android:color/white"
+                android:textColor="?attr/uiTextPrimary"
                 android:ellipsize="end"
                 android:id="@+id/details_title"
                 android:layout_width="match_parent"
@@ -44,7 +44,7 @@
                 android:layout_height="36dp"
                 android:layout_marginTop="14dp">
                 <Button
-                    android:textColor="#f1f3f4"
+                    android:textColor="?attr/uiTextPrimary"
                     android:id="@+id/watch_button"
                     android:background="@drawable/bg_watch_button"
                     android:focusable="true"
@@ -82,7 +82,7 @@
                     android:backgroundTint="@null"
                     android:focusable="true"
                     android:text="@string/related_torrents"
-                    android:textColor="@android:color/white"
+                    android:textColor="?attr/uiTextPrimary"
                     android:textSize="14sp" />
             </LinearLayout>
             <ScrollView
@@ -102,7 +102,7 @@
                     android:layout_height="wrap_content">
                     <TextView
                         android:textSize="16sp"
-                        android:textColor="#b8c2c7"
+                        android:textColor="?attr/uiTextSecondary"
                         android:id="@+id/details_description"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"/>
@@ -126,7 +126,7 @@
                         <TextView
                             android:textSize="18sp"
                             android:textStyle="bold"
-                            android:textColor="#d7dee1"
+                            android:textColor="?attr/uiTextSecondary"
                             android:id="@+id/rutor_rating"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
@@ -143,7 +143,7 @@
                     <TextView
                         android:textSize="20sp"
                         android:textStyle="bold"
-                        android:textColor="#e8ecee"
+                        android:textColor="?attr/uiTextPrimary"
                         android:id="@+id/related_title"
                         android:visibility="gone"
                         android:layout_width="match_parent"
