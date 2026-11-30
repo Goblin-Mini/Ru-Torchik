@@ -12,6 +12,7 @@
     <color name="leech">#EF9A9A</color>
     <color name="size">#64B5F6</color>
     <dimen name="settings_dialog_width">900dp</dimen>
+    <dimen name="choice_dialog_width">1200dp</dimen>
     <dimen name="page_button_horizontal_padding">12dp</dimen>
     <dimen name="page_button_vertical_padding">2dp</dimen>
     <dimen name="page_button_margin">3dp</dimen>

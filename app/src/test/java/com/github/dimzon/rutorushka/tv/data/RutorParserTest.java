@@ -104,7 +104,7 @@ public class RutorParserTest {
         TorrentDetails details = RutorParser.parseDetails(document, SELECTED_BASE,
                 SELECTED_BASE + "/torrent/77");
         assertEquals("Only title", details.getTitle());
-        assertEquals("Нет описания", details.getDescription());
+        assertEquals("", details.getDescription());
         assertEquals("7.5", details.getRating());
         assertTrue(details.getRelatedTorrents().isEmpty());
     }

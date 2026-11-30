@@ -3,10 +3,10 @@ package com.github.dimzon.rutorushka.tv.ui;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
-import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
@@ -17,8 +17,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -29,6 +27,8 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.os.LocaleListCompat;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -145,24 +145,11 @@ public final class MainFragment extends Fragment {
     }
 
     private void setupViews() {
-        binding.searchInput.setText(currentQuery);
+        binding.searchInput.getEditor().setText(currentQuery);
         refreshSearchHistorySuggestions();
-        binding.searchInput.setOnFocusChangeListener((v, hasFocus) -> {
-            if (hasFocus) {
-                binding.searchInput.post(binding.searchInput::showDropDown);
-            }
-        });
-        binding.searchInput.setOnItemClickListener((parent, view, position, id) -> submitSearch());
-        binding.searchInput.setOnEscapeListener(() -> handleBackPressed());
-        binding.searchInput.setOnEditorActionListener((textView, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH
-                    || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
-                    && event.getAction() == KeyEvent.ACTION_DOWN)) {
-                submitSearch();
-                return true;
-            }
-            return false;
-        });
+        binding.searchInput.setOnSuggestionSelectedListener((position) -> submitSearch());
+        binding.searchInput.setOnEscapeListener(this::handleBackPressed);
+        binding.searchInput.setOnSubmitListener(this::submitSearch);
         binding.searchButton.setOnClickListener(v -> submitSearch());
         binding.voiceSearchButton.setOnClickListener(v -> launchVoiceSearch());
     }
@@ -173,7 +160,7 @@ public final class MainFragment extends Fragment {
         }
         AppearanceArrayAdapter adapter = new AppearanceArrayAdapter(requireContext(),
                 searchHistoryStore.items());
-        binding.searchInput.setAdapter(adapter);
+        binding.searchInput.setSuggestionsAdapter(adapter);
     }
 
     boolean handleBackPressed() {
@@ -183,8 +170,8 @@ public final class MainFragment extends Fragment {
         if (hideKeyboard()) {
             return true;
         }
-        if (binding.searchInput.isPopupShowing()) {
-            binding.searchInput.dismissDropDown();
+        if (binding.searchInput.isSuggestionPopupShowing()) {
+            binding.searchInput.dismissSuggestions();
             return true;
         }
         if (binding.searchInput.getVisibility() == View.VISIBLE
@@ -312,14 +299,36 @@ public final class MainFragment extends Fragment {
             if (!isCurrentLoad(generation)) {
                 return;
             }
-            String message = exception.getMessage();
-            if (TextUtils.isEmpty(message)) {
-                showToast(R.string.network_error);
-            } else {
-                showToast(message);
-            }
+            showToast(userMessage(requireContext(), exception));
             renderPageNumbers();
         });
+    }
+
+    private static int indexOfLanguage(String[] tags, LocaleListCompat locales) {
+        if (locales.isEmpty()) {
+            return 0;
+        }
+        String language = locales.get(0).getLanguage();
+        for (int index = 0; index < tags.length; index++) {
+            if (tags[index].equals(language)) {
+                return index;
+            }
+        }
+        return 0;
+    }
+
+    /** Localizes parser/network errors; raw cause details are appended when present. */
+    private static String userMessage(Context context, Exception exception) {
+        if (exception instanceof RutorParser.RutorException) {
+            RutorParser.RutorException rutorException =
+                    (RutorParser.RutorException) exception;
+            String base = context.getString(rutorException.kind.messageRes);
+            return rutorException.detailMessage.isEmpty()
+                    ? base : base + ": " + rutorException.detailMessage;
+        }
+        String message = exception.getMessage();
+        return TextUtils.isEmpty(message)
+                ? context.getString(R.string.network_error) : message;
     }
 
     private boolean isCurrentLoad(int generation) {
@@ -521,7 +530,7 @@ public final class MainFragment extends Fragment {
         if (binding == null) {
             return;
         }
-        String query = binding.searchInput.getText().toString().trim();
+        String query = binding.searchInput.getEditor().getText().toString().trim();
         if (query.isEmpty()) {
             showToast(R.string.search_empty);
             return;
@@ -529,7 +538,7 @@ public final class MainFragment extends Fragment {
         currentQuery = query;
         searchHistoryStore.add(query);
         refreshSearchHistorySuggestions();
-        binding.searchInput.dismissDropDown();
+        binding.searchInput.dismissSuggestions();
         hideKeyboard();
         loadSection(RutorSection.SEARCH, 0, false);
     }
@@ -564,8 +573,8 @@ public final class MainFragment extends Fragment {
             return;
         }
         if (binding != null) {
-            binding.searchInput.setText(matches.get(0));
-            binding.searchInput.setSelection(matches.get(0).length());
+            binding.searchInput.getEditor().setText(matches.get(0));
+            binding.searchInput.getEditor().setSelection(matches.get(0).length());
         }
         submitSearch();
     }
@@ -575,45 +584,18 @@ public final class MainFragment extends Fragment {
             return;
         }
         binding.searchInput.post(() -> {
-            if (binding == null) {
-                return;
-            }
-            binding.searchInput.requestFocus();
-            InputMethodManager imm = (InputMethodManager) requireContext()
-                    .getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
-            if (imm != null) {
-                imm.showSoftInput(binding.searchInput, InputMethodManager.SHOW_IMPLICIT);
+            if (binding != null) {
+                binding.searchInput.requestFocus();
             }
         });
     }
 
     private boolean isImeVisible() {
-        if (binding == null || getContext() == null) {
-            return false;
-        }
-        View root = binding.getRoot();
-        int threshold = Math.max(Math.round(48.0f * getResources().getDisplayMetrics().density),
-                root.getHeight() / 8);
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            android.view.WindowInsets insets = root.getRootWindowInsets();
-            return insets != null
-                    && insets.getInsets(android.view.WindowInsets.Type.ime()).bottom > threshold;
-        }
-        Rect visibleFrame = new Rect();
-        root.getWindowVisibleDisplayFrame(visibleFrame);
-        return root.getHeight() - visibleFrame.bottom > threshold;
+        return binding != null && binding.searchInput.isImeVisible();
     }
 
     private boolean hideKeyboard() {
-        if (!isImeVisible()) {
-            return false;
-        }
-        InputMethodManager imm = (InputMethodManager) requireContext()
-                .getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
-        if (imm != null) {
-            imm.hideSoftInputFromWindow(binding.searchInput.getWindowToken(), 0);
-        }
-        return true;
+        return binding != null && binding.searchInput.hideKeyboard();
     }
 
     private void showSettingsDialog() {
@@ -627,28 +609,24 @@ public final class MainFragment extends Fragment {
         Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
         }
 
-        final TextView[] sortViews = {
-                dialogBinding.settingsSortSeeders,
-                dialogBinding.settingsSortNewest,
-                dialogBinding.settingsSortLeechers,
-                dialogBinding.settingsSortSize
-        };
         final TorrentSort[] sorts = {
                 TorrentSort.SEEDERS, TorrentSort.NEWEST, TorrentSort.LEECHERS,
                 TorrentSort.SIZE
         };
-        final Runnable renderSortSelection = () -> {
-            for (int index = 0; index < sorts.length; index++) {
-                sortViews[index].setActivated(sorts[index] == currentSort);
-            }
-        };
+        final List<Object> sortLabels = Arrays.<Object>asList(
+                getString(R.string.sort_seeders), getString(R.string.sort_newest),
+                getString(R.string.sort_leechers), getString(R.string.sort_size));
+        final ChoiceFieldView sortValue = dialogBinding.settingsSortValue;
+        final Runnable renderSortSelection = () -> sortValue.setChoice(R.string.sort_title,
+                sortLabels.get(Arrays.asList(sorts).indexOf(currentSort)));
         renderSortSelection.run();
-        for (int index = 0; index < sorts.length; index++) {
-            final TorrentSort sort = sorts[index];
-            sortViews[index].setOnClickListener(v -> selectSort(sort, renderSortSelection));
-        }
+        sortValue.setOnClickListener(v -> NetworkSettingsUi.showChoice(this,
+                R.string.sort_title, sortLabels,
+                Arrays.asList(sorts).indexOf(currentSort),
+                which -> selectSort(sorts[which], renderSortSelection)));
 
         final SeekBar scaleSeekBar = dialogBinding.settingsUiScale;
         final TextView scaleValue = dialogBinding.settingsUiScaleValue;
@@ -671,39 +649,60 @@ public final class MainFragment extends Fragment {
             }
         });
 
-        final TextView[] fontTypeViews = {
-                dialogBinding.settingsFontSystem,
-                dialogBinding.settingsFontPlay,
-                dialogBinding.settingsFontPtSansNarrow
-        };
         final AppearanceState.FontType[] fontTypes = {
                 AppearanceState.FontType.SYSTEM,
                 AppearanceState.FontType.PLAY,
                 AppearanceState.FontType.PT_SANS_NARROW
         };
-        final AppearanceState.FontType[] selectedFontType = {
-                AppearanceState.INSTANCE.getFontType()
-        };
-        final Runnable renderFontSelection = () -> {
-            for (int index = 0; index < fontTypes.length; index++) {
-                fontTypeViews[index].setActivated(fontTypes[index] == selectedFontType[0]);
-            }
-        };
+        final List<Object> fontLabels = Arrays.<Object>asList(
+                getString(R.string.font_system), getString(R.string.font_play),
+                getString(R.string.font_pt_sans_narrow));
+        final ChoiceFieldView fontValue = dialogBinding.settingsFontValue;
+        final Runnable renderFontSelection = () -> fontValue.setChoice(R.string.font_type_title,
+                fontLabels.get(Arrays.asList(fontTypes).indexOf(
+                        AppearanceState.INSTANCE.getFontType())));
         renderFontSelection.run();
-        for (int index = 0; index < fontTypes.length; index++) {
-            final AppearanceState.FontType fontType = fontTypes[index];
-            fontTypeViews[index].setOnClickListener(v -> {
-                if (fontType == selectedFontType[0]) {
-                    return;
-                }
-                selectedFontType[0] = fontType;
-                AppearanceState.INSTANCE.setFont(fontType);
-                renderFontSelection.run();
-            });
-        }
+        fontValue.setOnClickListener(v -> NetworkSettingsUi.showChoice(this,
+                R.string.font_type_title, fontLabels,
+                Arrays.asList(fontTypes).indexOf(AppearanceState.INSTANCE.getFontType()),
+                which -> {
+                    AppearanceState.INSTANCE.setFont(fontTypes[which]);
+                    renderFontSelection.run();
+                }));
 
         NetworkSettingsUi.bind(this, dialogBinding,
                 () -> loadSection(currentSection, currentPage, false));
+
+        // Language picker: appcompat persists the choice (autoStoreLocales in the manifest)
+        // and recreates the activity, which dismisses the settings dialog on apply.
+        final Context dialogContext = requireContext();
+        final LocaleListCompat systemLocales = LocaleListCompat.getEmptyLocaleList();
+        final String[] languageTags = {"", "ru", "be", "uk", "kk", "ka", "hy", "az"};
+        final List<Object> languageLabels = Arrays.<Object>asList(
+                dialogContext.getString(R.string.language_system),
+                "Русский", "Беларуская", "Українська", "Қазақша",
+                "ქართული", "Հայերեն", "Azərbaycanca");
+        final ChoiceFieldView languageValue = dialogBinding.settingsLanguageValue;
+        final Runnable renderLanguageValue = () -> {
+            LocaleListCompat current = AppCompatDelegate.getApplicationLocales();
+            String tag = current.isEmpty() ? "" : current.get(0).getLanguage();
+            for (int index = 0; index < languageTags.length; index++) {
+                if (languageTags[index].equals(tag)) {
+                    languageValue.setChoice(R.string.language_title, languageLabels.get(index));
+                    return;
+                }
+            }
+            languageValue.setChoice(R.string.language_title, languageLabels.get(0));
+        };
+        languageValue.setOnClickListener(v -> NetworkSettingsUi.showChoice(this,
+                R.string.language_title, languageLabels,
+                Math.max(0, indexOfLanguage(languageTags,
+                        AppCompatDelegate.getApplicationLocales())),
+                which -> AppCompatDelegate.setApplicationLocales(
+                        languageTags[which].isEmpty()
+                                ? systemLocales
+                                : LocaleListCompat.forLanguageTags(languageTags[which]))));
+        renderLanguageValue.run();
 
         final Runnable updateHistoryButton = () -> {
             boolean hasHistory = watchHistoryStore != null && watchHistoryStore.hasAny();
@@ -724,13 +723,7 @@ public final class MainFragment extends Fragment {
                     Math.round(getResources().getDisplayMetrics().widthPixels * 0.90f));
             params.height = Math.round(getResources().getDisplayMetrics().heightPixels * 0.94f);
             window.setAttributes(params);
-            TextView selectedSort = sortViews[0];
-            for (int index = 0; index < sorts.length; index++) {
-                if (sorts[index] == currentSort) {
-                    selectedSort = sortViews[index];
-                }
-            }
-            selectedSort.requestFocus();
+            sortValue.requestFocus();
         });
         settingsDialog = dialog;
         showTrackedDialog(dialog, () -> {
@@ -746,7 +739,9 @@ public final class MainFragment extends Fragment {
         if (!viewReady || binding == null || !isAdded() || dialog.isShowing()) {
             return;
         }
-        final View invokingView = binding.getRoot().findFocus();
+        final View invokingView = settingsDialog != null && settingsDialog.isShowing()
+                ? settingsDialog.getCurrentFocus()
+                : binding.getRoot().findFocus();
         shownDialogs.add(dialog);
         try {
             DialogBackAdapter.show(this, dialog, () -> {

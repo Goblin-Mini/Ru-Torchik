@@ -2,15 +2,13 @@ package com.github.dimzon.rutorushka.tv.ui;
 
 import android.content.Context;
 import android.view.View;
-import android.widget.EditText;
-
-import androidx.appcompat.app.AlertDialog;
 
 import com.github.dimzon.rutorushka.tv.R;
 import com.github.dimzon.rutorushka.tv.data.NetworkClient;
 import com.github.dimzon.rutorushka.tv.data.NetworkSettings;
 import com.github.dimzon.rutorushka.tv.databinding.DialogSettingsBinding;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -21,7 +19,7 @@ final class NetworkSettingsUi {
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final AtomicBoolean DIAGNOSING = new AtomicBoolean(false);
 
-    private interface ChoiceAction {
+    interface ChoiceAction {
         void run(int which);
     }
 
@@ -32,20 +30,23 @@ final class NetworkSettingsUi {
                      Runnable onApplied) {
         Context context = fragment.requireContext();
         NetworkSettings.Config config = NetworkSettings.load(context);
-        binding.settingsMirrorValue.setText(mirrorLabel(context, config.preferredMirror));
+        binding.settingsMirrorValue.setChoice(R.string.preferred_mirror,
+                mirrorLabel(context, config.preferredMirror));
         binding.settingsMirrorValue.setTag(config.preferredMirror);
-        binding.settingsDnsValue.setText(dnsLabel(context, config.dnsProvider));
+        binding.settingsDnsValue.setChoice(R.string.dns_title,
+                dnsLabel(context, config.dnsProvider));
         binding.settingsDnsValue.setTag(config.dnsProvider.name());
-        binding.settingsCustomDnsPrimary.setText(config.customDnsPrimary);
-        binding.settingsCustomDnsSecondary.setText(config.customDnsSecondary);
+        setText(binding.settingsCustomDnsPrimary, config.customDnsPrimary);
+        setText(binding.settingsCustomDnsSecondary, config.customDnsSecondary);
         binding.settingsProxyEnabled.setChecked(config.proxyType != NetworkSettings.ProxyType.OFF);
-        binding.settingsProxyTypeValue.setText(proxyTypeLabel(context, config.proxyType));
+        binding.settingsProxyTypeValue.setChoice(R.string.proxy_type,
+                proxyTypeLabel(context, config.proxyType));
         binding.settingsProxyTypeValue.setTag((config.proxyType == NetworkSettings.ProxyType.SOCKS
                 ? NetworkSettings.ProxyType.SOCKS : NetworkSettings.ProxyType.HTTP).name());
-        binding.settingsProxyHost.setText(config.proxyHost);
-        binding.settingsProxyPort.setText(String.valueOf(config.proxyPort));
-        binding.settingsProxyUsername.setText(config.proxyUsername);
-        binding.settingsProxyPassword.setText(config.proxyPassword);
+        setText(binding.settingsProxyHost, config.proxyHost);
+        setText(binding.settingsProxyPort, String.valueOf(config.proxyPort));
+        setText(binding.settingsProxyUsername, config.proxyUsername);
+        setText(binding.settingsProxyPassword, config.proxyPassword);
         binding.settingsTlsTrustAll.setChecked(config.trustAllTls);
         renderCustomDns(binding, config.dnsProvider);
         renderProxyFields(binding);
@@ -57,9 +58,10 @@ final class NetworkSettingsUi {
                 renderProxyFields(binding));
         binding.settingsNetworkApply.setOnClickListener(v -> {
             NetworkSettings.Config candidate = read(binding);
-            String error = NetworkSettings.validate(candidate);
+            NetworkSettings.ValidationError error = NetworkSettings.validate(candidate);
             if (error != null) {
-                UiToast.show(context, error, android.widget.Toast.LENGTH_LONG);
+                UiToast.show(context, context.getString(error.messageRes),
+                        android.widget.Toast.LENGTH_LONG);
                 return;
             }
             NetworkSettings.save(context, candidate);
@@ -75,14 +77,14 @@ final class NetworkSettingsUi {
     private static void showMirrorChoice(MainFragment fragment,
                                          DialogSettingsBinding binding) {
         List<String> values = NetworkSettings.mirrors(fragment.requireContext());
-        String[] labels = new String[values.size()];
-        for (int index = 0; index < values.size(); index++) {
-            labels[index] = mirrorLabel(fragment.requireContext(), values.get(index));
+        List<Object> labels = new ArrayList<>();
+        for (String value : values) {
+            labels.add(mirrorLabel(fragment.requireContext(), value));
         }
         String current = binding.settingsMirrorValue.getTag().toString();
         int selected = Math.max(0, values.indexOf(current));
         showChoice(fragment, R.string.preferred_mirror, labels, selected, which -> {
-            binding.settingsMirrorValue.setText(labels[which]);
+            binding.settingsMirrorValue.setChoice(R.string.preferred_mirror, labels.get(which));
             binding.settingsMirrorValue.setTag(values.get(which));
         });
     }
@@ -90,14 +92,14 @@ final class NetworkSettingsUi {
     private static void showDnsChoice(MainFragment fragment,
                                       DialogSettingsBinding binding) {
         NetworkSettings.DnsProvider[] values = NetworkSettings.DnsProvider.values();
-        String[] labels = new String[values.length];
-        for (int index = 0; index < values.length; index++) {
-            labels[index] = dnsLabel(fragment.requireContext(), values[index]);
+        List<Object> labels = new ArrayList<>();
+        for (NetworkSettings.DnsProvider value : values) {
+            labels.add(dnsLabel(fragment.requireContext(), value));
         }
         int selected = indexOf(values, NetworkSettings.DnsProvider.valueOf(
                 binding.settingsDnsValue.getTag().toString()));
         showChoice(fragment, R.string.dns_title, labels, selected, which -> {
-            binding.settingsDnsValue.setText(labels[which]);
+            binding.settingsDnsValue.setChoice(R.string.dns_title, labels.get(which));
             binding.settingsDnsValue.setTag(values[which].name());
             renderCustomDns(binding, values[which]);
         });
@@ -108,38 +110,28 @@ final class NetworkSettingsUi {
         NetworkSettings.ProxyType[] values = {
                 NetworkSettings.ProxyType.HTTP, NetworkSettings.ProxyType.SOCKS
         };
-        String[] labels = {
-                fragment.getString(R.string.proxy_http), fragment.getString(R.string.proxy_socks)
-        };
+        List<Object> labels = new ArrayList<>();
+        labels.add(fragment.getString(R.string.proxy_http));
+        labels.add(fragment.getString(R.string.proxy_socks));
         NetworkSettings.ProxyType current = NetworkSettings.ProxyType.valueOf(
                 binding.settingsProxyTypeValue.getTag().toString());
         int selected = current == NetworkSettings.ProxyType.SOCKS ? 1 : 0;
         showChoice(fragment, R.string.proxy_type, labels, selected, which -> {
-            binding.settingsProxyTypeValue.setText(labels[which]);
+            binding.settingsProxyTypeValue.setChoice(R.string.proxy_type, labels.get(which));
             binding.settingsProxyTypeValue.setTag(values[which].name());
         });
     }
 
-    private static void showChoice(MainFragment fragment, int titleRes,
-                                   String[] labels, int selected, ChoiceAction action) {
-        AlertDialog choice = new AlertDialog.Builder(fragment.requireContext())
-                .setTitle(titleRes)
-                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
-                    action.run(which);
-                    dialog.dismiss();
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .create();
-        fragment.showTrackedDialog(choice, null);
-        UiApplier.INSTANCE.trackDialog(choice);
-        FullscreenActivity.applyFullscreen(choice.getWindow());
+    static void showChoice(MainFragment fragment, int titleRes,
+                           List<Object> labels, int selected, ChoiceAction action) {
+        ChoiceDialog.show(fragment, titleRes, labels, selected, action::run);
     }
 
     private static NetworkSettings.Config read(DialogSettingsBinding binding) {
         NetworkSettings.Config base = NetworkSettings.load(binding.getRoot().getContext());
         int port;
         try {
-            port = Integer.parseInt(binding.settingsProxyPort.getText().toString().trim());
+            port = Integer.parseInt(text(binding.settingsProxyPort));
         } catch (NumberFormatException exception) {
             port = 0;
         }
@@ -164,9 +156,10 @@ final class NetworkSettingsUi {
     private static void diagnose(MainFragment fragment, DialogSettingsBinding binding) {
         Context context = fragment.requireContext();
         NetworkSettings.Config candidate = read(binding);
-        String error = NetworkSettings.validate(candidate);
+        NetworkSettings.ValidationError error = NetworkSettings.validate(candidate);
         if (error != null) {
-            UiToast.show(context, error, android.widget.Toast.LENGTH_LONG);
+            UiToast.show(context, context.getString(error.messageRes),
+                    android.widget.Toast.LENGTH_LONG);
             return;
         }
         if (!DIAGNOSING.compareAndSet(false, true)) {
@@ -259,7 +252,12 @@ final class NetworkSettingsUi {
         return 0;
     }
 
-    private static String text(EditText input) {
-        return input.getText() == null ? "" : input.getText().toString().trim();
+    private static void setText(TvInputControl input, CharSequence value) {
+        input.getEditor().setText(value);
+    }
+
+    private static String text(TvInputControl input) {
+        CharSequence value = input.getEditor().getText();
+        return value == null ? "" : value.toString().trim();
     }
 }

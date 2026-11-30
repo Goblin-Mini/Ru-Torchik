@@ -2,6 +2,7 @@ package com.github.dimzon.rutorushka.tv.data;
 
 import android.content.Context;
 
+import com.github.dimzon.rutorushka.tv.R;
 import com.github.dimzon.rutorushka.tv.utils.Constants;
 
 import org.jsoup.Jsoup;
@@ -158,11 +159,12 @@ public final class NetworkClient implements Call.Factory {
     /** Tests a candidate snapshot without saving it or changing the active client. */
     public List<DiagnosticResult> diagnose(NetworkSettings.Config candidate) {
         List<DiagnosticResult> results = new ArrayList<DiagnosticResult>();
-        String validationError = NetworkSettings.validate(candidate);
+        NetworkSettings.ValidationError validationError = NetworkSettings.validate(candidate);
         if (validationError != null) {
-            results.add(new DiagnosticResult("rutor.info", false, validationError));
-            results.add(new DiagnosticResult("rutor.is", false, validationError));
-            results.add(new DiagnosticResult("rutor.lib", false, validationError));
+            String detail = appContext.getString(validationError.messageRes);
+            results.add(new DiagnosticResult("rutor.info", false, detail));
+            results.add(new DiagnosticResult("rutor.is", false, detail));
+            results.add(new DiagnosticResult("rutor.lib", false, detail));
             return results;
         }
 
@@ -186,14 +188,14 @@ public final class NetworkClient implements Call.Factory {
         }
     }
 
-    private static List<DiagnosticResult> diagnoseMirrors(OkHttpClient client,
-                                                          NetworkSettings.Config config) {
+    private List<DiagnosticResult> diagnoseMirrors(OkHttpClient client,
+                                                    NetworkSettings.Config config) {
         List<DiagnosticResult> results = new ArrayList<DiagnosticResult>();
-        results.add(diagnoseMirror(client, "rutor.info",
+        results.add(diagnoseMirror(appContext, client, "rutor.info",
                 "https://rutor.info/browse/0/1/0/2", config));
-        results.add(diagnoseMirror(client, "rutor.is",
+        results.add(diagnoseMirror(appContext, client, "rutor.is",
                 "https://rutor.is/browse/0/1/0/2", config));
-        results.add(diagnoseMirror(client, "rutor.lib",
+        results.add(diagnoseMirror(appContext, client, "rutor.lib",
                 "http://rutor.lib/browse/0/1/0/2", config));
         return results;
     }
@@ -210,8 +212,9 @@ public final class NetworkClient implements Call.Factory {
         }
     }
 
-    private static DiagnosticResult diagnoseMirror(OkHttpClient client, String label,
-                                                   String url, NetworkSettings.Config config) {
+    private static DiagnosticResult diagnoseMirror(Context context, OkHttpClient client,
+                                                   String label, String url,
+                                                   NetworkSettings.Config config) {
         Request request = new Request.Builder()
                 .url(url)
                 .header("User-Agent", Constants.USER_AGENT)
@@ -227,10 +230,11 @@ public final class NetworkClient implements Call.Factory {
             boolean catalogFound = Jsoup.parse(content)
                     .selectFirst("tr.gai, tr.tum") != null;
             return new DiagnosticResult(label, catalogFound,
-                    catalogFound ? "Каталог доступен" : "В ответе нет строк каталога");
+                    catalogFound ? context.getString(R.string.diag_catalog_ok)
+                            : context.getString(R.string.diag_no_catalog_rows));
         } catch (Exception exception) {
             return new DiagnosticResult(label, false,
-                    redact(exceptionMessage(exception), config));
+                    redact(exceptionMessage(context, exception), config));
         }
     }
 
@@ -527,7 +531,7 @@ public final class NetworkClient implements Call.Factory {
         }, RETIRE_DELAY_SECONDS, TimeUnit.SECONDS);
     }
 
-    private static String exceptionMessage(Exception exception) {
+    private static String exceptionMessage(Context context, Exception exception) {
         Throwable current = exception;
         for (int depth = 0; current != null && depth < 5; depth++) {
             String message = current.getMessage();
@@ -536,7 +540,8 @@ public final class NetworkClient implements Call.Factory {
             }
             current = current.getCause();
         }
-        return current == null ? "Сетевая ошибка" : current.getClass().getSimpleName();
+        return current == null ? context.getString(R.string.diag_network_error)
+                : current.getClass().getSimpleName();
     }
 
     private static String redact(String message, NetworkSettings.Config config) {

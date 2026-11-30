@@ -17,7 +17,6 @@ public final class Constants {
     public static final int PROBE_TIMEOUT_MS = 8000;
 
     public static final String TORRSERVE_PACKAGE = "ru.yourok.torrserve";
-    public static final String APP_TITLE_PREFIX = "Ру-Торчик";
 
     private Constants() {
     }

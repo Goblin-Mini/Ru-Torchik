@@ -48,7 +48,9 @@ android {
 
     buildTypes {
         debug {
-            signingConfig signingConfigs.release
+            if (keystorePropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
         }
         release {
@@ -70,6 +72,87 @@ android {
     testOptions {
         unitTests.returnDefaultValues = true
     }
+}
+
+// Locale parity gate: every values-*/strings.xml must mirror the base `values` locale
+// key-for-key (same keys, same positional format arguments), so a forgotten translation
+// fails the build instead of shipping as a silently untranslated screen.
+def baseValuesDir = file('src/main/res/values')
+def localeValuesDirs = (file('src/main/res').listFiles() ?: []).findAll {
+    it.isDirectory() && it.name ==~ /values-.+/ && new File(it, 'strings.xml').exists()
+}
+
+tasks.register('validateTranslations') {
+    group = 'verification'
+    description = 'Fails the build when a locale strings.xml diverges from the base locale.'
+    inputs.file(new File(baseValuesDir, 'strings.xml'))
+    localeValuesDirs.each { inputs.file(new File(it, 'strings.xml')) }
+    doLast {
+        def formatArgs = { String text ->
+            (text =~ /%\d+\$[sdfg]|%[sdfg]/).findAll().sort()
+        }
+        def loadStrings = { File dir ->
+            def xml = new XmlSlurper().parse(new File(dir, 'strings.xml'))
+            def result = [:]
+            xml.'string'.each { node ->
+                result[node.@name.text()] = [
+                        args        : formatArgs(node.text().toString()),
+                        translatable: node.@translatable.text() == 'false'
+                ]
+            }
+            result
+        }
+        def base = loadStrings(baseValuesDir)
+        def problems = []
+        localeValuesDirs.each { dir ->
+            def locale = loadStrings(dir)
+            def required = base.findAll { !it.value.translatable }.keySet()
+            (required - locale.keySet()).sort().each {
+                problems << "${dir.name}: missing key '$it' (present in base values)"
+            }
+            (locale.keySet() - base.keySet()).sort().each {
+                problems << "${dir.name}: extra key '$it' (not in base values)"
+            }
+            base.each { name, meta ->
+                if (locale.containsKey(name) && meta.args != locale[name].args) {
+                    problems << "${dir.name}: key '$name' format args ${locale[name].args} != base ${meta.args}"
+                }
+            }
+        }
+        if (problems) {
+            throw new GradleException("Locale parity check failed:\n  " + problems.join('\n  '))
+        }
+        println "validateTranslations: ${base.size()} keys aligned across ${localeValuesDirs.collect { it.name }.join(', ')}"
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'validateTranslations'
+}
+
+// Hardcoded user-visible string ratchet (Java port of the owntv i18n gate): any new
+// Cyrillic string literal in app/src/main/java fails the build unless it is moved to
+// strings.xml or explicitly added to tools/i18n/hardcoded_baseline.txt.
+def pythonExe = org.gradle.internal.os.OperatingSystem.current().isWindows() ? 'python' : 'python3'
+
+tasks.register('validateHardcodedStrings', Exec) {
+    group = 'verification'
+    description = 'Fails the build on new hardcoded Cyrillic string literals in Java sources.'
+    workingDir rootDir
+    commandLine pythonExe, 'tools/i18n/check_hardcoded_strings.py', 'verify'
+    inputs.dir('src/main/java')
+    inputs.file(rootProject.file('tools/i18n/check_hardcoded_strings.py'))
+    inputs.file(rootProject.file('tools/i18n/hardcoded_baseline.txt'))
+    outputs.upToDateWhen { false }
+}
+
+tasks.named('preBuild') {
+    dependsOn 'validateTranslations'
+    dependsOn 'validateHardcodedStrings'
+}
+tasks.named('check') {
+    dependsOn 'validateTranslations'
+    dependsOn 'validateHardcodedStrings'
 }
 
 configurations.configureEach {

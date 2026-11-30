@@ -2,6 +2,7 @@ package com.github.dimzon.rutorushka.tv.data;
 
 import android.util.Log;
 
+import com.github.dimzon.rutorushka.tv.R;
 import com.github.dimzon.rutorushka.tv.utils.Constants;
 
 import org.jsoup.Jsoup;
@@ -57,6 +58,39 @@ public class RutorParser {
     public RutorParser() {
     }
 
+    /** IOException carrying a localization kind; the UI resolves the text via resources. */
+    public static class RutorException extends IOException {
+        public enum Kind {
+            LOAD_LIST(R.string.error_load_list),
+            LOAD_CATEGORY(R.string.error_load_category),
+            SEARCH(R.string.error_search),
+            DETAILS(R.string.error_load_details),
+            INVALID_LINK(R.string.error_invalid_link),
+            EMPTY_RESPONSE(R.string.error_empty_response);
+
+            public final int messageRes;
+
+            Kind(int messageRes) {
+                this.messageRes = messageRes;
+            }
+        }
+
+        /** Raw non-localized cause detail (may be empty); composed into the UI message. */
+        public final String detailMessage;
+        public final Kind kind;
+
+        public RutorException(Kind kind, String detailMessage) {
+            this(kind, detailMessage, null);
+        }
+
+        public RutorException(Kind kind, String detailMessage, Throwable cause) {
+            super(detailMessage == null || detailMessage.isEmpty()
+                    ? kind.name() : detailMessage, cause);
+            this.kind = kind;
+            this.detailMessage = detailMessage == null ? "" : detailMessage;
+        }
+    }
+
     public List<TorrentItem> getMainList() throws IOException {
         return getMainList(0, TorrentSort.SEEDERS);
     }
@@ -66,7 +100,7 @@ public class RutorParser {
     }
 
     public List<TorrentItem> getMainList(int page, TorrentSort sort) throws IOException {
-        return loadList(buildMainPath(page, sort), "Ошибка загрузки", sort);
+        return loadList(buildMainPath(page, sort), RutorException.Kind.LOAD_LIST, sort);
     }
 
     public List<TorrentItem> getCategoryList(int categoryId) throws IOException {
@@ -76,7 +110,7 @@ public class RutorParser {
     public List<TorrentItem> getCategoryList(int page, int categoryId, TorrentSort sort)
             throws IOException {
         return loadList(buildCategoryPath(page, categoryId, sort),
-                "Ошибка загрузки категории", sort);
+                RutorException.Kind.LOAD_CATEGORY, sort);
     }
 
     public List<TorrentItem> searchTorrents(String query) throws IOException {
@@ -85,12 +119,12 @@ public class RutorParser {
 
     public List<TorrentItem> searchTorrents(String query, int page, TorrentSort sort)
             throws IOException {
-        return loadList(buildSearchPath(page, query, sort), "Ошибка поиска", sort);
+        return loadList(buildSearchPath(page, query, sort), RutorException.Kind.SEARCH, sort);
     }
 
     public TorrentDetails getDetails(String detailUrl) throws IOException {
         if (!isValidDetailUrl(detailUrl)) {
-            throw new IOException("Ошибка загрузки деталей: некорректная ссылка");
+            throw new RutorException(RutorException.Kind.INVALID_LINK, "");
         }
 
         IOException lastError = null;
@@ -106,7 +140,7 @@ public class RutorParser {
                 baseUrl = resolveDirectBaseUrl();
             }
         }
-        throw unavailable(lastError, "Ошибка загрузки деталей");
+        throw unavailable(lastError, RutorException.Kind.DETAILS);
     }
 
     public String getOriginalPosterForHomeChannel(String detailUrl) {
@@ -169,10 +203,9 @@ public class RutorParser {
             Element description = contentCell.clone();
             description.select("script, style, textarea, .hidewrap, img").remove();
             String html = removeEmptyReleaseCreditLines(description.html()).trim();
-            details.setDescription(html.isEmpty() ? "Нет описания"
-                    : sanitizeDescriptionHtml(html));
+            details.setDescription(html.isEmpty() ? "" : sanitizeDescriptionHtml(html));
         } else {
-            details.setDescription("Нет описания");
+            details.setDescription("");
         }
 
         Element magnet = workingDocument.selectFirst("a[href^=magnet:]");
@@ -285,20 +318,20 @@ public class RutorParser {
             throws IOException {
         String normalized = normalizeHttpUrl(detailUrl, baseUrl);
         if (normalized.isEmpty()) {
-            throw new IOException("Некорректная ссылка раздачи");
+            throw new RutorException(RutorException.Kind.INVALID_LINK, "");
         }
         try {
             URL url = new URL(normalized);
             String path = url.getPath();
             if (path == null || !path.startsWith("/torrent/")
                     || !DETAIL_ID_PATTERN.matcher(path).find()) {
-                throw new IOException("Некорректная ссылка раздачи");
+                throw new RutorException(RutorException.Kind.INVALID_LINK, "");
             }
             return trimTrailingSlash(baseUrl) + url.getFile();
         } catch (IOException exception) {
             throw exception;
         } catch (Exception exception) {
-            throw new IOException("Некорректная ссылка раздачи", exception);
+            throw new RutorException(RutorException.Kind.INVALID_LINK, "", exception);
         }
     }
 
@@ -349,7 +382,7 @@ public class RutorParser {
             }
             ResponseBody body = response.body();
             if (body == null) {
-                throw new IOException("Пустой ответ сервера");
+                throw new RutorException(RutorException.Kind.EMPTY_RESPONSE, "");
             }
             MediaType contentType = body.contentType();
             java.nio.charset.Charset responseCharset = contentType == null
@@ -360,7 +393,8 @@ public class RutorParser {
         }
     }
 
-    private List<TorrentItem> loadList(String path, String errorPrefix, TorrentSort sort)
+    private List<TorrentItem> loadList(String path, RutorException.Kind errorKind,
+            TorrentSort sort)
             throws IOException {
         IOException lastError = null;
         String baseUrl = resolveDirectBaseUrl();
@@ -376,7 +410,7 @@ public class RutorParser {
                 baseUrl = resolveDirectBaseUrl();
             }
         }
-        throw unavailable(lastError, errorPrefix);
+        throw unavailable(lastError, errorKind);
     }
 
     static List<TorrentItem> sortBySize(List<TorrentItem> items) {
@@ -650,12 +684,15 @@ public class RutorParser {
                 ? (IOException) exception : new IOException(exception.getMessage(), exception);
     }
 
-    private static IOException unavailable(IOException lastError, String prefix) {
-        if (lastError == null) {
-            return new IOException(prefix + ": прямой источник недоступен");
+    private static IOException unavailable(IOException lastError,
+                                           RutorException.Kind kind) {
+        String detail = "";
+        if (lastError != null) {
+            String message = lastError.getMessage();
+            if (message != null && !message.trim().isEmpty()) {
+                detail = message.trim();
+            }
         }
-        String message = lastError.getMessage();
-        return new IOException(prefix + (message == null || message.trim().isEmpty()
-                ? "" : ": " + message), lastError);
+        return new RutorException(kind, detail, lastError);
     }
 }

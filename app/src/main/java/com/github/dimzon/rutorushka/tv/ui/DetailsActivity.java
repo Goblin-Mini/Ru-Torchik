@@ -186,9 +186,14 @@ public final class DetailsActivity extends FullscreenActivity {
         updateFavoriteButton();
         binding.favoriteButton.setEnabled(true);
         binding.detailsTitle.setText(details.getTitle());
-        binding.detailsDescription.setText(HtmlCompat.fromHtml(
-                RutorParser.sanitizeDescriptionHtml(details.getDescription()),
-                HtmlCompat.FROM_HTML_MODE_COMPACT));
+        String description = details.getDescription();
+        if (TextUtils.isEmpty(RutorParser.sanitizeDescriptionHtml(description))) {
+            binding.detailsDescription.setText(getString(R.string.description_missing));
+        } else {
+            binding.detailsDescription.setText(HtmlCompat.fromHtml(
+                    RutorParser.sanitizeDescriptionHtml(description),
+                    HtmlCompat.FROM_HTML_MODE_COMPACT));
+        }
         UiApplier.INSTANCE.bind(binding.detailsDescription);
         renderRatings(details.getKinopoiskBadgeUrl(), details.getRating(), url);
         renderRelatedTorrents(details.getRelatedTorrents());
@@ -209,14 +214,26 @@ public final class DetailsActivity extends FullscreenActivity {
             if (!isCurrentLoad(generation) || isFinishing() || isDestroyed()) {
                 return;
             }
-            String message = exception.getMessage();
-            UiToast.show(this, TextUtils.isEmpty(message)
-                    ? getString(R.string.network_error) : message, Toast.LENGTH_LONG);
+            UiToast.show(this, userMessage(this, exception), Toast.LENGTH_LONG);
             if (currentItem != null) {
                 binding.favoriteButton.setEnabled(true);
                 binding.favoriteButton.requestFocus();
             }
         });
+    }
+
+    /** Localizes parser/network errors; raw cause details are appended when present. */
+    private static String userMessage(Context context, Exception exception) {
+        if (exception instanceof RutorParser.RutorException) {
+            RutorParser.RutorException rutorException =
+                    (RutorParser.RutorException) exception;
+            String base = context.getString(rutorException.kind.messageRes);
+            return rutorException.detailMessage.isEmpty()
+                    ? base : base + ": " + rutorException.detailMessage;
+        }
+        String message = exception.getMessage();
+        return TextUtils.isEmpty(message)
+                ? context.getString(R.string.network_error) : message;
     }
 
     private boolean isCurrentLoad(int generation) {
@@ -493,7 +510,7 @@ public final class DetailsActivity extends FullscreenActivity {
     private void launchTorrServe(String magnetUrl, String title, @Nullable String posterUrl) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(magnetUrl));
         intent.setPackage(Constants.TORRSERVE_PACKAGE);
-        intent.putExtra("title", "Ру-Торчик — " + title);
+        intent.putExtra("title", getString(R.string.app_name) + " — " + title);
         intent.putExtra("poster", posterUrl == null ? "" : posterUrl);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {

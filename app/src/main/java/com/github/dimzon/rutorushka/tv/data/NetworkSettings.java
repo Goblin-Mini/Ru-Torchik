@@ -190,9 +190,9 @@ public final class NetworkSettings {
     }
 
     public static void save(Context context, Config config) {
-        String error = validate(config);
+        ValidationError error = validate(config);
         if (error != null) {
-            throw new IllegalArgumentException(error);
+            throw new IllegalArgumentException(error.name());
         }
         Context appContext = context.getApplicationContext();
         appContext.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE).edit()
@@ -209,45 +209,65 @@ public final class NetworkSettings {
                 .apply();
     }
 
-    /** Returns a Russian validation error, or null when the configuration is usable. */
-    public static String validate(Config config) {
+    /** Typed validation outcome; the user-visible text is resolved via string resources. */
+    public enum ValidationError {
+        CONFIG_MISSING(R.string.validation_error_config_missing),
+        DNS_PROVIDER_MISSING(R.string.validation_error_dns_provider_missing),
+        PROXY_TYPE_MISSING(R.string.validation_error_proxy_type_missing),
+        MIRROR_MISSING(R.string.validation_error_mirror_missing),
+        DNS_PRIMARY_INVALID(R.string.validation_error_dns_primary_invalid),
+        DNS_SECONDARY_INVALID(R.string.validation_error_dns_secondary_invalid),
+        PROXY_CREDENTIALS(R.string.validation_error_proxy_credentials),
+        PROXY_HOST_EMPTY(R.string.validation_error_proxy_host_empty),
+        PROXY_HOST_FORMAT(R.string.validation_error_proxy_host_format),
+        PROXY_PORT_INVALID(R.string.validation_error_proxy_port_invalid);
+
+        public final int messageRes;
+
+        ValidationError(int messageRes) {
+            this.messageRes = messageRes;
+        }
+    }
+
+    /** Returns a validation error kind, or null when the configuration is usable. */
+    public static ValidationError validate(Config config) {
         if (config == null) {
-            return "Настройки сети не заданы";
+            return ValidationError.CONFIG_MISSING;
         }
         if (config.dnsProvider == null) {
-            return "Не выбран провайдер DNS";
+            return ValidationError.DNS_PROVIDER_MISSING;
         }
         if (config.proxyType == null) {
-            return "Не выбран тип прокси";
+            return ValidationError.PROXY_TYPE_MISSING;
         }
         if (config.preferredMirror == null) {
-            return "Не выбрано предпочтительное зеркало";
+            return ValidationError.MIRROR_MISSING;
         }
         if (config.dnsProvider == DnsProvider.CUSTOM) {
             if (!isIpLiteral(config.customDnsPrimary)) {
-                return "Укажите корректный основной IP-адрес DNS";
+                return ValidationError.DNS_PRIMARY_INVALID;
             }
             if (!config.customDnsSecondary.trim().isEmpty()
                     && !isIpLiteral(config.customDnsSecondary)) {
-                return "Укажите корректный запасной IP-адрес DNS";
+                return ValidationError.DNS_SECONDARY_INVALID;
             }
         }
         boolean hasUsername = !config.proxyUsername.trim().isEmpty();
         boolean hasPassword = !config.proxyPassword.isEmpty();
         if (hasUsername != hasPassword) {
-            return "Укажите имя пользователя и пароль прокси";
+            return ValidationError.PROXY_CREDENTIALS;
         }
         if (config.proxyType != ProxyType.OFF) {
             String host = config.proxyHost.trim();
             if (host.isEmpty()) {
-                return "Укажите адрес прокси-сервера";
+                return ValidationError.PROXY_HOST_EMPTY;
             }
             if (host.contains("://") || host.contains("/")
                     || host.matches(".*\\s.*")) {
-                return "Адрес прокси должен быть именем хоста или IP-адресом без схемы и пути";
+                return ValidationError.PROXY_HOST_FORMAT;
             }
             if (config.proxyPort < 1 || config.proxyPort > 65535) {
-                return "Порт прокси должен быть от 1 до 65535";
+                return ValidationError.PROXY_PORT_INVALID;
             }
         }
         return null;

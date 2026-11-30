@@ -17,7 +17,8 @@ local-dev-docs/
 analysis/
 evidence/
 downloads/
-tools/
+tools/*
+!tools/i18n
 
 # Built packages
 Rutorushka-debug.apk

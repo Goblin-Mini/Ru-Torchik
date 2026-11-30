@@ -5,12 +5,17 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
+import android.app.Instrumentation;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
@@ -18,6 +23,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.github.dimzon.rutorushka.tv.R;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -122,5 +130,71 @@ public class UiApplierTest {
                 state.setScale(previousScale);
             }
         });
+    }
+
+    @Test
+    public void choiceDialogEagerlyCreatesAndScalesEveryRow() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Activity activity = instrumentation.startActivitySync(launch);
+        AppearanceState state = AppearanceState.INSTANCE;
+        UiScale previousScale = state.getScale();
+        AppearanceState.FontType previousFont = state.getFontType();
+        ChoiceDialog[] dialog = new ChoiceDialog[1];
+        int[] selectedIndex = {-1};
+        int[] rowCount = {0};
+        int[] firstRowHeight = {0};
+        String[] firstRowText = {null};
+        boolean[] uniformHeight = {true};
+        try {
+            instrumentation.runOnMainSync(() -> {
+                state.setScale(120);
+                state.setFont(AppearanceState.FontType.SYSTEM);
+                List<Object> values = new ArrayList<>();
+                values.add(new StringBuilder("Custom language"));
+                for (int index = 1; index < 30; index++) {
+                    values.add("Language " + index);
+                }
+                dialog[0] = new ChoiceDialog(activity, "Language", values, 0,
+                        index -> selectedIndex[0] = index);
+                UiApplier.INSTANCE.trackDialog(dialog[0]);
+                dialog[0].show();
+            });
+            instrumentation.waitForIdleSync();
+            instrumentation.runOnMainSync(() -> {
+                LinearLayout container = dialog[0].findViewById(R.id.choice_container);
+                ScrollView scroll = dialog[0].findViewById(R.id.choice_scroll);
+                rowCount[0] = container.getChildCount();
+                firstRowHeight[0] = container.getChildAt(0).getHeight();
+                firstRowText[0] = ((TextView) container.getChildAt(0)).getText().toString();
+                for (int index = 1; index < container.getChildCount(); index++) {
+                    uniformHeight[0] &= container.getChildAt(index).getHeight() == firstRowHeight[0];
+                }
+                scroll.fullScroll(View.FOCUS_DOWN);
+            });
+            instrumentation.waitForIdleSync();
+            instrumentation.runOnMainSync(() -> {
+                LinearLayout container = dialog[0].findViewById(R.id.choice_container);
+                container.getChildAt(container.getChildCount() - 1).performClick();
+            });
+            instrumentation.waitForIdleSync();
+            assertEquals(30, rowCount[0]);
+            assertTrue(firstRowHeight[0] > 0);
+            assertEquals("Custom language", firstRowText[0]);
+            assertTrue(uniformHeight[0]);
+            assertEquals(29, selectedIndex[0]);
+        } finally {
+            instrumentation.runOnMainSync(() -> {
+                if (dialog[0] != null) {
+                    dialog[0].dismiss();
+                }
+                activity.finish();
+                state.setFont(previousFont);
+                state.setScale(previousScale);
+            });
+            instrumentation.waitForIdleSync();
+        }
     }
 }

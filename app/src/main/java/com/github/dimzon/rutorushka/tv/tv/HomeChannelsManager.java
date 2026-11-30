@@ -55,7 +55,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Publishes local Ру-Торчик rows to the Android TV home screen. */
 public final class HomeChannelsManager {
     private static final String TAG = "RutorushkaHomeChannels";
-    private static final String APP_LABEL = "Ру-Торчик";
     public static final String EXTRA_HOME_ITEM = "home_item";
 
     private static final String CHANNEL_RECENT = "recent";
@@ -193,15 +192,15 @@ public final class HomeChannelsManager {
 
     private List<HomeRow> buildRows() {
         List<HomeRow> rows = new ArrayList<>(5);
-        rows.add(new HomeRow(CHANNEL_RECENT, "Недавно открывали",
+        rows.add(new HomeRow(CHANNEL_RECENT, appContext.getString(R.string.channel_recently_opened),
                 recentlyOpenedStore.items(MAX_PROGRAMS)));
-        rows.add(new HomeRow(CHANNEL_FAVORITES, "Избранное",
+        rows.add(new HomeRow(CHANNEL_FAVORITES, appContext.getString(R.string.channel_favorites),
                 favoritesStore.items(MAX_PROGRAMS)));
-        rows.add(new HomeRow(CHANNEL_MOVIES, "Популярные фильмы",
+        rows.add(new HomeRow(CHANNEL_MOVIES, appContext.getString(R.string.channel_popular_movies),
                 homeFeedStore.items(HomeFeedStore.MOVIES, MAX_PROGRAMS)));
-        rows.add(new HomeRow(CHANNEL_SERIES, "Популярные сериалы",
+        rows.add(new HomeRow(CHANNEL_SERIES, appContext.getString(R.string.channel_popular_series),
                 homeFeedStore.items(HomeFeedStore.SERIES, MAX_PROGRAMS)));
-        rows.add(new HomeRow(CHANNEL_HISTORY, "История просмотра",
+        rows.add(new HomeRow(CHANNEL_HISTORY, appContext.getString(R.string.channel_watch_history),
                 historyStore.items(MAX_PROGRAMS)));
         return rows;
     }
@@ -616,10 +615,10 @@ public final class HomeChannelsManager {
                 + R.drawable.tv_banner);
     }
 
-    private static String itemDescription(TorrentItem item) {
+    private String itemDescription(TorrentItem item) {
         String size = item.getSize();
         if (size == null || size.trim().length() == 0) {
-            return APP_LABEL;
+            return appContext.getString(R.string.app_name);
         }
         return size.trim();
     }

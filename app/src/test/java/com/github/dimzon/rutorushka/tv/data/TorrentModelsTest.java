@@ -104,7 +104,6 @@ public class TorrentModelsTest {
         assertEquals(15000, Constants.DIRECT_TIMEOUT_MS);
         assertEquals(8000, Constants.PROBE_TIMEOUT_MS);
         assertEquals("ru.yourok.torrserve", Constants.TORRSERVE_PACKAGE);
-        assertEquals("Ру-Торчик", Constants.APP_TITLE_PREFIX);
     }
 
     @SuppressWarnings("unchecked")
