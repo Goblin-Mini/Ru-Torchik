@@ -84,6 +84,7 @@
     <string name="kinopoisk_rating">Рейтинг Кинопоиска</string>
     <string name="rutor_rating">Оценка: %1$s</string>
     <string name="related_torrents">Связанные раздачи</string>
+    <string name="details_show_description">Описание</string>
     <string name="seed_count">%1$s▲</string>
     <string name="leech_count">%1$s▼</string>
     <string name="watch">СМОТРЕТЬ</string>

@@ -84,6 +84,7 @@
     <string name="kinopoisk_rating">Рэйтынг Kinopoisk</string>
     <string name="rutor_rating">Ацэнка: %1$s</string>
     <string name="related_torrents">Звязаныя торэнты</string>
+    <string name="details_show_description">Апісанне</string>
     <string name="seed_count">%1$s▲</string>
     <string name="leech_count">%1$s▼</string>
     <string name="watch">ГЛЯДЗЕЦЬ</string>

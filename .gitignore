@@ -23,3 +23,7 @@ tools/
 Rutorushka-debug.apk
 *.apk
 *.aab
+
+# Signing (mirror SmartRuTube convention; see keystore.properties)
+keystore.properties
+keystore/

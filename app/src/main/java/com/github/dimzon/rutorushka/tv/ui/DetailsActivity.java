@@ -70,6 +70,7 @@ public final class DetailsActivity extends FullscreenActivity {
         }
     };
     private int loadGeneration;
+    private boolean showingRelated;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -87,6 +88,7 @@ public final class DetailsActivity extends FullscreenActivity {
 
         binding.favoriteButton.setOnClickListener(v -> toggleFavorite());
         binding.watchButton.setOnClickListener(v -> openInTorrServeFromCurrentItem());
+        binding.detailsContentToggle.setOnClickListener(v -> toggleDetailsContent());
         configureWatchButtonReading();
 
         String detailUrl = valueOrEmpty(getIntent().getStringExtra(DETAIL_URL));
@@ -135,7 +137,7 @@ public final class DetailsActivity extends FullscreenActivity {
         }
         binding.favoriteButton.setEnabled(false);
         binding.watchButton.setEnabled(false);
-        binding.detailsScroll.scrollTo(0, 0);
+        showDescription();
         Glide.with(this).clear(binding.detailsPoster);
         Glide.with(this).clear(binding.kinopoiskBadge);
         binding.detailsPoster.setImageDrawable(null);
@@ -219,6 +221,23 @@ public final class DetailsActivity extends FullscreenActivity {
 
     private boolean isCurrentLoad(int generation) {
         return generation == loadGeneration && !isFinishing() && !isDestroyed();
+    }
+
+    private void showDescription() {
+        showingRelated = false;
+        binding.detailsDescriptionSection.setVisibility(View.VISIBLE);
+        binding.detailsRelatedSection.setVisibility(View.GONE);
+        binding.detailsContentToggle.setText(R.string.related_torrents);
+        binding.detailsScroll.scrollTo(0, 0);
+    }
+
+    private void toggleDetailsContent() {
+        showingRelated = !showingRelated;
+        binding.detailsDescriptionSection.setVisibility(showingRelated ? View.GONE : View.VISIBLE);
+        binding.detailsRelatedSection.setVisibility(showingRelated ? View.VISIBLE : View.GONE);
+        binding.detailsContentToggle.setText(showingRelated
+                ? R.string.details_show_description : R.string.related_torrents);
+        binding.detailsScroll.scrollTo(0, 0);
     }
 
     private void renderRelatedTorrents(@Nullable List<TorrentItem> items) {
