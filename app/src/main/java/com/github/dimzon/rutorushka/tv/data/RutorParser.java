@@ -20,7 +20,6 @@ import java.io.UnsupportedEncodingException;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -40,8 +39,6 @@ public class RutorParser {
     private static boolean directSourceResolved;
 
     private static final Pattern DETAIL_ID_PATTERN = Pattern.compile("/torrent/(\\d+)");
-    private static final Pattern SIZE_PATTERN = Pattern.compile(
-            "^\\s*([0-9]+(?:[.,][0-9]+)?)\\s*([KMGT]?)B\\s*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern RATING_PATTERN = Pattern.compile(
             "^\\s*([0-9.,]+\\s+из\\s+10)\\s*\\(\\s*(\\d+\\s+(?:голосов|голоса|голос))",
             Pattern.CASE_INSENSITIVE);
@@ -100,7 +97,7 @@ public class RutorParser {
     }
 
     public List<TorrentItem> getMainList(int page, TorrentSort sort) throws IOException {
-        return loadList(buildMainPath(page, sort), RutorException.Kind.LOAD_LIST, sort);
+        return loadList(buildMainPath(page, sort), RutorException.Kind.LOAD_LIST);
     }
 
     public List<TorrentItem> getCategoryList(int categoryId) throws IOException {
@@ -110,7 +107,7 @@ public class RutorParser {
     public List<TorrentItem> getCategoryList(int page, int categoryId, TorrentSort sort)
             throws IOException {
         return loadList(buildCategoryPath(page, categoryId, sort),
-                RutorException.Kind.LOAD_CATEGORY, sort);
+                RutorException.Kind.LOAD_CATEGORY);
     }
 
     public List<TorrentItem> searchTorrents(String query) throws IOException {
@@ -119,7 +116,7 @@ public class RutorParser {
 
     public List<TorrentItem> searchTorrents(String query, int page, TorrentSort sort)
             throws IOException {
-        return loadList(buildSearchPath(page, query, sort), RutorException.Kind.SEARCH, sort);
+        return loadList(buildSearchPath(page, query, sort), RutorException.Kind.SEARCH);
     }
 
     public TorrentDetails getDetails(String detailUrl) throws IOException {
@@ -393,8 +390,7 @@ public class RutorParser {
         }
     }
 
-    private List<TorrentItem> loadList(String path, RutorException.Kind errorKind,
-            TorrentSort sort)
+    private List<TorrentItem> loadList(String path, RutorException.Kind errorKind)
             throws IOException {
         IOException lastError = null;
         String baseUrl = resolveDirectBaseUrl();
@@ -402,8 +398,7 @@ public class RutorParser {
             try {
                 Document document = connect(baseUrl + path, baseUrl,
                         Constants.DIRECT_TIMEOUT_MS);
-                List<TorrentItem> items = parseList(document, baseUrl);
-                return sort == TorrentSort.SIZE ? sortBySize(items) : items;
+                return parseList(document, baseUrl);
             } catch (Exception exception) {
                 lastError = asIOException(exception);
                 forgetDirectSource(baseUrl);
@@ -411,47 +406,6 @@ public class RutorParser {
             }
         }
         throw unavailable(lastError, errorKind);
-    }
-
-    static List<TorrentItem> sortBySize(List<TorrentItem> items) {
-        Collections.sort(items, (first, second) -> Long.compare(
-                approximateSizeBytes(second.getSize()), approximateSizeBytes(first.getSize())));
-        return items;
-    }
-
-    static long approximateSizeBytes(String value) {
-        if (value == null) {
-            return 0L;
-        }
-        Matcher matcher = SIZE_PATTERN.matcher(value);
-        if (!matcher.matches()) {
-            return 0L;
-        }
-        try {
-            double amount = Double.parseDouble(matcher.group(1).replace(',', '.'));
-            String unit = matcher.group(2).toUpperCase(Locale.US);
-            double multiplier;
-            switch (unit) {
-                case "K":
-                    multiplier = 1024d;
-                    break;
-                case "M":
-                    multiplier = 1024d * 1024d;
-                    break;
-                case "G":
-                    multiplier = 1024d * 1024d * 1024d;
-                    break;
-                case "T":
-                    multiplier = 1024d * 1024d * 1024d * 1024d;
-                    break;
-                default:
-                    multiplier = 1d;
-                    break;
-            }
-            return Math.max(0L, Math.round(amount * multiplier));
-        } catch (NumberFormatException exception) {
-            return 0L;
-        }
     }
 
     public static void resetSourceSelection() {
@@ -664,8 +618,7 @@ public class RutorParser {
 
     private static int routeValue(TorrentSort sort) {
         TorrentSort effective = sort == null ? TorrentSort.SEEDERS : sort;
-        return effective == TorrentSort.SIZE ? TorrentSort.NEWEST.getRouteValue()
-                : effective.getRouteValue();
+        return effective.getRouteValue();
     }
 
     private static String trimTrailingSlash(String value) {

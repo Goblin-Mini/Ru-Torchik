@@ -11,6 +11,7 @@ public class UiScaleTest {
         UiScale scale = UiScale.DEFAULT;
         assertEquals(100, scale.getPercent());
         assertEquals(1.0f, scale.getFactor(), 0.001f);
+        assertEquals(1.0f, scale.getSpatialFactor(), 0.001f);
         assertEquals(16.0f, scale.getCategoryTextSp(), 0.001f);
     }
 
@@ -24,9 +25,12 @@ public class UiScaleTest {
     public void metricsScaleLinearlyFromBaseline() {
         UiScale scale = UiScale.fromPercent(150);
         assertEquals(1.5f, scale.getFactor(), 0.001f);
+        assertEquals(1.5f * UiScale.INTERFACE_DENSITY, scale.getSpatialFactor(), 0.001f);
         assertEquals(24.0f, scale.getCategoryTextSp(), 0.001f);
-        assertEquals(346.5f, scale.getCategoryWidthDp(), 0.001f);
-        assertEquals(102.0f, scale.getTorrentMinHeightDp(), 0.001f);
+        assertEquals(231.0f * 1.5f * UiScale.INTERFACE_DENSITY,
+                scale.getCategoryWidthDp(), 0.001f);
+        assertEquals(68.0f * 1.5f * UiScale.INTERFACE_DENSITY,
+                scale.getTorrentMinHeightDp(), 0.001f);
         assertTrue(scale.equals(UiScale.fromPercent(150)));
     }
 }

@@ -111,7 +111,7 @@ public final class UiApplier {
             baseline = new Baseline(view);
             baselines.put(view, baseline);
         }
-        baseline.apply(view, AppearanceState.INSTANCE.getScale().getFactor());
+        baseline.apply(view, AppearanceState.INSTANCE.getScale());
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
             for (int index = 0; index < group.getChildCount(); index++) {
@@ -177,10 +177,10 @@ public final class UiApplier {
             }
         }
 
-        private void apply(View view, float factor) {
-            float spatialFactor = factor * UiScale.INTERFACE_DENSITY;
+        private void apply(View view, UiScale scale) {
+            float spatialFactor = scale.getSpatialFactor();
             if (view instanceof TextView) {
-                applyText((TextView) view, factor, spatialFactor);
+                applyText((TextView) view, scale.getFactor(), spatialFactor);
             }
             setPaddingIfChanged(view,
                     scale(paddingLeft, spatialFactor), scale(paddingTop, spatialFactor),

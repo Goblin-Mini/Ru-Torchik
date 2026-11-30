@@ -1,5 +1,6 @@
 package com.github.dimzon.rutorushka.tv.ui;
 
+import android.view.View;
 import android.widget.EditText;
 import android.widget.Filterable;
 import android.widget.ListAdapter;
@@ -54,13 +55,39 @@ public interface TvInputControl {
     /** Dismisses the suggestion popup without touching editor focus. */
     void dismissSuggestions();
 
-    /** Explicitly requests the IME. Safe to call repeatedly to reopen it after Back. */
+    /**
+     * Requests that the suggestion popup start below the given anchor's bottom edge when the
+     * implementation supports popup positioning. Passing null restores the default position.
+     */
+    default void setSuggestionAnchor(@Nullable View anchor) {
+    }
+
+    /** Explicitly requests the built-in TV keyboard. Safe to call repeatedly after Back. */
     void showKeyboard();
 
-    /** Returns whether the IME currently occupies visible window space. */
+    /** Supplies filtered suggestions for the built-in keyboard, or null to disable them. */
+    default void setKeyboardSuggestions(
+            @Nullable TvKeyboardDialog.SuggestionProvider provider) {
+    }
+
+    /** Registers the component-level suggestion-selection callback. */
+    default void setOnKeyboardSuggestionSelectedListener(
+            @Nullable TvKeyboardDialog.OnSuggestionSelectedListener listener) {
+    }
+
+    /** Registers the component-level built-in keyboard Done callback. */
+    default void setOnKeyboardDoneListener(@Nullable TvKeyboardDialog.OnDoneListener listener) {
+    }
+
+    /** Registers the component-level voice-input request callback. */
+    default void setOnKeyboardVoiceRequestedListener(
+            @Nullable TvKeyboardDialog.OnVoiceRequestedListener listener) {
+    }
+
+    /** Returns whether the built-in TV keyboard is currently shown. */
     boolean isImeVisible();
 
-    /** Hides the IME and returns whether it was visible before the request. */
+    /** Hides the built-in TV keyboard and returns whether it was visible before the request. */
     boolean hideKeyboard();
 
     interface OnSubmitListener {

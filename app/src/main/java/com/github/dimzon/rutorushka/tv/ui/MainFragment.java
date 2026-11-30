@@ -1,15 +1,21 @@
 package com.github.dimzon.rutorushka.tv.ui;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
 import android.os.Bundle;
+import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -28,6 +34,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.content.ContextCompat;
 import androidx.core.os.LocaleListCompat;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -58,15 +65,32 @@ public final class MainFragment extends Fragment {
     private static final int PAGE_BUTTON_COUNT = 5;
     private static final String PREFS_UI = "main_ui";
     private static final String PREF_SORT = "torrent_sort";
+    private static final String PREF_SEARCH_SORT = "torrent_sort_search";
     private static final String STATE_SECTION = "section";
     private static final String STATE_PAGE = "page";
     private static final String STATE_QUERY = "query";
+    private static final TorrentSort[] SORTS = {
+            TorrentSort.SEEDERS, TorrentSort.NEWEST_DESC, TorrentSort.NEWEST_ASC,
+            TorrentSort.LEECHERS, TorrentSort.SIZE_DESC, TorrentSort.SIZE_ASC
+    };
 
     private final RutorParser parser = new RutorParser();
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final ActivityResultLauncher<Intent> voiceSearchLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),
                     this::handleVoiceSearchResult);
+    private final ActivityResultLauncher<String> microphonePermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (granted) {
+                    // Re-run the availability check: the in-app recognizer may be unavailable
+                    // even when permission has just been granted.
+                    launchVoiceSearch();
+                } else {
+                    showToast(R.string.voice_search_unavailable);
+                }
+            });
+    @Nullable
+    private SpeechRecognizer speechRecognizer;
 
     private FragmentMainBinding binding;
     private Dialog settingsDialog;
@@ -77,18 +101,22 @@ public final class MainFragment extends Fragment {
     private WatchHistoryStore watchHistoryStore;
     private RecentlyOpenedStore recentlyOpenedStore;
     private SearchHistoryStore searchHistoryStore;
+    private final List<String> searchHistoryCache = new ArrayList<>();
     private HomeChannelsManager homeChannelsManager;
 
     private RutorSection currentSection = RutorSection.KINO;
     private int currentPage;
     private String currentQuery = "";
-    private TorrentSort currentSort = TorrentSort.SEEDERS;
+    private TorrentSort searchSort = TorrentSort.SEEDERS;
     private final AppearanceState.Listener appearanceListener = (scale, fontType) -> {
         if (binding == null) {
             return;
         }
         UiApplier.INSTANCE.refreshAll();
-        refreshSearchHistorySuggestions();
+        refreshSearchHistoryAdapter();
+        if (settingsDialog != null && settingsDialog.isShowing()) {
+            updateSettingsDialogWidth(settingsDialog);
+        }
     };
     private int loadGeneration;
     private boolean viewReady;
@@ -112,8 +140,18 @@ public final class MainFragment extends Fragment {
                 nullableString(savedInstanceState.getString(STATE_QUERY));
         SharedPreferences preferences = requireContext()
                 .getSharedPreferences(PREFS_UI, requireContext().MODE_PRIVATE);
-        currentSort = preferences.getString(PREF_SORT, null) == null
-                ? TorrentSort.SEEDERS : TorrentSort.fromString(preferences.getString(PREF_SORT, null));
+        String legacySort = preferences.getString(PREF_SORT, null);
+        if (legacySort != null) {
+            searchSort = TorrentSort.fromString(legacySort);
+            preferences.edit()
+                    .putString(PREF_SEARCH_SORT, searchSort.name())
+                    .remove(PREF_SORT)
+                    .apply();
+        } else {
+            String storedSearchSort = preferences.getString(PREF_SEARCH_SORT, null);
+            searchSort = storedSearchSort == null
+                    ? TorrentSort.SEEDERS : TorrentSort.fromString(storedSearchSort);
+        }
 
         favoritesStore = new FavoritesStore(requireContext());
         watchHistoryStore = new WatchHistoryStore(requireContext());
@@ -146,10 +184,36 @@ public final class MainFragment extends Fragment {
 
     private void setupViews() {
         binding.searchInput.getEditor().setText(currentQuery);
+        binding.searchInput.setSuggestionAnchor(binding.searchSortValue);
         refreshSearchHistorySuggestions();
         binding.searchInput.setOnSuggestionSelectedListener((position) -> submitSearch());
         binding.searchInput.setOnEscapeListener(this::handleBackPressed);
         binding.searchInput.setOnSubmitListener(this::submitSearch);
+        binding.searchInput.setKeyboardSuggestions(query -> {
+            List<String> matches = new ArrayList<>();
+            Locale locale = interfaceLocale();
+            String normalized = query.trim().toLowerCase(locale);
+            for (String item : searchHistoryCache) {
+                if (normalized.isEmpty()
+                        || item.toLowerCase(locale).startsWith(normalized)) {
+                    matches.add(item);
+                    if (matches.size() == 5) {
+                        break;
+                    }
+                }
+            }
+            return matches;
+        });
+        binding.searchInput.setOnKeyboardSuggestionSelectedListener(value -> submitSearch());
+        binding.searchInput.setOnKeyboardVoiceRequestedListener(this::launchVoiceSearch);
+        final ChoiceFieldView searchSortValue = binding.searchSortValue;
+        final Runnable renderSearchSort = () -> searchSortValue.setChoice(R.string.sort_title,
+                sortLabel(requireContext(), searchSort));
+        renderSearchSort.run();
+        searchSortValue.setOnClickListener(v -> NetworkSettingsUi.showChoice(this,
+                R.string.sort_title, sortLabels(requireContext()),
+                Arrays.asList(SORTS).indexOf(searchSort),
+                which -> selectSearchSort(SORTS[which], renderSearchSort)));
         binding.searchButton.setOnClickListener(v -> submitSearch());
         binding.voiceSearchButton.setOnClickListener(v -> launchVoiceSearch());
     }
@@ -158,8 +222,18 @@ public final class MainFragment extends Fragment {
         if (binding == null || searchHistoryStore == null) {
             return;
         }
-        AppearanceArrayAdapter adapter = new AppearanceArrayAdapter(requireContext(),
-                searchHistoryStore.items());
+        List<String> history = searchHistoryStore.items();
+        searchHistoryCache.clear();
+        searchHistoryCache.addAll(history);
+        refreshSearchHistoryAdapter();
+    }
+
+    private void refreshSearchHistoryAdapter() {
+        if (binding == null) {
+            return;
+        }
+        AppearanceArrayAdapter adapter = new AppearanceArrayAdapter(
+                requireContext(), new ArrayList<>(searchHistoryCache));
         binding.searchInput.setSuggestionsAdapter(adapter);
     }
 
@@ -178,6 +252,12 @@ public final class MainFragment extends Fragment {
                 && binding.searchInput.hasFocus()) {
             binding.searchInput.clearFocus();
             focusCategory(RutorSection.SEARCH);
+            return true;
+        }
+        if (binding.searchPanel.hasFocus()) {
+            // Back from the sort row or search/voice buttons returns to the text field instead
+            // of falling through to the activity's double-Back exit handling.
+            binding.searchInput.requestFocus();
             return true;
         }
         return false;
@@ -229,7 +309,8 @@ public final class MainFragment extends Fragment {
         }
 
         final int requestedPage = currentPage;
-        final TorrentSort requestedSort = currentSort;
+        final TorrentSort requestedSort = section.isSearch()
+                ? searchSort : TorrentSort.NEWEST_DESC;
         final String requestedQuery = currentQuery;
         try {
             executor.execute(() -> {
@@ -544,22 +625,123 @@ public final class MainFragment extends Fragment {
     }
 
     private void launchVoiceSearch() {
-        hideKeyboard();
+        // The external recognizer activity owns its own microphone permission. Only request
+        // RECORD_AUDIO for the in-process SpeechRecognizer path.
+        if (!SpeechRecognizer.isRecognitionAvailable(requireContext())) {
+            launchRecognizerIntent();
+            return;
+        }
+        if (ContextCompat.checkSelfPermission(requireContext(),
+                Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);
+            return;
+        }
+        startSpeechRecognition();
+    }
+
+    private void startSpeechRecognition() {
+        destroySpeechRecognizer();
+        SpeechRecognizer recognizer = SpeechRecognizer.createSpeechRecognizer(requireContext());
+        speechRecognizer = recognizer;
+        recognizer.setRecognitionListener(new RecognitionListener() {
+            private boolean isCurrent() {
+                return speechRecognizer == recognizer;
+            }
+
+            @Override
+            public void onReadyForSpeech(Bundle parameters) {
+            }
+
+            @Override
+            public void onBeginningOfSpeech() {
+            }
+
+            @Override
+            public void onRmsChanged(float rmsdB) {
+            }
+
+            @Override
+            public void onBufferReceived(byte[] buffer) {
+            }
+
+            @Override
+            public void onEndOfSpeech() {
+            }
+
+            @Override
+            public void onError(int error) {
+                if (!isCurrent()) {
+                    return;
+                }
+                destroySpeechRecognizer();
+                showToast(R.string.voice_search_no_result);
+            }
+
+            @Override
+            public void onResults(Bundle results) {
+                if (!isCurrent()) {
+                    return;
+                }
+                ArrayList<String> matches = results.getStringArrayList(
+                        SpeechRecognizer.RESULTS_RECOGNITION);
+                destroySpeechRecognizer();
+                if (matches == null || matches.isEmpty() || matches.get(0).trim().isEmpty()) {
+                    showToast(R.string.voice_search_no_result);
+                    return;
+                }
+                if (binding != null) {
+                    binding.searchInput.getEditor().setText(matches.get(0));
+                    binding.searchInput.getEditor().setSelection(matches.get(0).length());
+                }
+                submitSearch();
+            }
+
+            @Override
+            public void onPartialResults(Bundle partialResults) {
+                if (!isCurrent()) {
+                    return;
+                }
+                ArrayList<String> matches = partialResults.getStringArrayList(
+                        SpeechRecognizer.RESULTS_RECOGNITION);
+                if (matches != null && !matches.isEmpty() && binding != null) {
+                    binding.searchInput.getEditor().setText(matches.get(0));
+                    binding.searchInput.getEditor().setSelection(matches.get(0).length());
+                }
+            }
+
+            @Override
+            public void onEvent(int eventType, Bundle params) {
+            }
+        });
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag());
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, interfaceLocale().toLanguageTag());
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        recognizer.startListening(intent);
+    }
+
+    private void launchRecognizerIntent() {
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, interfaceLocale().toLanguageTag());
         intent.putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.voice_search_prompt));
         intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         try {
             voiceSearchLauncher.launch(intent);
         } catch (ActivityNotFoundException exception) {
             showToast(R.string.voice_search_unavailable);
-            if (binding != null) {
-                binding.voiceSearchButton.requestFocus();
-            }
         }
     }
+
+    private void destroySpeechRecognizer() {
+        if (speechRecognizer != null) {
+            speechRecognizer.destroy();
+            speechRecognizer = null;
+        }
+    }
+
 
     private void handleVoiceSearchResult(androidx.activity.result.ActivityResult result) {
         if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
@@ -590,12 +772,31 @@ public final class MainFragment extends Fragment {
         });
     }
 
-    private boolean isImeVisible() {
-        return binding != null && binding.searchInput.isImeVisible();
+    private Locale interfaceLocale() {
+        Configuration configuration = getResources().getConfiguration();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            return configuration.getLocales().get(0);
+        }
+        return configuration.locale;
     }
 
     private boolean hideKeyboard() {
         return binding != null && binding.searchInput.hideKeyboard();
+    }
+
+    private void updateSettingsDialogWidth(Dialog dialog) {
+        Window window = dialog.getWindow();
+        if (window == null) {
+            return;
+        }
+        WindowManager.LayoutParams params = window.getAttributes();
+        float spatialFactor = AppearanceState.INSTANCE.getScale().getSpatialFactor();
+        params.width = Math.min(
+                Math.round(getResources().getDimensionPixelSize(R.dimen.settings_dialog_width)
+                        * spatialFactor),
+                Math.round(getResources().getDisplayMetrics().widthPixels * 0.90f));
+        params.height = Math.round(getResources().getDisplayMetrics().heightPixels * 0.94f);
+        window.setAttributes(params);
     }
 
     private void showSettingsDialog() {
@@ -611,22 +812,6 @@ public final class MainFragment extends Fragment {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
         }
-
-        final TorrentSort[] sorts = {
-                TorrentSort.SEEDERS, TorrentSort.NEWEST, TorrentSort.LEECHERS,
-                TorrentSort.SIZE
-        };
-        final List<Object> sortLabels = Arrays.<Object>asList(
-                getString(R.string.sort_seeders), getString(R.string.sort_newest),
-                getString(R.string.sort_leechers), getString(R.string.sort_size));
-        final ChoiceFieldView sortValue = dialogBinding.settingsSortValue;
-        final Runnable renderSortSelection = () -> sortValue.setChoice(R.string.sort_title,
-                sortLabels.get(Arrays.asList(sorts).indexOf(currentSort)));
-        renderSortSelection.run();
-        sortValue.setOnClickListener(v -> NetworkSettingsUi.showChoice(this,
-                R.string.sort_title, sortLabels,
-                Arrays.asList(sorts).indexOf(currentSort),
-                which -> selectSort(sorts[which], renderSortSelection)));
 
         final SeekBar scaleSeekBar = dialogBinding.settingsUiScale;
         final TextView scaleValue = dialogBinding.settingsUiScaleValue;
@@ -715,15 +900,8 @@ public final class MainFragment extends Fragment {
                 getString(R.string.settings_version, BuildConfig.VERSION_NAME));
         dialogBinding.settingsClose.setOnClickListener(v -> dialog.dismiss());
         dialog.setOnShowListener(ignored -> {
-            if (window == null) {
-                return;
-            }
-            WindowManager.LayoutParams params = window.getAttributes();
-            params.width = Math.min(Math.round(900.0f * getResources().getDisplayMetrics().density),
-                    Math.round(getResources().getDisplayMetrics().widthPixels * 0.90f));
-            params.height = Math.round(getResources().getDisplayMetrics().heightPixels * 0.94f);
-            window.setAttributes(params);
-            sortValue.requestFocus();
+            updateSettingsDialogWidth(dialog);
+            dialogBinding.settingsUiScale.requestFocus();
         });
         settingsDialog = dialog;
         showTrackedDialog(dialog, () -> {
@@ -759,15 +937,43 @@ public final class MainFragment extends Fragment {
         }
     }
 
-    private void selectSort(TorrentSort sort, Runnable renderSelection) {
-        if (sort == currentSort) {
+    private static List<Object> sortLabels(Context context) {
+        List<Object> labels = new ArrayList<>();
+        for (TorrentSort sort : SORTS) {
+            labels.add(sortLabel(context, sort));
+        }
+        return labels;
+    }
+
+    private static String sortLabel(Context context, TorrentSort sort) {
+        switch (sort) {
+            case NEWEST_ASC:
+                return context.getString(R.string.sort_oldest);
+            case LEECHERS:
+                return context.getString(R.string.sort_leechers);
+            case SIZE_DESC:
+                return context.getString(R.string.sort_size_desc);
+            case SIZE_ASC:
+                return context.getString(R.string.sort_size_asc);
+            case NEWEST_DESC:
+                return context.getString(R.string.sort_newest);
+            case SEEDERS:
+            default:
+                return context.getString(R.string.sort_seeders);
+        }
+    }
+
+    private void selectSearchSort(TorrentSort sort, Runnable renderSelection) {
+        if (sort == searchSort) {
             return;
         }
-        currentSort = sort;
+        searchSort = sort;
         requireContext().getSharedPreferences(PREFS_UI, requireContext().MODE_PRIVATE)
-                .edit().putString(PREF_SORT, sort.name()).apply();
+                .edit().putString(PREF_SEARCH_SORT, sort.name()).apply();
         renderSelection.run();
-        loadSection(currentSection, 0, false);
+        if (currentSection.isSearch()) {
+            loadSection(currentSection, 0, false);
+        }
     }
 
     private void selectScale(UiScale scale) {
@@ -847,7 +1053,14 @@ public final class MainFragment extends Fragment {
     }
 
     @Override
+    public void onPause() {
+        destroySpeechRecognizer();
+        super.onPause();
+    }
+
+    @Override
     public void onDestroyView() {
+        destroySpeechRecognizer();
         loadGeneration++;
         viewReady = false;
         firstResume = true;
@@ -863,6 +1076,7 @@ public final class MainFragment extends Fragment {
 
     @Override
     public void onDestroy() {
+        destroySpeechRecognizer();
         executor.shutdownNow();
         super.onDestroy();
     }

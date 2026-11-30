@@ -51,7 +51,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:minHeight="0dp"
-                    android:paddingHorizontal="9dp"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
                     android:text="@string/watch"
                     android:backgroundTint="@null"/>
                 <ImageButton
@@ -75,7 +76,8 @@
                     android:layout_height="match_parent"
                     android:layout_marginStart="3dp"
                     android:minHeight="0dp"
-                    android:paddingHorizontal="9dp"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
                     android:background="@drawable/bg_action_button"
                     android:backgroundTint="@null"
                     android:focusable="true"

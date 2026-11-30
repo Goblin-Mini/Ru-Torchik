@@ -27,16 +27,24 @@ public final class UiScale {
         return percent / 100.0f;
     }
 
+    /**
+     * Multiplier for spatial dimensions: sizes, paddings, margins and offsets.
+     * Baseline pixels are first adjusted by INTERFACE_DENSITY, then by the user scale.
+     */
+    public float getSpatialFactor() {
+        return getFactor() * INTERFACE_DENSITY;
+    }
+
     public float getCategoryTextSp() {
         return 16.0f * getFactor();
     }
 
     public float getCategoryHeightDp() {
-        return 54.0f * getFactor();
+        return 54.0f * getSpatialFactor();
     }
 
     public float getCategoryWidthDp() {
-        return 231.0f * getFactor();
+        return 231.0f * getSpatialFactor();
     }
 
     public float getTorrentTitleSp() {
@@ -48,15 +56,15 @@ public final class UiScale {
     }
 
     public float getTorrentMinHeightDp() {
-        return 68.0f * getFactor();
+        return 68.0f * getSpatialFactor();
     }
 
     public float getTorrentPaddingDp() {
-        return 11.0f * getFactor();
+        return 11.0f * getSpatialFactor();
     }
 
     public float getTorrentMarginDp() {
-        return 7.0f * getFactor();
+        return 7.0f * getSpatialFactor();
     }
 
     @Override

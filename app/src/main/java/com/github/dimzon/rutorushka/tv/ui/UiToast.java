@@ -27,8 +27,7 @@ public final class UiToast {
             return;
         }
         Context appContext = context.getApplicationContext();
-        float factor = AppearanceState.INSTANCE.getScale().getFactor();
-        float spatialFactor = factor * UiScale.INTERFACE_DENSITY;
+        float spatialFactor = AppearanceState.INSTANCE.getScale().getSpatialFactor();
         float density = appContext.getResources().getDisplayMetrics().density;
 
         TextView view = new TextView(appContext);
@@ -40,7 +39,7 @@ public final class UiToast {
         view.setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding);
         view.setGravity(Gravity.CENTER);
         int maxWidth = Math.round(appContext.getResources().getDisplayMetrics().widthPixels
-                * MAX_WIDTH_FRACTION * factor);
+                * MAX_WIDTH_FRACTION * spatialFactor);
         view.setMaxWidth(Math.min(maxWidth,
                 appContext.getResources().getDisplayMetrics().widthPixels));
 

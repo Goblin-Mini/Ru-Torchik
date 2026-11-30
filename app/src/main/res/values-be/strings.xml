@@ -42,7 +42,7 @@
     <string name="custom_dns_primary">Асноўны DNS (IP)</string>
     <string name="custom_dns_secondary">Запасны DNS (IP)</string>
     <string name="proxy_title">Проксі</string>
-    <string name="proxy_enabled">Выкарыстоўваць проксі</string>
+    <string name="proxy_off">Без проксі</string>
     <string name="proxy_type">Тып проксі</string>
     <string name="proxy_http">HTTP(S)</string>
     <string name="proxy_socks">SOCKS</string>
@@ -59,11 +59,13 @@
     <string name="network_diagnostics_result">Вынік дыягностыкі</string>
     <string name="network_settings_saved">Сеткавыя налады ўжыты</string>
     <string name="msg_press_again_to_exit">Націсніце яшчэ раз, каб выйсці</string>
-    <string name="sort_title">Сартыроўка торэнтаў</string>
+    <string name="sort_title">Сартыроўка</string>
     <string name="sort_seeders">па раздавальніках</string>
     <string name="sort_newest">спачатку новыя</string>
+    <string name="sort_oldest">спачатку старыя</string>
     <string name="sort_leechers">па скачвальніках</string>
-    <string name="sort_size">па памеры</string>
+    <string name="sort_size_desc">спачатку вялікія</string>
+    <string name="sort_size_asc">спачатку маленькія</string>
     <string name="torrent_font_size_title">Памер інтэрфейсу</string>
     <string name="torrent_font_size_hint" formatted="false">Дыяпазон 50–200%; 100% — базавы памер.</string>
     <string name="watch_history_settings_title">Гісторыя прагляду</string>
@@ -119,5 +121,9 @@
     <string name="home_recommendation_category">Рэкамендацыі</string>
     <string name="language_title">Мова інтэрфейсу</string>
     <string name="language_system">Сістэмная</string>
+    <string name="keyboard_space">Прабел</string>
+    <string name="keyboard_backspace">Сцерці</string>
+    <string name="keyboard_clear">Ачысціць</string>
+    <string name="keyboard_done">Гатова</string>
     <string name="choice_value_format">%1$s: %2$s</string>
 </resources>

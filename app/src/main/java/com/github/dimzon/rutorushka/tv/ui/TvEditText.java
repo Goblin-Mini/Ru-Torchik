@@ -4,19 +4,15 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.res.TypedArray;
 import android.graphics.Rect;
-import android.os.Build;
 import android.util.AttributeSet;
 import android.view.FocusFinder;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
-import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputConnectionWrapper;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.Filterable;
 import android.widget.ListAdapter;
@@ -29,6 +25,8 @@ import androidx.fragment.app.FragmentActivity;
 
 import com.github.dimzon.rutorushka.tv.R;
 
+import java.util.Locale;
+
 /**
  * Reusable Android TV text input with an explicit, testable interaction state machine.
  *
@@ -40,32 +38,36 @@ import com.github.dimzon.rutorushka.tv.R;
  *
  * <h3>Settings mode ({@code tvEditOnFocus=false})</h3>
  * <ul>
- *   <li>The unfocused/display state looks like a button and never opens the IME on focus.</li>
- *   <li>Enter always opens the IME, including after Back has hidden it.</li>
- *   <li>While the IME is visible it is a separate focused window: D-pad keys belong to the
- *       keyboard and are not intercepted or forwarded by this control.</li>
- *   <li>Back #1 hides the IME and keeps editing active. Back #2 leaves editing, keeps the text
+ *   <li>The unfocused/display state looks like a button and never opens the keyboard on focus.</li>
+ *   <li>Enter always opens the built-in {@link TvKeyboardDialog}, including after Back hid it.</li>
+ *   <li>While the built-in keyboard is visible it is a separate focused window: D-pad keys belong
+ *       to the keyboard and are not intercepted or forwarded by this control.</li>
+ *   <li>Back #1 hides the keyboard and keeps editing active. Back #2 leaves editing, keeps the text
  *       and restores the button-like display. Back #3 is not consumed and reaches the parent,
  *       which may close the settings dialog.</li>
  *   <li>ESC is exactly a Back alias for scrcpy testing.</li>
- *   <li>IME window-focus transitions are observed so a Back handled by the system cannot leave a
- *       stale keyboard request that would consume the next Back.</li>
- *   <li>With the IME hidden, Up/Down keep the text and move focus to the previous/next field. In
- *       display mode they are not consumed at all.</li>
+ *   <li>With the keyboard hidden, Up/Down keep the text and move focus to the previous/next field.
+ *       In display mode they are not consumed at all.</li>
  *   <li>Left/Right remain caret movement for a physical keyboard.</li>
  * </ul>
  *
  * <h3>Search mode ({@code tvEditOnFocus=true})</h3>
  * <ul>
- *   <li>Focus immediately enters editing and requests the IME.</li>
- *   <li>D-pad Up/Down navigate the suggestion popup while it is open.</li>
+ *   <li>Focus immediately enters editing and opens the built-in keyboard.</li>
+ *   <li>Filtered history suggestions are shown inside the built-in keyboard. With the keyboard
+ *       hidden, Down moves focus to the sort row; an already open native popup still uses Up/Down
+ *       to navigate.</li>
+ *   <li>Up/Down navigate an open suggestion popup; hardware Enter and the app search button submit
+ *       immediately. With the keyboard hidden, D-pad Center reopens it.</li>
+ *   <li>With the keyboard and popup closed, Up/Down leave the field; Left/Right leave it only at
+ *       the text edges, otherwise they move the caret.</li>
  *   <li>Submit and suggestion selection are delivered through {@link TvInputControl} callbacks.</li>
- *   <li>Back is not consumed here; the existing IME → dropdown → clear-focus sequence remains the
- *       responsibility of the search screen.</li>
+ *   <li>Back is not consumed here; the existing keyboard → dropdown → clear-focus sequence remains
+ *       the responsibility of the search screen.</li>
  * </ul>
  *
- * <p>All key, focus, editor-action, suggestion and IME handlers are installed internally. Do not
- * move this behavior into consumers: doing so would break the interchangeable
+ * <p>All key, focus, editor-action, suggestion and built-in keyboard handlers are installed
+ * internally. Do not move this behavior into consumers: doing so would break the interchangeable
  * {@link TvInputControl} contract.</p>
  */
 public final class TvEditText extends AppCompatAutoCompleteTextView implements TvInputControl {
@@ -76,7 +78,6 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
             handleSettingsBackFromDispatcher();
         }
     };
-    private final ViewTreeObserver.OnGlobalLayoutListener imeLayoutListener = this::handleImeLayout;
 
     @Nullable
     private OnSubmitListener submitListener;
@@ -84,17 +85,27 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
     private OnEscapeListener escapeListener;
     @Nullable
     private OnSuggestionSelectedListener suggestionListener;
+    @Nullable
+    private TvKeyboardDialog.SuggestionProvider keyboardSuggestionProvider;
+    @Nullable
+    private TvKeyboardDialog.OnSuggestionSelectedListener keyboardSuggestionListener;
+    @Nullable
+    private TvKeyboardDialog.OnDoneListener keyboardDoneListener;
+    @Nullable
+    private TvKeyboardDialog.OnVoiceRequestedListener keyboardVoiceListener;
+    @Nullable
+    private TvKeyboardDialog keyboardDialog;
+    @Nullable
+    private View suggestionAnchor;
 
     private boolean editing;
     private boolean backCallbackAdded;
-    private boolean imeListenerAdded;
-    private boolean imeWasVisible;
-    private boolean keyboardRequested;
-    private boolean imeWindowFocusLost;
+    private boolean restoringFocus;
     private boolean settingsBackDown;
     private boolean settingsEnterDown;
     private boolean settingsVerticalDown;
     private boolean searchEscapeDown;
+    private boolean searchNavigationDown;
 
     public TvEditText(Context context) {
         this(context, null);
@@ -119,6 +130,7 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
     }
 
     private void initializeMode() {
+        setShowSoftInputOnFocus(false);
         if (!editOnFocus) {
             prepareSettingsAppearance();
         }
@@ -146,6 +158,29 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
     }
 
     @Override
+    public void setKeyboardSuggestions(
+            @Nullable TvKeyboardDialog.SuggestionProvider provider) {
+        keyboardSuggestionProvider = provider;
+    }
+
+    @Override
+    public void setOnKeyboardSuggestionSelectedListener(
+            @Nullable TvKeyboardDialog.OnSuggestionSelectedListener listener) {
+        keyboardSuggestionListener = listener;
+    }
+
+    @Override
+    public void setOnKeyboardDoneListener(@Nullable TvKeyboardDialog.OnDoneListener listener) {
+        keyboardDoneListener = listener;
+    }
+
+    @Override
+    public void setOnKeyboardVoiceRequestedListener(
+            @Nullable TvKeyboardDialog.OnVoiceRequestedListener listener) {
+        keyboardVoiceListener = listener;
+    }
+
+    @Override
     public <T extends ListAdapter & Filterable> void setSuggestionsAdapter(@Nullable T adapter) {
         setAdapter(adapter);
     }
@@ -161,32 +196,46 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
     }
 
     @Override
+    public void setSuggestionAnchor(@Nullable View anchor) {
+        suggestionAnchor = anchor;
+    }
+
+    @Override
+    public void showDropDown() {
+        positionSuggestionDropDown();
+        super.showDropDown();
+    }
+
+    private void positionSuggestionDropDown() {
+        if (suggestionAnchor == null) {
+            setDropDownVerticalOffset(0);
+            return;
+        }
+        int[] inputLocation = new int[2];
+        int[] anchorLocation = new int[2];
+        getLocationOnScreen(inputLocation);
+        suggestionAnchor.getLocationOnScreen(anchorLocation);
+        int offset = Math.max(0, anchorLocation[1] + suggestionAnchor.getHeight()
+                - (inputLocation[1] + getHeight()));
+        setDropDownVerticalOffset(offset);
+    }
+
+    @Override
     public void showKeyboard() {
         startEditing();
     }
 
     @Override
     public boolean isImeVisible() {
-        View root = getRootView();
-        int threshold = Math.max(Math.round(48.0f * getResources().getDisplayMetrics().density),
-                root.getHeight() / 8);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsets insets = root.getRootWindowInsets();
-            return insets != null
-                    && insets.getInsets(WindowInsets.Type.ime()).bottom > threshold;
-        }
-        Rect visibleFrame = new Rect();
-        root.getWindowVisibleDisplayFrame(visibleFrame);
-        return root.getHeight() - visibleFrame.bottom > threshold;
+        return keyboardDialog != null && keyboardDialog.isShowing();
     }
 
     @Override
     public boolean hideKeyboard() {
-        boolean visible = keyboardRequested || isImeVisible();
-        keyboardRequested = false;
-        InputMethodManager imm = inputMethodManager();
-        if (imm != null) {
-            imm.hideSoftInputFromWindow(getWindowToken(), 0);
+        boolean visible = keyboardDialog != null && keyboardDialog.isShowing();
+        if (keyboardDialog != null) {
+            keyboardDialog.dismiss();
+            keyboardDialog = null;
         }
         return visible;
     }
@@ -204,7 +253,7 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
             return dispatchSettingsBack(event);
         }
         if (editOnFocus) {
-            return super.dispatchKeyEvent(event);
+            return dispatchSearchKey(event);
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP
                 || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -257,31 +306,18 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
     @Override
     protected void onFocusChanged(boolean gainFocus, int direction, Rect previouslyFocusedRect) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
-        if (gainFocus && editOnFocus) {
+        if (gainFocus && editOnFocus && !restoringFocus) {
             startEditing();
-            post(this::showDropDown);
-        } else if (!gainFocus && !editOnFocus && editing) {
+        } else if (!gainFocus && !editOnFocus && editing && keyboardDialog == null) {
             finishEditing();
         }
     }
 
-    @Override
-    public void onWindowFocusChanged(boolean hasWindowFocus) {
-        super.onWindowFocusChanged(hasWindowFocus);
-        if (!hasWindowFocus && editing && (keyboardRequested || isImeVisible())) {
-            imeWindowFocusLost = true;
-        } else if (hasWindowFocus && imeWindowFocusLost) {
-            imeWindowFocusLost = false;
-            if (editing && !isImeVisible()) {
-                keyboardRequested = false;
-            }
-        }
-    }
 
     @Override
     protected void onDetachedFromWindow() {
+        hideKeyboard();
         removeBackCallback();
-        removeImeLayoutListener();
         super.onDetachedFromWindow();
     }
 
@@ -312,6 +348,13 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
                     && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
                     && event.getAction() == KeyEvent.ACTION_DOWN;
             if (editOnFocus) {
+                if (actionId == EditorInfo.IME_ACTION_DONE) {
+                    hideKeyboard();
+                    if (getAdapter() != null && getAdapter().getCount() > 0) {
+                        showDropDown();
+                    }
+                    return true;
+                }
                 if (actionId == EditorInfo.IME_ACTION_SEARCH || enter) {
                     if (submitListener != null) {
                         submitListener.onSubmit();
@@ -379,6 +422,111 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
         return false;
     }
 
+    private boolean dispatchSearchKey(KeyEvent event) {
+        int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER && !isPopupShowing()) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN
+                    && event.getRepeatCount() == 0) {
+                startEditing();
+            }
+            return true;
+        }
+        if (isPopupShowing()) {
+            ListAdapter adapter = getAdapter();
+            int count = adapter == null ? 0 : adapter.getCount();
+            if ((keyCode == KeyEvent.KEYCODE_DPAD_UP
+                    || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) && count > 0) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN
+                        && event.getRepeatCount() == 0) {
+                    int current = getListSelection();
+                    if (current < 0) {
+                        current = keyCode == KeyEvent.KEYCODE_DPAD_DOWN ? 0 : count - 1;
+                    } else {
+                        current += keyCode == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1;
+                    }
+                    setListSelection(Math.max(0, Math.min(count - 1, current)));
+                }
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                    || keyCode == KeyEvent.KEYCODE_ENTER
+                    || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                if (event.getAction() == KeyEvent.ACTION_DOWN
+                        && event.getRepeatCount() == 0 && count > 0) {
+                    int selected = Math.max(0, Math.min(count - 1, getListSelection()));
+                    String suggestion = suggestionTextAt(selected);
+                    if (suggestion != null) {
+                        getEditor().setText(suggestion);
+                        getEditor().setSelection(getEditor().getText().length());
+                        if (suggestionListener != null) {
+                            suggestionListener.onSuggestionSelected(selected);
+                        }
+                    }
+                    dismissSuggestions();
+                }
+                return true;
+            }
+            dismissSuggestions();
+        }
+        int direction = View.FOCUS_UP;
+        if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            direction = View.FOCUS_DOWN;
+        } else if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+            if (getSelectionStart() > 0) {
+                return super.dispatchKeyEvent(event);
+            }
+            direction = View.FOCUS_LEFT;
+        } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (getSelectionEnd() < getText().length()) {
+                return super.dispatchKeyEvent(event);
+            }
+            direction = View.FOCUS_RIGHT;
+        } else {
+            return super.dispatchKeyEvent(event);
+        }
+        if (event.getAction() == KeyEvent.ACTION_UP) {
+            boolean handled = searchNavigationDown;
+            searchNavigationDown = false;
+            return handled;
+        }
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            View next = focusSearch(direction);
+            if (next != null) {
+                next.requestFocus();
+                searchNavigationDown = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Resolves a selected popup item in the same prefix order used by the search filter. */
+    @Nullable
+    private String suggestionTextAt(int selection) {
+        ListAdapter adapter = getAdapter();
+        if (adapter == null || adapter.getCount() == 0) {
+            return null;
+        }
+        String query = getEditor().getText().toString().trim().toLowerCase(Locale.getDefault());
+        int match = 0;
+        for (int index = 0; index < adapter.getCount(); index++) {
+            Object item = adapter.getItem(index);
+            if (item == null) {
+                continue;
+            }
+            String text = item.toString();
+            if (query.isEmpty() || text.toLowerCase(Locale.getDefault()).startsWith(query)) {
+                if (match == selection) {
+                    return text;
+                }
+                match++;
+            }
+        }
+        int fallback = Math.max(0, Math.min(selection, adapter.getCount() - 1));
+        Object item = adapter.getItem(fallback);
+        return item == null ? null : item.toString();
+    }
+
     private boolean dispatchSearchBackOrEscape(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
             return false;
@@ -407,30 +555,55 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
     }
 
     private void startEditing() {
-        keyboardRequested = true;
         if (!editing) {
             editing = true;
             setCursorVisible(true);
             if (!editOnFocus) {
                 addBackCallback();
-                addImeLayoutListener();
             }
         }
-        if (!editOnFocus) {
-            setShowSoftInputOnFocus(false);
+        if (keyboardDialog == null) {
+            openKeyboard();
+        } else if (!keyboardDialog.isShowing()) {
+            keyboardDialog.show();
         }
-        requestFocus();
-        setSelection(getText().length());
-        post(() -> {
-            if (!editing || !hasFocus()) {
-                return;
+    }
+
+    private void openKeyboard() {
+        keyboardDialog = new TvKeyboardDialog(getContext(), this,
+                keyboardSuggestionProvider,
+                value -> {
+                    if (keyboardSuggestionListener != null) {
+                        keyboardSuggestionListener.onSuggestionSelected(value);
+                    }
+                },
+                () -> {
+                    if (keyboardDoneListener != null) {
+                        keyboardDoneListener.onDone();
+                    } else if (editOnFocus) {
+                        if (submitListener != null) {
+                            submitListener.onSubmit();
+                        }
+                    } else {
+                        finishEditing();
+                    }
+                },
+                keyboardVoiceListener);
+        keyboardDialog.setOnDismissListener(dialog -> {
+            if (keyboardDialog == dialog) {
+                keyboardDialog = null;
             }
-            InputMethodManager imm = inputMethodManager();
-            if (imm != null) {
-                imm.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT);
+            if (editing) {
+                int selection = Math.max(0, Math.min(getSelectionStart(), getText().length()));
+                restoringFocus = true;
+                requestFocus();
+                setSelection(selection);
+                restoringFocus = false;
             }
-            requestEditorOnScreen();
         });
+        UiApplier.INSTANCE.trackDialog(keyboardDialog);
+        FullscreenActivity.applyFullscreen(keyboardDialog.getWindow());
+        keyboardDialog.show();
     }
 
     private void finishEditing() {
@@ -438,24 +611,6 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
         setCursorVisible(false);
         hideKeyboard();
         removeBackCallback();
-        removeImeLayoutListener();
-        imeWasVisible = false;
-    }
-
-    private void handleImeLayout() {
-        boolean visible = isImeVisible();
-        if (visible && !imeWasVisible && editing && hasFocus()) {
-            requestEditorOnScreen();
-        } else if (!visible && imeWasVisible) {
-            // The system hid the IME (usually after Back); do not let a stale request consume
-            // the next Back that should leave editing mode.
-            keyboardRequested = false;
-        }
-        imeWasVisible = visible;
-    }
-
-    private void requestEditorOnScreen() {
-        requestRectangleOnScreen(new Rect(0, 0, getWidth(), getHeight()));
     }
 
     private void addBackCallback() {
@@ -478,26 +633,6 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
         backCallback.setEnabled(false);
     }
 
-    private void addImeLayoutListener() {
-        if (imeListenerAdded) {
-            return;
-        }
-        getViewTreeObserver().addOnGlobalLayoutListener(imeLayoutListener);
-        imeListenerAdded = true;
-    }
-
-    private void removeImeLayoutListener() {
-        if (!imeListenerAdded) {
-            return;
-        }
-        getViewTreeObserver().removeOnGlobalLayoutListener(imeLayoutListener);
-        imeListenerAdded = false;
-    }
-
-    @Nullable
-    private InputMethodManager inputMethodManager() {
-        return (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
-    }
 
     @Nullable
     private FragmentActivity findActivity() {

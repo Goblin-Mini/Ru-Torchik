@@ -42,7 +42,7 @@
     <string name="custom_dns_primary">ძირითადი DNS (IP)</string>
     <string name="custom_dns_secondary">სათადარიგო DNS (IP)</string>
     <string name="proxy_title">პროქსი</string>
-    <string name="proxy_enabled">პროქსის გამოყენება</string>
+    <string name="proxy_off">პროქსის გარეშე</string>
     <string name="proxy_type">პროქსის ტიპი</string>
     <string name="proxy_http">HTTP(S)</string>
     <string name="proxy_socks">SOCKS</string>
@@ -59,11 +59,13 @@
     <string name="network_diagnostics_result">დიაგნოსტიკის შედეგი</string>
     <string name="network_settings_saved">ქსელის პარამეტრები გამოყენებულია</string>
     <string name="msg_press_again_to_exit">გასასვლელად კიდევ ერთხელ დააჭირეთ</string>
-    <string name="sort_title">ტორენტების დალაგება</string>
+    <string name="sort_title">დალაგება</string>
     <string name="sort_seeders">გამავრცელებლების მიხედვით</string>
     <string name="sort_newest">ჯერ ახალი</string>
+    <string name="sort_oldest">ჯერ ძველი</string>
     <string name="sort_leechers">მომხმარებლების მიხედვით</string>
-    <string name="sort_size">ზომის მიხედვით</string>
+    <string name="sort_size_desc">ჯერ დიდი ფაილები</string>
+    <string name="sort_size_asc">ჯერ პატარა ფაილები</string>
     <string name="torrent_font_size_title">ინტერფეისის ზომა</string>
     <string name="torrent_font_size_hint" formatted="false">დიაპაზონი 50–200%; 100% — საბაზო ზომა.</string>
     <string name="watch_history_settings_title">ნახვის ისტორია</string>
@@ -119,5 +121,9 @@
     <string name="home_recommendation_category">რეკომენდაციები</string>
     <string name="language_title">ინტერფეისის ენა</string>
     <string name="language_system">სისტემური</string>
+    <string name="keyboard_space">გამოტოვება</string>
+    <string name="keyboard_backspace">წაშლა</string>
+    <string name="keyboard_clear">გასუფთავება</string>
+    <string name="keyboard_done">მზადაა</string>
     <string name="choice_value_format">%1$s: %2$s</string>
 </resources>

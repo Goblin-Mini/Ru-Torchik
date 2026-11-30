@@ -55,6 +55,15 @@ public class NetworkSettingsTest {
     }
 
     @Test
+    public void disabledProxyDoesNotValidateHiddenCredentials() {
+        NetworkSettings.Config config = new NetworkSettings.Builder()
+                .proxyType(NetworkSettings.ProxyType.OFF)
+                .proxyUsername("user")
+                .build();
+        assertNull(NetworkSettings.validate(config));
+    }
+
+    @Test
     public void proxyPortMustBeInRange() {
         NetworkSettings.Config config = new NetworkSettings.Builder()
                 .proxyType(NetworkSettings.ProxyType.SOCKS)

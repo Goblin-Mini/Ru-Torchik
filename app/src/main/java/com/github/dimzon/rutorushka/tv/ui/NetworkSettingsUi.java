@@ -38,11 +38,9 @@ final class NetworkSettingsUi {
         binding.settingsDnsValue.setTag(config.dnsProvider.name());
         setText(binding.settingsCustomDnsPrimary, config.customDnsPrimary);
         setText(binding.settingsCustomDnsSecondary, config.customDnsSecondary);
-        binding.settingsProxyEnabled.setChecked(config.proxyType != NetworkSettings.ProxyType.OFF);
         binding.settingsProxyTypeValue.setChoice(R.string.proxy_type,
                 proxyTypeLabel(context, config.proxyType));
-        binding.settingsProxyTypeValue.setTag((config.proxyType == NetworkSettings.ProxyType.SOCKS
-                ? NetworkSettings.ProxyType.SOCKS : NetworkSettings.ProxyType.HTTP).name());
+        binding.settingsProxyTypeValue.setTag(config.proxyType.name());
         setText(binding.settingsProxyHost, config.proxyHost);
         setText(binding.settingsProxyPort, String.valueOf(config.proxyPort));
         setText(binding.settingsProxyUsername, config.proxyUsername);
@@ -54,8 +52,6 @@ final class NetworkSettingsUi {
         binding.settingsMirrorValue.setOnClickListener(v -> showMirrorChoice(fragment, binding));
         binding.settingsDnsValue.setOnClickListener(v -> showDnsChoice(fragment, binding));
         binding.settingsProxyTypeValue.setOnClickListener(v -> showProxyTypeChoice(fragment, binding));
-        binding.settingsProxyEnabled.setOnCheckedChangeListener((buttonView, checked) ->
-                renderProxyFields(binding));
         binding.settingsNetworkApply.setOnClickListener(v -> {
             NetworkSettings.Config candidate = read(binding);
             NetworkSettings.ValidationError error = NetworkSettings.validate(candidate);
@@ -107,18 +103,18 @@ final class NetworkSettingsUi {
 
     private static void showProxyTypeChoice(MainFragment fragment,
                                             DialogSettingsBinding binding) {
-        NetworkSettings.ProxyType[] values = {
-                NetworkSettings.ProxyType.HTTP, NetworkSettings.ProxyType.SOCKS
-        };
+        NetworkSettings.ProxyType[] values = NetworkSettings.ProxyType.values();
         List<Object> labels = new ArrayList<>();
-        labels.add(fragment.getString(R.string.proxy_http));
-        labels.add(fragment.getString(R.string.proxy_socks));
+        for (NetworkSettings.ProxyType value : values) {
+            labels.add(proxyTypeLabel(fragment.requireContext(), value));
+        }
         NetworkSettings.ProxyType current = NetworkSettings.ProxyType.valueOf(
                 binding.settingsProxyTypeValue.getTag().toString());
-        int selected = current == NetworkSettings.ProxyType.SOCKS ? 1 : 0;
+        int selected = indexOf(values, current);
         showChoice(fragment, R.string.proxy_type, labels, selected, which -> {
             binding.settingsProxyTypeValue.setChoice(R.string.proxy_type, labels.get(which));
             binding.settingsProxyTypeValue.setTag(values[which].name());
+            renderProxyFields(binding);
         });
     }
 
@@ -141,10 +137,8 @@ final class NetworkSettingsUi {
                         binding.settingsDnsValue.getTag().toString()))
                 .customDnsPrimary(text(binding.settingsCustomDnsPrimary))
                 .customDnsSecondary(text(binding.settingsCustomDnsSecondary))
-                .proxyType(binding.settingsProxyEnabled.isChecked()
-                        ? NetworkSettings.ProxyType.valueOf(
-                                binding.settingsProxyTypeValue.getTag().toString())
-                        : NetworkSettings.ProxyType.OFF)
+                .proxyType(NetworkSettings.ProxyType.valueOf(
+                        binding.settingsProxyTypeValue.getTag().toString()))
                 .proxyHost(text(binding.settingsProxyHost))
                 .proxyPort(port)
                 .proxyUsername(text(binding.settingsProxyUsername))
@@ -209,8 +203,10 @@ final class NetworkSettingsUi {
     }
 
     private static void renderProxyFields(DialogSettingsBinding binding) {
+        NetworkSettings.ProxyType type = NetworkSettings.ProxyType.valueOf(
+                binding.settingsProxyTypeValue.getTag().toString());
         binding.settingsProxyFields.setVisibility(
-                binding.settingsProxyEnabled.isChecked() ? View.VISIBLE : View.GONE);
+                type == NetworkSettings.ProxyType.OFF ? View.GONE : View.VISIBLE);
     }
 
     private static String mirrorLabel(Context context, String mirror) {
@@ -239,8 +235,15 @@ final class NetworkSettingsUi {
     }
 
     private static String proxyTypeLabel(Context context, NetworkSettings.ProxyType type) {
-        return type == NetworkSettings.ProxyType.SOCKS
-                ? context.getString(R.string.proxy_socks) : context.getString(R.string.proxy_http);
+        switch (type) {
+            case OFF:
+                return context.getString(R.string.proxy_off);
+            case SOCKS:
+                return context.getString(R.string.proxy_socks);
+            case HTTP:
+            default:
+                return context.getString(R.string.proxy_http);
+        }
     }
 
     private static int indexOf(Enum<?>[] values, Enum<?> value) {

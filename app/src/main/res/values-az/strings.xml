@@ -42,7 +42,7 @@
     <string name="custom_dns_primary">Əsas DNS (IP)</string>
     <string name="custom_dns_secondary">Ehtiyat DNS (IP)</string>
     <string name="proxy_title">Proksi</string>
-    <string name="proxy_enabled">Proksi istifadə et</string>
+    <string name="proxy_off">Proksisiz</string>
     <string name="proxy_type">Proksi növü</string>
     <string name="proxy_http">HTTP(S)</string>
     <string name="proxy_socks">SOCKS</string>
@@ -59,11 +59,13 @@
     <string name="network_diagnostics_result">Diaqnostika nəticəsi</string>
     <string name="network_settings_saved">Şəbəkə parametrləri tətbiq edildi</string>
     <string name="msg_press_again_to_exit">Çıxmaq üçün yenidən basın</string>
-    <string name="sort_title">Torrentlərin sıralanması</string>
+    <string name="sort_title">Sıralama</string>
     <string name="sort_seeders">Seeder-lərə görə</string>
     <string name="sort_newest">əvvəlcə yenilər</string>
+    <string name="sort_oldest">əvvəlcə köhnələr</string>
     <string name="sort_leechers">Leecher-lərə görə</string>
-    <string name="sort_size">ölçüyə görə</string>
+    <string name="sort_size_desc">əvvəlcə böyüklər</string>
+    <string name="sort_size_asc">əvvəlcə kiçiklər</string>
     <string name="torrent_font_size_title">İnterfeys ölçüsü</string>
     <string name="torrent_font_size_hint" formatted="false">Diapazon 50–200%; 100% — baza ölçüsü.</string>
     <string name="watch_history_settings_title">Baxış tarixçəsi</string>
@@ -119,5 +121,9 @@
     <string name="home_recommendation_category">Tövsiyələr</string>
     <string name="language_title">İnterfeys dili</string>
     <string name="language_system">Sistem</string>
+    <string name="keyboard_space">Boşluq</string>
+    <string name="keyboard_backspace">Sil</string>
+    <string name="keyboard_clear">Təmizlə</string>
+    <string name="keyboard_done">Hazırdır</string>
     <string name="choice_value_format">%1$s: %2$s</string>
 </resources>

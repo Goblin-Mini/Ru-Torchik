@@ -252,12 +252,12 @@ public final class NetworkSettings {
                 return ValidationError.DNS_SECONDARY_INVALID;
             }
         }
-        boolean hasUsername = !config.proxyUsername.trim().isEmpty();
-        boolean hasPassword = !config.proxyPassword.isEmpty();
-        if (hasUsername != hasPassword) {
-            return ValidationError.PROXY_CREDENTIALS;
-        }
         if (config.proxyType != ProxyType.OFF) {
+            boolean hasUsername = !config.proxyUsername.trim().isEmpty();
+            boolean hasPassword = !config.proxyPassword.isEmpty();
+            if (hasUsername != hasPassword) {
+                return ValidationError.PROXY_CREDENTIALS;
+            }
             String host = config.proxyHost.trim();
             if (host.isEmpty()) {
                 return ValidationError.PROXY_HOST_EMPTY;

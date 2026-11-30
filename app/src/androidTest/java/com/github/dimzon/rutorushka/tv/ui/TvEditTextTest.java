@@ -13,9 +13,8 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.FrameLayout;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -39,6 +38,8 @@ public class TvEditTextTest {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             firstRef[0] = new TvEditText(activity);
             secondRef[0] = new TvEditText(activity);
+            secondRef[0].setId(View.generateViewId());
+            firstRef[0].setNextFocusDownId(secondRef[0].getId());
             firstRef[0].getEditor().setText("first");
             secondRef[0].getEditor().setText("second");
             FrameLayout.LayoutParams firstParams = new FrameLayout.LayoutParams(900, 160);
@@ -55,19 +56,15 @@ public class TvEditTextTest {
             instrumentation.runOnMainSync(first::requestFocus);
             assertTrue(first.hasFocus());
             assertFalse(dispatch(instrumentation, first, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
-            assertFalse(dispatch(instrumentation, first, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
             assertFalse(dispatch(instrumentation, first, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP));
 
             assertTrue(dispatch(instrumentation, first, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
             assertTrue(dispatch(instrumentation, first, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
             instrumentation.waitForIdleSync();
+            assertTrue(first.isImeVisible());
             assertTrue(first.isCursorVisible());
-            InputMethodManager imm = (InputMethodManager) activity
-                    .getSystemService(Context.INPUT_METHOD_SERVICE);
-            assertTrue(imm.isActive(first));
 
-            assertTrue(dispatch(instrumentation, first, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
-            assertTrue(dispatch(instrumentation, first, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
+            instrumentation.runOnMainSync(first::hideKeyboard);
             instrumentation.waitForIdleSync();
             assertFalse(first.isImeVisible());
             assertTrue(first.isCursorVisible());
@@ -76,20 +73,15 @@ public class TvEditTextTest {
             assertTrue(dispatch(instrumentation, first, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
             assertFalse(first.isCursorVisible());
             assertFalse(dispatch(instrumentation, first, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
-            assertFalse(dispatch(instrumentation, first, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
 
-            assertTrue(second.isFocusable());
-            View[] nextFocus = {null};
-            instrumentation.runOnMainSync(() -> {
-                first.requestFocus();
-                nextFocus[0] = first.focusSearch(View.FOCUS_DOWN);
-            });
-            assertSame(second, nextFocus[0]);
+            instrumentation.runOnMainSync(first::requestFocus);
             assertFalse(dispatch(instrumentation, first, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN));
+
             assertTrue(dispatch(instrumentation, first, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
             assertTrue(dispatch(instrumentation, first, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
             assertTrue(dispatch(instrumentation, first, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
             assertTrue(dispatch(instrumentation, first, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
+            instrumentation.waitForIdleSync();
             assertTrue(dispatch(instrumentation, first, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN));
             assertTrue(dispatch(instrumentation, first, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN));
             assertTrue(second.hasFocus());
@@ -109,18 +101,27 @@ public class TvEditTextTest {
         Activity activity = startActivity(instrumentation);
         FrameLayout[] hostRef = new FrameLayout[1];
         TvEditText[] searchRef = new TvEditText[1];
+        Button[] nextRef = new Button[1];
         instrumentation.runOnMainSync(() -> {
             hostRef[0] = new FrameLayout(activity);
             activity.addContentView(hostRef[0], new ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             searchRef[0] = new TvEditText(activity, true);
             searchRef[0].setHint("Search");
-            searchRef[0].setImeOptions(EditorInfo.IME_ACTION_SEARCH);
             searchRef[0].setThreshold(0);
-            hostRef[0].addView(searchRef[0]);
+            nextRef[0] = new Button(activity);
+            nextRef[0].setId(4242);
+            nextRef[0].setFocusableInTouchMode(true);
+            nextRef[0].setText("Next");
+            searchRef[0].setNextFocusRightId(4242);
+            FrameLayout.LayoutParams nextParams = new FrameLayout.LayoutParams(200, 160);
+            nextParams.gravity = android.view.Gravity.RIGHT | android.view.Gravity.TOP;
+            hostRef[0].addView(searchRef[0], new FrameLayout.LayoutParams(900, 160));
+            hostRef[0].addView(nextRef[0], nextParams);
         });
         FrameLayout host = hostRef[0];
         TvEditText search = searchRef[0];
+        Button next = nextRef[0];
         int[] submits = {0};
         int[] escapes = {0};
         try {
@@ -132,9 +133,35 @@ public class TvEditTextTest {
                 search.requestFocus();
             });
             instrumentation.waitForIdleSync();
-            assertTrue(search.isCursorVisible());
+            assertTrue(search.isImeVisible());
             assertFalse(dispatch(instrumentation, search, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
-            assertFalse(dispatch(instrumentation, search, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
+            instrumentation.runOnMainSync(search::hideKeyboard);
+            instrumentation.waitForIdleSync();
+
+            instrumentation.runOnMainSync(search::showDropDown);
+            instrumentation.waitForIdleSync();
+            assertTrue(search.isSuggestionPopupShowing());
+            assertTrue(dispatch(instrumentation, search, KeyEvent.ACTION_DOWN,
+                    KeyEvent.KEYCODE_DPAD_DOWN));
+            dispatch(instrumentation, search, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN);
+            assertTrue(dispatch(instrumentation, search, KeyEvent.ACTION_DOWN,
+                    KeyEvent.KEYCODE_DPAD_CENTER));
+            dispatch(instrumentation, search, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER);
+            instrumentation.waitForIdleSync();
+            assertEquals("one", search.getEditor().getText().toString());
+            instrumentation.runOnMainSync(search::dismissSuggestions);
+            instrumentation.waitForIdleSync();
+            assertFalse(search.isSuggestionPopupShowing());
+
+            // With the popup closed, Center re-opens the built-in keyboard.
+            assertTrue(dispatch(instrumentation, search, KeyEvent.ACTION_DOWN,
+                    KeyEvent.KEYCODE_DPAD_CENTER));
+            dispatch(instrumentation, search, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER);
+            instrumentation.waitForIdleSync();
+            assertTrue(search.isImeVisible());
+            instrumentation.runOnMainSync(search::hideKeyboard);
+            instrumentation.waitForIdleSync();
+
             assertTrue(dispatch(instrumentation, search, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE));
             assertTrue(dispatch(instrumentation, search, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ESCAPE));
             assertEquals(1, escapes[0]);
@@ -142,6 +169,18 @@ public class TvEditTextTest {
             assertTrue(dispatch(instrumentation, search, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
             dispatch(instrumentation, search, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER);
             assertEquals(1, submits[0]);
+
+            instrumentation.runOnMainSync(() -> {
+                search.getEditor().setText("u");
+                search.getEditor().setSelection(1);
+                search.setSuggestionsAdapter(null);
+                search.dismissSuggestions();
+            });
+            instrumentation.waitForIdleSync();
+            assertTrue(dispatch(instrumentation, search, KeyEvent.ACTION_DOWN,
+                    KeyEvent.KEYCODE_DPAD_RIGHT));
+            dispatch(instrumentation, search, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT);
+            assertTrue(next.hasFocus());
         } finally {
             instrumentation.runOnMainSync(() -> {
                 search.dismissSuggestions();

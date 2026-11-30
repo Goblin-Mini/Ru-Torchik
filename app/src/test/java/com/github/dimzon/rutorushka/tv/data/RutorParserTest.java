@@ -30,6 +30,16 @@ public class RutorParserTest {
                         + "%D0%9C%D0%B0%D1%82%D1%80%D0%B8%D1%86%D0%B0+%2B+%D1%82%D0%B5%D1%81%D1%82",
                 RutorParser.buildSearchPath(-1, "  Матрица + тест  ", TorrentSort.LEECHERS));
         assertEquals("/search/2/0/100/2/", RutorParser.buildSearchPath(2, " ", null));
+        assertEquals("/browse/0/0/0/8",
+                RutorParser.buildMainPath(0, TorrentSort.SIZE_DESC));
+        assertEquals("/browse/0/0/0/9",
+                RutorParser.buildMainPath(0, TorrentSort.SIZE_ASC));
+        assertEquals("/browse/0/0/0/1",
+                RutorParser.buildMainPath(0, TorrentSort.NEWEST_ASC));
+        assertEquals("/search/0/0/100/8/test",
+                RutorParser.buildSearchPath(0, "test", TorrentSort.SIZE_DESC));
+        assertEquals("/search/0/0/100/9/test",
+                RutorParser.buildSearchPath(0, "test", TorrentSort.SIZE_ASC));
     }
 
     @Test
@@ -174,28 +184,6 @@ public class RutorParserTest {
                 "<table><tr class='tum'><td><a href='/torrent/1'>Item</a></td></tr></table>")));
         assertFalse(RutorParser.isRutorCatalogDocument(Jsoup.parse(
                 "<table><tr class='gai'><td><a href='/browse/1'>Category</a></td></tr></table>")));
-    }
-
-    @Test
-    public void sizeSortParsesHumanReadableUnitsAndOrdersDescending() {
-        assertEquals(1024L, RutorParser.approximateSizeBytes("1 KB"));
-        assertEquals(1024L * 1024L, RutorParser.approximateSizeBytes("1 MB"));
-        assertEquals(1536L * 1024L * 1024L, RutorParser.approximateSizeBytes("1,5 GB"));
-        assertEquals(0L, RutorParser.approximateSizeBytes("unknown"));
-
-        TorrentItem small = new TorrentItem("Small", "800 MB", "1", "0",
-                "https://rutor.info/torrent/1", false, "");
-        TorrentItem large = new TorrentItem("Large", "2 GB", "1", "0",
-                "https://rutor.info/torrent/2", false, "");
-        TorrentItem medium = new TorrentItem("Medium", "1 GB", "1", "0",
-                "https://rutor.info/torrent/3", false, "");
-        List<TorrentItem> items = new java.util.ArrayList<>();
-        items.add(small);
-        items.add(large);
-        items.add(medium);
-
-        RutorParser.sortBySize(items);
-        assertEquals(java.util.Arrays.asList(large, medium, small), items);
     }
 
     private static String readFixture(String name) throws IOException {

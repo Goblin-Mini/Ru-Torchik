@@ -83,14 +83,21 @@ public class TorrentModelsTest {
 
     @Test
     public void sortParsesNamesAndRouteValuesWithNewestFallback() {
-        assertEquals(0, TorrentSort.NEWEST.getRouteValue());
+        assertEquals(0, TorrentSort.NEWEST_DESC.getRouteValue());
+        assertEquals(1, TorrentSort.NEWEST_ASC.getRouteValue());
         assertEquals(2, TorrentSort.SEEDERS.getRouteValue());
         assertEquals(4, TorrentSort.LEECHERS.getRouteValue());
+        assertEquals(8, TorrentSort.SIZE_DESC.getRouteValue());
+        assertEquals(9, TorrentSort.SIZE_ASC.getRouteValue());
         assertEquals(TorrentSort.SEEDERS, TorrentSort.fromString(" seeders "));
         assertEquals(TorrentSort.LEECHERS, TorrentSort.fromString("4"));
-        assertEquals(TorrentSort.NEWEST, TorrentSort.fromString(null));
-        assertEquals(TorrentSort.NEWEST, TorrentSort.fromString("unknown"));
-        assertEquals(TorrentSort.NEWEST, TorrentSort.fromRouteValue(99));
+        assertEquals(TorrentSort.NEWEST_DESC, TorrentSort.fromString("NEWEST"));
+        assertEquals(TorrentSort.SIZE_DESC, TorrentSort.fromString("SIZE"));
+        assertEquals(TorrentSort.SIZE_DESC, TorrentSort.fromString("-1"));
+        assertEquals(TorrentSort.SIZE_DESC, TorrentSort.fromRouteValue(-1));
+        assertEquals(TorrentSort.NEWEST_DESC, TorrentSort.fromString(null));
+        assertEquals(TorrentSort.NEWEST_DESC, TorrentSort.fromString("unknown"));
+        assertEquals(TorrentSort.NEWEST_DESC, TorrentSort.fromRouteValue(99));
     }
 
     @Test

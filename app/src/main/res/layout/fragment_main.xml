@@ -25,47 +25,84 @@
         android:layout_height="match_parent"
         android:layout_weight="1">
         <LinearLayout
-            android:orientation="horizontal"
             android:id="@+id/search_panel"
-            android:visibility="gone"
             android:layout_width="match_parent"
-            android:layout_height="58dp"
-            android:layout_marginBottom="8dp">
-            <com.github.dimzon.rutorushka.tv.ui.TvEditText
-                android:textSize="17sp"
-                app:tvEditOnFocus="true"
-                android:textColor="@android:color/white"
-                android:textColorHint="#90a4ae"
-                android:id="@+id/search_input"
-                android:background="@drawable/bg_tv_list_item"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:hint="@string/search_hint"
-                android:maxLines="1"
-                android:layout_weight="1"
-                android:inputType="text"
-                android:imeOptions="actionSearch"
-                android:completionThreshold="0"
-                android:paddingHorizontal="9dp"/>
-            <ImageButton
-                android:id="@+id/voice_search_button"
-                android:background="@drawable/bg_tv_list_item"
-                android:padding="9dp"
-                android:focusable="true"
-                android:layout_width="58dp"
-                android:layout_height="match_parent"
-                android:src="@drawable/ic_mic"
-                android:scaleType="fitCenter"
-                android:contentDescription="@string/voice_search"
-                android:layout_marginStart="3dp"/>
-            <Button
-                android:textSize="15sp"
-                android:id="@+id/search_button"
-                android:layout_width="150dp"
-                android:layout_height="match_parent"
-                android:paddingHorizontal="9dp"
-                android:text="@string/search_action"
-                android:layout_marginStart="3dp"/>
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.github.dimzon.rutorushka.tv.ui.TvEditText
+                    android:id="@+id/search_input"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_tv_list_item"
+                    android:completionThreshold="0"
+                    android:gravity="center_vertical"
+                    android:hint="@string/search_hint"
+                    android:imeOptions="actionDone"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:minHeight="36dp"
+                    android:nextFocusDown="@id/search_sort_value"
+                    android:nextFocusRight="@id/voice_search_button"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:textColor="@android:color/white"
+                    android:textColorHint="#90a4ae"
+                    android:textSize="17sp"
+                    app:tvEditOnFocus="true" />
+
+                <ImageButton
+                    android:id="@+id/voice_search_button"
+                    android:layout_width="36dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="3dp"
+                    android:background="@drawable/bg_tv_list_item"
+                    android:contentDescription="@string/voice_search"
+                    android:focusable="true"
+                    android:focusableInTouchMode="true"
+                    android:minHeight="36dp"
+                    android:nextFocusRight="@id/search_button"
+                    android:padding="6dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_mic" />
+
+                <Button
+                    android:id="@+id/search_button"
+                    android:layout_width="150dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="3dp"
+                    android:background="@drawable/bg_tv_list_item"
+                    android:backgroundTint="@null"
+                    android:focusableInTouchMode="true"
+                    android:gravity="center"
+                    android:minHeight="36dp"
+                    android:nextFocusDown="@id/search_sort_value"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:text="@string/search_action"
+                    android:textColor="@android:color/white"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <com.github.dimzon.rutorushka.tv.ui.ChoiceFieldView
+                android:id="@+id/search_sort_value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:nextFocusUp="@id/search_button" />
         </LinearLayout>
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/torrent_list"

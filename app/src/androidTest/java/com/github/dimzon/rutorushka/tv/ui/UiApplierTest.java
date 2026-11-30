@@ -13,6 +13,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
 import android.view.View;
+import android.view.KeyEvent;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -168,7 +169,8 @@ public class UiApplierTest {
                 ScrollView scroll = dialog[0].findViewById(R.id.choice_scroll);
                 rowCount[0] = container.getChildCount();
                 firstRowHeight[0] = container.getChildAt(0).getHeight();
-                firstRowText[0] = ((TextView) container.getChildAt(0)).getText().toString();
+                firstRowText[0] = ((TextView) container.getChildAt(0)
+                        .findViewById(R.id.choice_label)).getText().toString();
                 for (int index = 1; index < container.getChildCount(); index++) {
                     uniformHeight[0] &= container.getChildAt(index).getHeight() == firstRowHeight[0];
                 }
@@ -177,7 +179,13 @@ public class UiApplierTest {
             instrumentation.waitForIdleSync();
             instrumentation.runOnMainSync(() -> {
                 LinearLayout container = dialog[0].findViewById(R.id.choice_container);
-                container.getChildAt(container.getChildCount() - 1).performClick();
+                View last = container.getChildAt(container.getChildCount() - 1);
+                last.requestFocus();
+                assertTrue(last.hasFocus());
+                last.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,
+                        KeyEvent.KEYCODE_DPAD_CENTER));
+                last.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,
+                        KeyEvent.KEYCODE_DPAD_CENTER));
             });
             instrumentation.waitForIdleSync();
             assertEquals(30, rowCount[0]);

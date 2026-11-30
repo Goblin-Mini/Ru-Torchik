@@ -20,7 +20,6 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true"
         android:overScrollMode="never">
 
         <LinearLayout
@@ -33,15 +32,19 @@
     <TextView
         android:id="@+id/choice_cancel"
         android:layout_width="wrap_content"
-        android:layout_height="36dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="end"
+        android:minHeight="36dp"
         android:layout_marginTop="9dp"
         android:background="@drawable/bg_action_button"
         android:clickable="true"
         android:focusable="true"
         android:gravity="center"
         android:minWidth="120dp"
-        android:paddingHorizontal="12dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
         android:text="@string/cancel"
         android:textColor="@color/text_primary"
         android:textSize="16sp" />

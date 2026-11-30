@@ -26,12 +26,6 @@
                 android:textSize="26sp"
                 android:textStyle="bold" />
 
-            <com.github.dimzon.rutorushka.tv.ui.ChoiceFieldView
-                android:id="@+id/settings_sort_value"
-                android:layout_width="match_parent"
-                android:layout_height="36dp"
-                android:layout_marginTop="10dp" />
-
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -76,7 +70,7 @@
             <com.github.dimzon.rutorushka.tv.ui.ChoiceFieldView
                 android:id="@+id/settings_font_value"
                 android:layout_width="match_parent"
-                android:layout_height="36dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="12dp" />
 
             <TextView
@@ -92,13 +86,13 @@
             <com.github.dimzon.rutorushka.tv.ui.ChoiceFieldView
                 android:id="@+id/settings_mirror_value"
                 android:layout_width="match_parent"
-                android:layout_height="36dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="6dp" />
 
             <com.github.dimzon.rutorushka.tv.ui.ChoiceFieldView
                 android:id="@+id/settings_dns_value"
                 android:layout_width="match_parent"
-                android:layout_height="36dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="6dp" />
 
             <LinearLayout
@@ -113,7 +107,8 @@
                     android:id="@+id/settings_custom_dns_primary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:paddingHorizontal="9dp"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
                     android:hint="@string/custom_dns_primary"
                     android:inputType="text"
                     android:imeOptions="actionDone"
@@ -127,7 +122,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:paddingHorizontal="9dp"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
                     android:hint="@string/custom_dns_secondary"
                     android:inputType="text"
                     android:imeOptions="actionDone"
@@ -137,27 +133,11 @@
                     android:textSize="16sp" />
             </LinearLayout>
 
-            <LinearLayout
+            <com.github.dimzon.rutorushka.tv.ui.ChoiceFieldView
+                android:id="@+id/settings_proxy_type_value"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginTop="10dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/proxy_enabled"
-                    android:textColor="#CFD8DC"
-                    android:textSize="16sp" />
-
-                <Switch
-                    android:id="@+id/settings_proxy_enabled"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:focusable="true" />
-            </LinearLayout>
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" />
 
             <LinearLayout
                 android:id="@+id/settings_proxy_fields"
@@ -166,18 +146,13 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <com.github.dimzon.rutorushka.tv.ui.ChoiceFieldView
-                    android:id="@+id/settings_proxy_type_value"
-                    android:layout_width="match_parent"
-                    android:layout_height="36dp"
-                    android:layout_marginTop="6dp" />
-
                 <com.github.dimzon.rutorushka.tv.ui.TvEditText
                     android:id="@+id/settings_proxy_host"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
-                    android:paddingHorizontal="9dp"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
                     android:hint="@string/proxy_host"
                     android:inputType="text"
                     android:imeOptions="actionDone"
@@ -191,7 +166,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:paddingHorizontal="9dp"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
                     android:hint="@string/proxy_port"
                     android:inputType="number"
                     android:imeOptions="actionDone"
@@ -205,7 +181,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:paddingHorizontal="9dp"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
                     android:hint="@string/proxy_username"
                     android:inputType="text"
                     android:imeOptions="actionDone"
@@ -219,7 +196,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:paddingHorizontal="9dp"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
                     android:hint="@string/proxy_password"
                     android:inputType="textPassword"
                     android:imeOptions="actionDone"
@@ -328,7 +306,7 @@
             <com.github.dimzon.rutorushka.tv.ui.ChoiceFieldView
                 android:id="@+id/settings_language_value"
                 android:layout_width="match_parent"
-                android:layout_height="36dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="10dp" />
 
             <View
