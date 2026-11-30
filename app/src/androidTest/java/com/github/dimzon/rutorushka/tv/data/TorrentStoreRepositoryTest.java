@@ -117,6 +117,88 @@ public class TorrentStoreRepositoryTest {
     }
 
     @Test
+    public void updateInAllCollectionsRefreshesEveryStoredCopy() {
+        int[] collections = {
+                TorrentStoreRepository.FAVORITES,
+                TorrentStoreRepository.WATCH_HISTORY,
+                TorrentStoreRepository.RECENTLY_OPENED,
+                TorrentStoreRepository.HOME_MOVIES,
+                TorrentStoreRepository.HOME_SERIES,
+        };
+        for (int collection : collections) {
+            repository.add(collection, 5, item(5, "Old title"), 0);
+        }
+        TorrentItem fresh = item(5, "Fresh title");
+        fresh.setSize("2.5 GB");
+        fresh.setSeeds("42");
+        fresh.setLeechers("7");
+
+        assertEquals(5, repository.updateIfPresentInAllCollections(Arrays.asList(fresh)));
+        for (int collection : collections) {
+            TorrentItem stored = repository.items(collection).get(0);
+            assertEquals("Fresh title", stored.getTitle());
+            assertEquals("2.5 GB", stored.getSize());
+            assertEquals("42", stored.getSeeds());
+            assertEquals("7", stored.getLeechers());
+        }
+    }
+
+    @Test
+    public void updateInAllCollectionsPreservesOrderAndCreationTime() {
+        repository.add(TorrentStoreRepository.FAVORITES, 1, item(1, "One"), 0);
+        repository.add(TorrentStoreRepository.FAVORITES, 2, item(2, "Two"), 0);
+        long before = createdAt(1);
+
+        assertEquals(1, repository.updateIfPresentInAllCollections(
+                Arrays.asList(item(1, "Updated"))));
+
+        List<TorrentItem> items = repository.items(TorrentStoreRepository.FAVORITES);
+        assertEquals("Two", items.get(0).getTitle());
+        assertEquals("Updated", items.get(1).getTitle());
+        assertEquals(before, createdAt(1));
+    }
+
+    @Test
+    public void updateInAllCollectionsKeepsStoredMetadataMissingFromFreshRows() {
+        repository.add(TorrentStoreRepository.FAVORITES, 3, item(3, "Old title"), 0);
+        TorrentItem plainListRow = new TorrentItem("New title", "3 GB", "10", "2",
+                "https://rutor.info/torrent/3", false, "");
+
+        assertEquals(1, repository.updateIfPresentInAllCollections(
+                Arrays.asList(plainListRow)));
+
+        TorrentItem stored = repository.items(TorrentStoreRepository.FAVORITES).get(0);
+        assertEquals("New title", stored.getTitle());
+        assertEquals("3 GB", stored.getSize());
+        assertEquals("10", stored.getSeeds());
+        assertEquals("2", stored.getLeechers());
+        assertEquals("poster", stored.getPosterUrl());
+        assertEquals("original", stored.getOriginalPosterUrl());
+        assertEquals("magnet:?xt=fixture", stored.getMagnetUrl());
+        assertEquals("kinopoisk-poster", stored.getKinopoiskPosterUrl());
+        assertEquals("badge", stored.getKinopoiskBadgeUrl());
+        assertEquals("8.0", stored.getRutorRating());
+    }
+
+    @Test
+    public void updateInAllCollectionsIgnoresUnknownIdsAndInvalidItems() {
+        repository.add(TorrentStoreRepository.FAVORITES, 7, item(7, "Known"), 0);
+        TorrentItem invalid = new TorrentItem("Invalid", "1 GB", "1", "0",
+                "not-a-torrent-url", false, "");
+        TorrentItem unknown = item(999, "Unknown");
+
+        assertEquals(0, repository.updateIfPresentInAllCollections(Arrays.asList(unknown, invalid, null)));
+        assertEquals("Known", repository.items(TorrentStoreRepository.FAVORITES).get(0).getTitle());
+        assertFalse(repository.hasAny(TorrentStoreRepository.WATCH_HISTORY));
+        assertFalse(repository.hasAny(TorrentStoreRepository.RECENTLY_OPENED));
+
+        assertEquals(1, repository.updateIfPresentInAllCollections(
+                Arrays.asList(item(999, "Absent"), item(7, "Batch updated"))));
+        assertEquals("Batch updated",
+                repository.items(TorrentStoreRepository.FAVORITES).get(0).getTitle());
+    }
+
+    @Test
     public void explicitIdWritesDoNotRequireItemDetailUrl() {
         TorrentItem withoutUrl = new TorrentItem("No URL", "1 GB", "1", "0",
                 "", false, "poster");

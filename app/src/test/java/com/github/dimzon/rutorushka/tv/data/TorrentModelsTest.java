@@ -35,6 +35,9 @@ public class TorrentModelsTest {
 
         TorrentDetails details = new TorrentDetails();
         assertTrue(details.getRelatedTorrents().isEmpty());
+        assertEquals("", details.getSize());
+        assertEquals("", details.getSeeds());
+        assertEquals("", details.getLeechers());
         details.setRelatedTorrents(Arrays.asList(item));
         TorrentDetails other = new TorrentDetails();
         assertTrue(other.getRelatedTorrents().isEmpty());

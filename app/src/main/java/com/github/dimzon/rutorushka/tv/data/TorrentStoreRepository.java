@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.util.Log;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -19,6 +20,9 @@ public final class TorrentStoreRepository {
     public static final int HOME_MOVIES = 4;
     public static final int HOME_SERIES = 5;
     public static final int MAX_SEARCH_HISTORY_ITEMS = 100;
+
+    /** SQLite bound-variable ceiling guard for the `torrent_id IN (...)` batches. */
+    private static final int IN_CLAUSE_CHUNK = 500;
 
     private static final String TAG = "RutorushkaTorrentStore";
     private static volatile TorrentStoreRepository singleton;
@@ -197,6 +201,57 @@ public final class TorrentStoreRepository {
                 new String[]{String.valueOf(collection), String.valueOf(torrentId)}) > 0;
     }
 
+    /**
+     * Refreshes stored snapshots whose numeric torrent_id matches the given items, in every
+     * collection at once. Non-empty incoming fields overwrite the stored payload; empty
+     * incoming fields keep the stored value so plain list rows do not erase enriched
+     * metadata (magnet, posters). Ordering and creation timestamps are untouched.
+     *
+     * @return the number of updated rows across all collections
+     */
+    public int updateIfPresentInAllCollections(List<TorrentItem> items) {
+        LinkedHashMap<Long, TorrentItem> incoming = new LinkedHashMap<>();
+        for (TorrentItem item : items == null ? new ArrayList<TorrentItem>() : items) {
+            if (item == null) {
+                continue;
+            }
+            try {
+                incoming.put(TorrentJsonCodec.extractTorrentId(item.getDetailUrl()), item);
+            } catch (IllegalArgumentException ignored) {
+                // Invalid entries have no persisted identity to update.
+            }
+        }
+        if (incoming.isEmpty()) {
+            return 0;
+        }
+
+        SQLiteDatabase db = helper.getWritableDatabase();
+        int updated = 0;
+        db.beginTransaction();
+        try {
+            String baseUrl = currentPublicBaseUrl();
+            for (List<Long> chunk : chunkIds(new ArrayList<>(incoming.keySet()), IN_CLAUSE_CHUNK)) {
+                Set<Long> existingIds = existingIds(db, chunk);
+                for (Long torrentId : chunk) {
+                    if (!existingIds.contains(torrentId)) {
+                        continue;
+                    }
+                    TorrentItem merged = mergedSnapshot(db, torrentId,
+                            incoming.get(torrentId), baseUrl);
+                    ContentValues values = new ContentValues();
+                    values.put("json_schema_version", TorrentJsonCodec.CURRENT_SCHEMA_VERSION);
+                    values.put("payload_json", TorrentJsonCodec.encode(merged, torrentId));
+                    updated += db.update("torrent_items", values, "torrent_id = ?",
+                            new String[]{String.valueOf(torrentId)});
+                }
+            }
+            db.setTransactionSuccessful();
+            return updated;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
     public void recordSearch(String query) {
         String normalized = normalizeSearchQuery(query);
         if (normalized.isEmpty()) {
@@ -272,6 +327,97 @@ public final class TorrentStoreRepository {
 
     private String currentPublicBaseUrl() {
         return publicBaseUrl != null ? publicBaseUrl : RutorParser.getSelectedBaseUrl();
+    }
+
+    private static List<List<Long>> chunkIds(List<Long> ids, int chunkSize) {
+        List<List<Long>> chunks = new ArrayList<>();
+        for (int start = 0; start < ids.size(); start += chunkSize) {
+            chunks.add(ids.subList(start, Math.min(start + chunkSize, ids.size())));
+        }
+        return chunks;
+    }
+
+    private static Set<Long> existingIds(SQLiteDatabase db, List<Long> torrentIds) {
+        StringBuilder placeholders = new StringBuilder();
+        String[] args = new String[torrentIds.size()];
+        for (int index = 0; index < torrentIds.size(); index++) {
+            if (index > 0) {
+                placeholders.append(',');
+            }
+            placeholders.append('?');
+            args[index] = String.valueOf(torrentIds.get(index));
+        }
+        Set<Long> result = new LinkedHashSet<>();
+        Cursor cursor = db.query(true, "torrent_items", new String[]{"torrent_id"},
+                "torrent_id IN (" + placeholders + ")", args,
+                null, null, null, null);
+        try {
+            while (cursor.moveToNext()) {
+                result.add(cursor.getLong(0));
+            }
+        } finally {
+            cursor.close();
+        }
+        return result;
+    }
+
+    /** Stored payload overlaid with non-empty incoming fields; falls back to the incoming item. */
+    private TorrentItem mergedSnapshot(SQLiteDatabase db, long torrentId,
+                                       TorrentItem incomingItem, String baseUrl) {
+        Cursor cursor = db.query("torrent_items",
+                new String[]{"payload_json", "json_schema_version"},
+                "torrent_id = ?", new String[]{String.valueOf(torrentId)},
+                null, null, null, "1");
+        try {
+            if (cursor.moveToFirst()) {
+                try {
+                    TorrentItem stored = TorrentJsonCodec.decode(cursor.getString(0),
+                            cursor.getInt(1), baseUrl, torrentId);
+                    overlaySnapshot(stored, incomingItem);
+                    return stored;
+                } catch (RuntimeException exception) {
+                    Log.w(TAG, "Merging snapshot for torrent " + torrentId
+                            + " failed; payload is replaced with the fresh item", exception);
+                }
+            }
+        } finally {
+            cursor.close();
+        }
+        return incomingItem;
+    }
+
+    private static void overlaySnapshot(TorrentItem stored, TorrentItem incoming) {
+        if (!incoming.getTitle().isEmpty()) {
+            stored.setTitle(incoming.getTitle());
+        }
+        if (!incoming.getSize().isEmpty()) {
+            stored.setSize(incoming.getSize());
+        }
+        if (!incoming.getSeeds().isEmpty()) {
+            stored.setSeeds(incoming.getSeeds());
+        }
+        if (!incoming.getLeechers().isEmpty()) {
+            stored.setLeechers(incoming.getLeechers());
+        }
+        if (!incoming.getPosterUrl().isEmpty()) {
+            stored.setPosterUrl(incoming.getPosterUrl());
+        }
+        if (!incoming.getOriginalPosterUrl().isEmpty()) {
+            stored.setOriginalPosterUrl(incoming.getOriginalPosterUrl());
+        }
+        if (!incoming.getMagnetUrl().isEmpty()) {
+            stored.setMagnetUrl(incoming.getMagnetUrl());
+        }
+        if (!incoming.getKinopoiskPosterUrl().isEmpty()) {
+            stored.setKinopoiskPosterUrl(incoming.getKinopoiskPosterUrl());
+        }
+        if (!incoming.getKinopoiskBadgeUrl().isEmpty()) {
+            stored.setKinopoiskBadgeUrl(incoming.getKinopoiskBadgeUrl());
+        }
+        if (!incoming.getRutorRating().isEmpty()) {
+            stored.setRutorRating(incoming.getRutorRating());
+        }
+        stored.setFreeContent(incoming.isFreeContent());
     }
 
     private static void prepend(SQLiteDatabase db, int collection, long torrentId,

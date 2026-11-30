@@ -80,6 +80,9 @@ public class RutorParserTest {
         assertEquals("magnet:?xt=urn:btih:0123456789abcdef&dn=Fixture+Movie",
                 details.getMagnetUrl());
         assertEquals("8.7 из 10, 123 голоса", details.getRating());
+        assertEquals("42", details.getSeeds());
+        assertEquals("7", details.getLeechers());
+        assertEquals("1.5 GB", details.getSize());
         assertEquals("https://kinopoisk.ru/rating/series/301.gif",
                 details.getKinopoiskBadgeUrl());
         assertEquals("https://st.kp.yandex.net/images/film_iphone/iphone360_301.jpg",
@@ -117,6 +120,17 @@ public class RutorParserTest {
         assertEquals("", details.getDescription());
         assertEquals("7.5", details.getRating());
         assertTrue(details.getRelatedTorrents().isEmpty());
+    }
+
+    @Test
+    public void detailsWithoutPeerAndSizeRowsStayEmpty() throws Exception {
+        Document document = Jsoup.parse(readFixture("details_page_minimal.html"),
+                OLD_BASE + "/torrent/1000");
+        TorrentDetails details = RutorParser.parseDetails(document, SELECTED_BASE,
+                SELECTED_BASE + "/torrent/1000");
+        assertEquals("", details.getSize());
+        assertEquals("", details.getSeeds());
+        assertEquals("", details.getLeechers());
     }
 
     @Test

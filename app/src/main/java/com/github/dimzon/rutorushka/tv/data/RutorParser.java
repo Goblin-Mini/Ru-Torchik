@@ -42,6 +42,8 @@ public class RutorParser {
     private static final Pattern RATING_PATTERN = Pattern.compile(
             "^\\s*([0-9.,]+\\s+из\\s+10)\\s*\\(\\s*(\\d+\\s+(?:голосов|голоса|голос))",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern READABLE_SIZE_PATTERN = Pattern.compile(
+            "^(.+)\\s*\\(\\d+\\s+[Bb]ytes\\)$");
     private static final Pattern RELEASE_LINE_PATTERN = Pattern.compile(
             "(^|<br\\s*/?>)(.*?)(?=<br\\s*/?>|$)",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
@@ -210,6 +212,10 @@ public class RutorParser {
 
         Element ratingRow = findRatingRow(workingDocument);
         details.setRating(compactRating(lastValueCell(ratingRow)));
+
+        details.setSize(compactSize(detailsRowValue(workingDocument, "Размер")));
+        details.setSeeds(detailsRowValue(workingDocument, "Раздают"));
+        details.setLeechers(detailsRowValue(workingDocument, "Качают"));
 
         List<TorrentItem> related = new ArrayList<TorrentItem>();
         for (Element fieldset : workingDocument.select("fieldset")) {
@@ -580,6 +586,23 @@ public class RutorParser {
             }
         }
         return null;
+    }
+
+    /** Value of a `td.header`-labeled details row; "" when the row or value is absent. */
+    private static String detailsRowValue(Document document, String headerPrefix) {
+        for (Element row : document.select("table#details tr")) {
+            Element header = row.selectFirst("td.header");
+            if (header != null && header.text().trim().startsWith(headerPrefix)) {
+                return lastValueCell(row).trim();
+            }
+        }
+        return "";
+    }
+
+    /** Drops the machine-readable "(2340258972 Bytes)" suffix from the size cell. */
+    private static String compactSize(String raw) {
+        Matcher matcher = READABLE_SIZE_PATTERN.matcher(raw);
+        return matcher.matches() ? matcher.group(1).trim() : raw;
     }
 
     private static String compactRating(String raw) {

@@ -31,6 +31,7 @@ import com.github.dimzon.rutorushka.tv.tv.HomeChannelsManager;
 import com.github.dimzon.rutorushka.tv.data.RutorParser;
 import com.github.dimzon.rutorushka.tv.data.TorrentDetails;
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
+import com.github.dimzon.rutorushka.tv.data.TorrentStoreRepository;
 import com.github.dimzon.rutorushka.tv.data.WatchHistoryStore;
 import com.github.dimzon.rutorushka.tv.databinding.ActivityDetailsBinding;
 import com.github.dimzon.rutorushka.tv.utils.Constants;
@@ -38,6 +39,7 @@ import com.github.dimzon.rutorushka.tv.utils.Constants;
 import okhttp3.Request;
 import okhttp3.Response;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -62,6 +64,7 @@ public final class DetailsActivity extends FullscreenActivity {
     private FavoritesStore favoritesStore;
     private WatchHistoryStore watchHistoryStore;
     private HomeChannelsManager homeChannelsManager;
+    private TorrentStoreRepository torrentStoreRepository;
     private TorrentItem currentItem;
     private TorrentDetails currentDetails;
     private final AppearanceState.Listener appearanceListener = (scale, fontType) -> {
@@ -85,6 +88,7 @@ public final class DetailsActivity extends FullscreenActivity {
         favoritesStore = new FavoritesStore(this);
         watchHistoryStore = new WatchHistoryStore(this);
         homeChannelsManager = new HomeChannelsManager(this);
+        torrentStoreRepository = TorrentStoreRepository.getInstance(this);
 
         binding.favoriteButton.setOnClickListener(v -> toggleFavorite());
         binding.watchButton.setOnClickListener(v -> openInTorrServeFromCurrentItem());
@@ -177,12 +181,19 @@ public final class DetailsActivity extends FullscreenActivity {
         item.setKinopoiskPosterUrl(details.getKinopoiskPosterUrl());
         item.setKinopoiskBadgeUrl(details.getKinopoiskBadgeUrl());
         item.setRutorRating(details.getRating());
+        if (!details.getSize().isEmpty()) {
+            item.setSize(details.getSize());
+        }
+        if (!details.getSeeds().isEmpty()) {
+            item.setSeeds(details.getSeeds());
+        }
+        if (!details.getLeechers().isEmpty()) {
+            item.setLeechers(details.getLeechers());
+        }
         currentItem = item;
         currentDetails = details;
 
-        if (favoritesStore.contains(item)) {
-            favoritesStore.updateIfPresent(item);
-        }
+        refreshStoredSnapshots(item, details);
         updateFavoriteButton();
         binding.favoriteButton.setEnabled(true);
         binding.detailsTitle.setText(details.getTitle());
@@ -205,6 +216,16 @@ public final class DetailsActivity extends FullscreenActivity {
             binding.watchButton.requestFocus();
         } else if (binding.favoriteButton.isEnabled()) {
             binding.favoriteButton.requestFocus();
+        }
+    }
+
+    /** Refreshes stored snapshots of this torrent and of the related releases in every collection. */
+    private void refreshStoredSnapshots(TorrentItem item, TorrentDetails details) {
+        List<TorrentItem> fresh = new ArrayList<>(details.getRelatedTorrents());
+        fresh.add(item);
+        int refreshed = torrentStoreRepository.updateIfPresentInAllCollections(fresh);
+        if (refreshed > 0) {
+            homeChannelsManager.syncAsync();
         }
     }
 

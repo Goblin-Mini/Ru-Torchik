@@ -17,6 +17,9 @@ public class TorrentDetails implements Serializable {
     private String rating;
     private String kinopoiskBadgeUrl;
     private String kinopoiskPosterUrl;
+    private String size = "";
+    private String seeds = "";
+    private String leechers = "";
 
     public TorrentDetails() {
         this("", "", "", "", new ArrayList<TorrentItem>(), "", "", "");
@@ -108,6 +111,30 @@ public class TorrentDetails implements Serializable {
         this.kinopoiskPosterUrl = nonNull(kinopoiskPosterUrl);
     }
 
+    public String getSize() {
+        return size;
+    }
+
+    public void setSize(String size) {
+        this.size = nonNull(size);
+    }
+
+    public String getSeeds() {
+        return seeds;
+    }
+
+    public void setSeeds(String seeds) {
+        this.seeds = nonNull(seeds);
+    }
+
+    public String getLeechers() {
+        return leechers;
+    }
+
+    public void setLeechers(String leechers) {
+        this.leechers = nonNull(leechers);
+    }
+
     @Override
     public boolean equals(Object other) {
         if (this == other) {
@@ -124,13 +151,16 @@ public class TorrentDetails implements Serializable {
                 && Objects.equals(relatedTorrents, details.relatedTorrents)
                 && Objects.equals(rating, details.rating)
                 && Objects.equals(kinopoiskBadgeUrl, details.kinopoiskBadgeUrl)
-                && Objects.equals(kinopoiskPosterUrl, details.kinopoiskPosterUrl);
+                && Objects.equals(kinopoiskPosterUrl, details.kinopoiskPosterUrl)
+                && Objects.equals(size, details.size)
+                && Objects.equals(seeds, details.seeds)
+                && Objects.equals(leechers, details.leechers);
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(title, description, posterUrl, magnetUrl, relatedTorrents,
-                rating, kinopoiskBadgeUrl, kinopoiskPosterUrl);
+                rating, kinopoiskBadgeUrl, kinopoiskPosterUrl, size, seeds, leechers);
     }
 
     @Override
@@ -143,6 +173,9 @@ public class TorrentDetails implements Serializable {
                 + ", rating='" + rating + '\''
                 + ", kinopoiskBadgeUrl='" + kinopoiskBadgeUrl + '\''
                 + ", kinopoiskPosterUrl='" + kinopoiskPosterUrl + '\''
+                + ", size='" + size + '\''
+                + ", seeds='" + seeds + '\''
+                + ", leechers='" + leechers + '\''
                 + '}';
     }
 

@@ -33,16 +33,4 @@ public class HomeFeedStore {
     public void replace(int collection, List<TorrentItem> items) {
         repository.replace(collection, items, 0);
     }
-
-    public void updateIfPresent(int collection, TorrentItem item) {
-        if (item == null) {
-            return;
-        }
-        try {
-            long torrentId = TorrentJsonCodec.extractTorrentId(item.getDetailUrl());
-            repository.updateIfPresent(collection, torrentId, item);
-        } catch (IllegalArgumentException ignored) {
-            // Invalid UI entries have no persisted identity to update.
-        }
-    }
 }

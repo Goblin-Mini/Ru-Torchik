@@ -49,6 +49,7 @@ import com.github.dimzon.rutorushka.tv.data.RutorParser;
 import com.github.dimzon.rutorushka.tv.data.SearchHistoryStore;
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
 import com.github.dimzon.rutorushka.tv.data.TorrentSort;
+import com.github.dimzon.rutorushka.tv.data.TorrentStoreRepository;
 import com.github.dimzon.rutorushka.tv.data.WatchHistoryStore;
 import com.github.dimzon.rutorushka.tv.databinding.DialogSettingsBinding;
 import com.github.dimzon.rutorushka.tv.databinding.FragmentMainBinding;
@@ -103,6 +104,7 @@ public final class MainFragment extends Fragment {
     private SearchHistoryStore searchHistoryStore;
     private final List<String> searchHistoryCache = new ArrayList<>();
     private HomeChannelsManager homeChannelsManager;
+    private TorrentStoreRepository torrentStoreRepository;
 
     private RutorSection currentSection = RutorSection.KINO;
     private int currentPage;
@@ -158,6 +160,7 @@ public final class MainFragment extends Fragment {
         recentlyOpenedStore = new RecentlyOpenedStore(requireContext());
         searchHistoryStore = new SearchHistoryStore(requireContext());
         homeChannelsManager = new HomeChannelsManager(requireContext());
+        torrentStoreRepository = TorrentStoreRepository.getInstance(requireContext());
 
         setupViews();
         UiApplier.INSTANCE.bind(binding.getRoot());
@@ -341,14 +344,18 @@ public final class MainFragment extends Fragment {
         if (activity == null) {
             return;
         }
+        List<TorrentItem> results = loaded == null
+                ? new ArrayList<>() : new ArrayList<>(loaded);
+        for (TorrentItem item : results) {
+            item.setFreeContent(section.isFreeContent());
+        }
+        int refreshed = torrentStoreRepository.updateIfPresentInAllCollections(results);
+        if (refreshed > 0) {
+            homeChannelsManager.syncAsync();
+        }
         activity.runOnUiThread(() -> {
             if (!isCurrentLoad(generation)) {
                 return;
-            }
-            List<TorrentItem> results = loaded == null
-                    ? new ArrayList<>() : new ArrayList<>(loaded);
-            for (TorrentItem item : results) {
-                item.setFreeContent(section.isFreeContent());
             }
             Integer categoryId = section.getCategoryId();
             if (categoryId != null && (categoryId == 1 || categoryId == 4)) {
