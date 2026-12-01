@@ -417,7 +417,6 @@ public final class TorrentStoreRepository {
         if (!incoming.getRutorRating().isEmpty()) {
             stored.setRutorRating(incoming.getRutorRating());
         }
-        stored.setFreeContent(incoming.isFreeContent());
     }
 
     private static void prepend(SQLiteDatabase db, int collection, long torrentId,

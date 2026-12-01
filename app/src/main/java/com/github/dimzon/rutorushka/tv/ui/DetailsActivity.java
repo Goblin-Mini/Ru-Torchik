@@ -48,7 +48,6 @@ import java.util.concurrent.RejectedExecutionException;
 
 public final class DetailsActivity extends FullscreenActivity {
     public static final String DETAIL_URL = "detail_url";
-    public static final String IS_FREE_CONTENT = "is_free_content";
     public static final String TORRENT_TITLE = "torrent_title";
     public static final String TORRENT_SIZE = "torrent_size";
     public static final String TORRENT_SEEDS = "torrent_seeds";
@@ -100,25 +99,23 @@ public final class DetailsActivity extends FullscreenActivity {
             finish();
             return;
         }
-        boolean freeContent = getIntent().getBooleanExtra(IS_FREE_CONTENT, false);
         TorrentItem initial = new TorrentItem(
                 valueOrEmpty(getIntent().getStringExtra(TORRENT_TITLE)),
                 valueOrEmpty(getIntent().getStringExtra(TORRENT_SIZE)),
                 valueOrEmpty(getIntent().getStringExtra(TORRENT_SEEDS)),
                 valueOrEmpty(getIntent().getStringExtra(TORRENT_LEECHERS)),
-                detailUrl, freeContent, "");
+                detailUrl, "");
         currentItem = initial;
         updateFavoriteButton();
         binding.detailsTitle.setText(initial.getTitle());
         binding.favoriteButton.setEnabled(false);
         binding.watchButton.setEnabled(false);
-        loadDetails(detailUrl, freeContent, initial);
+        loadDetails(detailUrl, initial);
     }
 
     public static Intent createIntent(Context context, TorrentItem item, boolean homeItem) {
         Intent intent = new Intent(context, DetailsActivity.class);
         intent.putExtra(DETAIL_URL, item.getDetailUrl());
-        intent.putExtra(IS_FREE_CONTENT, item.isFreeContent());
         intent.putExtra(TORRENT_TITLE, item.getTitle());
         intent.putExtra(TORRENT_SIZE, item.getSize());
         intent.putExtra(TORRENT_SEEDS, item.getSeeds());
@@ -129,7 +126,7 @@ public final class DetailsActivity extends FullscreenActivity {
         return intent;
     }
 
-    private void loadDetails(String url, boolean freeContent, @Nullable TorrentItem initialItem) {
+    private void loadDetails(String url, @Nullable TorrentItem initialItem) {
         if (url == null || url.trim().isEmpty()) {
             return;
         }
@@ -159,7 +156,7 @@ public final class DetailsActivity extends FullscreenActivity {
                     if (!isCurrentLoad(generation)) {
                         return;
                     }
-                    renderDetails(url, freeContent, initialItem, details, generation);
+                    renderDetails(url, initialItem, details, generation);
                 });
             });
         } catch (RejectedExecutionException ignored) {
@@ -167,14 +164,13 @@ public final class DetailsActivity extends FullscreenActivity {
         }
     }
 
-    private void renderDetails(String url, boolean freeContent, @Nullable TorrentItem initialItem,
+    private void renderDetails(String url, @Nullable TorrentItem initialItem,
                                TorrentDetails details, int generation) {
         TorrentItem item = initialItem == null ? new TorrentItem() : initialItem;
         if (!TextUtils.isEmpty(details.getTitle())) {
             item.setTitle(details.getTitle());
         }
         item.setDetailUrl(url);
-        item.setFreeContent(freeContent);
         item.setPosterUrl(details.getPosterUrl());
         item.setOriginalPosterUrl(details.getPosterUrl());
         item.setMagnetUrl(details.getMagnetUrl());
@@ -288,7 +284,7 @@ public final class DetailsActivity extends FullscreenActivity {
         for (TorrentItem item : items) {
             TorrentRowView row = new TorrentRowView(this);
             row.bind(item, null,
-                    v -> loadDetails(item.getDetailUrl(), item.isFreeContent(), item), null);
+                    v -> loadDetails(item.getDetailUrl(), item), null);
             binding.relatedContainer.addView(row);
         }
     }

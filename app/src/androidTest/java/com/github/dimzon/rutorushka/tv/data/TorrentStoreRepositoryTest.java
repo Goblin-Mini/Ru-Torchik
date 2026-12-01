@@ -162,7 +162,7 @@ public class TorrentStoreRepositoryTest {
     public void updateInAllCollectionsKeepsStoredMetadataMissingFromFreshRows() {
         repository.add(TorrentStoreRepository.FAVORITES, 3, item(3, "Old title"), 0);
         TorrentItem plainListRow = new TorrentItem("New title", "3 GB", "10", "2",
-                "https://rutor.info/torrent/3", false, "");
+                "https://rutor.info/torrent/3", "");
 
         assertEquals(1, repository.updateIfPresentInAllCollections(
                 Arrays.asList(plainListRow)));
@@ -184,7 +184,7 @@ public class TorrentStoreRepositoryTest {
     public void updateInAllCollectionsIgnoresUnknownIdsAndInvalidItems() {
         repository.add(TorrentStoreRepository.FAVORITES, 7, item(7, "Known"), 0);
         TorrentItem invalid = new TorrentItem("Invalid", "1 GB", "1", "0",
-                "not-a-torrent-url", false, "");
+                "not-a-torrent-url", "");
         TorrentItem unknown = item(999, "Unknown");
 
         assertEquals(0, repository.updateIfPresentInAllCollections(Arrays.asList(unknown, invalid, null)));
@@ -201,7 +201,7 @@ public class TorrentStoreRepositoryTest {
     @Test
     public void explicitIdWritesDoNotRequireItemDetailUrl() {
         TorrentItem withoutUrl = new TorrentItem("No URL", "1 GB", "1", "0",
-                "", false, "poster");
+                "", "poster");
 
         repository.add(TorrentStoreRepository.FAVORITES, 41, withoutUrl, 0);
         assertTrue(repository.updateIfPresent(TorrentStoreRepository.FAVORITES, 41, withoutUrl));
@@ -518,7 +518,7 @@ public class TorrentStoreRepositoryTest {
 
     private static TorrentItem item(long id, String title) {
         return new TorrentItem(title, "1 GB", "1", "0", "https://rutor.info/torrent/" + id,
-                false, "poster", "original", "magnet:?xt=fixture",
+                "poster", "original", "magnet:?xt=fixture",
                 "kinopoisk-poster", "badge", "8.0");
     }
 }

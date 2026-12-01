@@ -22,8 +22,6 @@ public class TorrentItem implements Serializable {
     private String leechers;
     @SerializedName("detailUrl")
     private String detailUrl;
-    @SerializedName("isFreeContent")
-    private boolean isFreeContent;
     @SerializedName("posterUrl")
     private String posterUrl;
     @SerializedName("originalPosterUrl")
@@ -38,17 +36,17 @@ public class TorrentItem implements Serializable {
     private String rutorRating;
 
     public TorrentItem() {
-        this("", "", "", "", "", false, "", "", "", "", "", "");
+        this("", "", "", "", "", "", "", "", "", "", "");
     }
 
     public TorrentItem(String title, String size, String seeds, String leechers,
-                       String detailUrl, boolean isFreeContent, String posterUrl) {
-        this(title, size, seeds, leechers, detailUrl, isFreeContent, posterUrl,
+                       String detailUrl, String posterUrl) {
+        this(title, size, seeds, leechers, detailUrl, posterUrl,
                 "", "", "", "", "");
     }
 
     public TorrentItem(String title, String size, String seeds, String leechers,
-                       String detailUrl, boolean isFreeContent, String posterUrl,
+                       String detailUrl, String posterUrl,
                        String originalPosterUrl, String magnetUrl,
                        String kinopoiskPosterUrl, String kinopoiskBadgeUrl,
                        String rutorRating) {
@@ -57,7 +55,6 @@ public class TorrentItem implements Serializable {
         this.seeds = nonNull(seeds);
         this.leechers = nonNull(leechers);
         this.detailUrl = nonNull(detailUrl);
-        this.isFreeContent = isFreeContent;
         this.posterUrl = nonNull(posterUrl);
         this.originalPosterUrl = nonNull(originalPosterUrl);
         this.magnetUrl = nonNull(magnetUrl);
@@ -121,14 +118,6 @@ public class TorrentItem implements Serializable {
         this.detailUrl = nonNull(detailUrl);
     }
 
-    public boolean isFreeContent() {
-        return isFreeContent;
-    }
-
-    public void setFreeContent(boolean isFreeContent) {
-        this.isFreeContent = isFreeContent;
-    }
-
     public String getPosterUrl() {
         return posterUrl;
     }
@@ -186,8 +175,7 @@ public class TorrentItem implements Serializable {
             return false;
         }
         TorrentItem item = (TorrentItem) other;
-        return isFreeContent == item.isFreeContent
-                && Objects.equals(title, item.title)
+        return Objects.equals(title, item.title)
                 && Objects.equals(size, item.size)
                 && Objects.equals(seeds, item.seeds)
                 && Objects.equals(leechers, item.leechers)
@@ -202,7 +190,7 @@ public class TorrentItem implements Serializable {
 
     @Override
     public int hashCode() {
-        return Objects.hash(title, size, seeds, leechers, detailUrl, isFreeContent,
+        return Objects.hash(title, size, seeds, leechers, detailUrl,
                 posterUrl, originalPosterUrl, magnetUrl, kinopoiskPosterUrl,
                 kinopoiskBadgeUrl, rutorRating);
     }
@@ -214,7 +202,6 @@ public class TorrentItem implements Serializable {
                 + ", seeds='" + seeds + '\''
                 + ", leechers='" + leechers + '\''
                 + ", detailUrl='" + detailUrl + '\''
-                + ", isFreeContent=" + isFreeContent
                 + ", posterUrl='" + posterUrl + '\''
                 + ", originalPosterUrl='" + originalPosterUrl + '\''
                 + ", magnetUrl='" + magnetUrl + '\''

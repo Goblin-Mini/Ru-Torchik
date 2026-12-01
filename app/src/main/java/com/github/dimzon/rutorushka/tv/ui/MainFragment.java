@@ -536,9 +536,6 @@ public final class MainFragment extends Fragment {
         }
         List<TorrentItem> results = loaded == null
                 ? new ArrayList<>() : new ArrayList<>(loaded);
-        for (TorrentItem item : results) {
-            item.setFreeContent(section.isFreeContent());
-        }
         if (torrentStoreRepository.updateIfPresentInAllCollections(results) > 0) {
             homeChannelsManager.syncAsync();
         }
@@ -611,9 +608,6 @@ public final class MainFragment extends Fragment {
         }
         List<TorrentItem> results = loaded == null
                 ? new ArrayList<>() : new ArrayList<>(loaded);
-        for (TorrentItem item : results) {
-            item.setFreeContent(section.isFreeContent());
-        }
         int refreshed = torrentStoreRepository.updateIfPresentInAllCollections(results);
         if (refreshed > 0) {
             homeChannelsManager.syncAsync();

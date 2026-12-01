@@ -530,7 +530,7 @@ public class RutorParser {
         String seeds = textOrZero(firstBySelector(statisticsCell, "span.green"));
         String leechers = textOrZero(firstBySelector(statisticsCell, "span.red"));
         return new TorrentItem(anchor.text(), cells.get(cells.size() - 2).text(),
-                seeds, leechers, detailUrl, false, "");
+                seeds, leechers, detailUrl, "");
     }
 
     private static Document withBaseUri(Document document, String baseUrl,

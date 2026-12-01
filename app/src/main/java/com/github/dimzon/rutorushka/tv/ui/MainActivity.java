@@ -85,7 +85,6 @@ public final class MainActivity extends FullscreenActivity {
         Intent intent = createMainIntent(context);
         intent.putExtra(EXTRA_HOME_ITEM, true);
         intent.putExtra(DetailsActivity.DETAIL_URL, item.getDetailUrl());
-        intent.putExtra(DetailsActivity.IS_FREE_CONTENT, item.isFreeContent());
         intent.putExtra(DetailsActivity.TORRENT_TITLE, item.getTitle());
         intent.putExtra(DetailsActivity.TORRENT_SIZE, item.getSize());
         intent.putExtra(DetailsActivity.TORRENT_SEEDS, item.getSeeds());
@@ -105,8 +104,6 @@ public final class MainActivity extends FullscreenActivity {
         }
         Intent intent = new Intent(this, DetailsActivity.class);
         intent.putExtra(DetailsActivity.DETAIL_URL, detailUrl);
-        intent.putExtra(DetailsActivity.IS_FREE_CONTENT,
-                sourceIntent.getBooleanExtra(DetailsActivity.IS_FREE_CONTENT, false));
         intent.putExtra(DetailsActivity.TORRENT_TITLE,
                 valueOrEmpty(sourceIntent.getStringExtra(DetailsActivity.TORRENT_TITLE)));
         intent.putExtra(DetailsActivity.TORRENT_SIZE,

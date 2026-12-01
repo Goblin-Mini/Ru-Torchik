@@ -55,7 +55,6 @@ public class RutorParserTest {
         assertEquals("42", first.getSeeds());
         assertEquals("7", first.getLeechers());
         assertEquals(SELECTED_BASE + "/torrent/1001?source=list", first.getDetailUrl());
-        assertFalse(first.isFreeContent());
 
         TorrentItem second = items.get(1);
         assertEquals("Fixture Series Two", second.getTitle());

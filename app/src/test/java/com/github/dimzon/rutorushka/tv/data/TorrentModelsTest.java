@@ -12,7 +12,6 @@ import java.io.ObjectOutputStream;
 import java.util.Arrays;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
 
@@ -31,7 +30,6 @@ public class TorrentModelsTest {
         assertEquals("", item.getKinopoiskPosterUrl());
         assertEquals("", item.getKinopoiskBadgeUrl());
         assertEquals("", item.getRutorRating());
-        assertFalse(item.isFreeContent());
 
         TorrentDetails details = new TorrentDetails();
         assertTrue(details.getRelatedTorrents().isEmpty());
@@ -47,7 +45,7 @@ public class TorrentModelsTest {
     @Test
     public void gsonRoundTripPreservesEveryField() {
         TorrentItem item = new TorrentItem("Title", "2 GB", "10", "3", "/torrent/77",
-                true, "poster", "original", "magnet:?xt=fixture", "kinopoisk-poster",
+                "poster", "original", "magnet:?xt=fixture", "kinopoisk-poster",
                 "kinopoisk-badge", "7.8, 12 голосов");
         TorrentItem restored = new Gson().fromJson(new Gson().toJson(item), TorrentItem.class);
         assertEquals(item, restored);
@@ -57,7 +55,7 @@ public class TorrentModelsTest {
     @Test
     public void torrentModelsAreJavaSerializable() throws Exception {
         TorrentItem item = new TorrentItem("Title", "1 GB", "1", "0", "/torrent/78",
-                false, "poster");
+                "poster");
         TorrentItem restoredItem = roundTrip(item, TorrentItem.class);
         assertEquals(item, restoredItem);
 
