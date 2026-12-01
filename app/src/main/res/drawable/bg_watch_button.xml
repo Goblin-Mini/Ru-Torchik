@@ -8,10 +8,10 @@
     </item>
     <item android:state_focused="true">
         <shape>
-            <solid android:color="?attr/uiAccentFocus" />
+            <solid android:color="?attr/uiAccentSelected" />
             <stroke
                 android:width="3dp"
-                android:color="?attr/uiFocusStroke" />
+                android:color="?attr/uiAccentFocus" />
             <corners android:radius="5dp" />
         </shape>
     </item>
@@ -23,7 +23,7 @@
     </item>
     <item>
         <shape>
-            <solid android:color="?attr/uiAccent" />
+            <solid android:color="?attr/uiAccentSelected" />
             <corners android:radius="5dp" />
         </shape>
     </item>
