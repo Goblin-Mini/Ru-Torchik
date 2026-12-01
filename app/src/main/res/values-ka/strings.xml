@@ -116,8 +116,6 @@
     <string name="channel_favorites">რჩეულები</string>
     <string name="channel_watch_history">ნახვის ისტორია</string>
     <string name="channel_recently_opened">ბოლოს ნანახი</string>
-    <string name="channel_popular_series">პოპულარული სერიალები</string>
-    <string name="channel_popular_movies">პოპულარული ფილმები</string>
     <string name="watch">ნახვა</string>
     <string name="torrserve_missing">სანახავად დააყენეთ TorrServe!</string>
     <string name="network_error">მონაცემების ჩატვირთვა ვერ მოხერხდა. შეამოწმეთ ინტერნეტ-კავშირი.</string>

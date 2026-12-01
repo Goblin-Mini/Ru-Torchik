@@ -1,5 +1,6 @@
 app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: ^\\s*([0-9.,]+\\s+из\\s+10)\\s*\\(\\s*(\\d+\\s+(?:голосов|голоса|голос))
 app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: ^Релиз\\s+(?:от|группы)\\s*:\\s*$
+app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: Добавлен
 app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: Качают
 app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: Оценка
 app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: Раздают

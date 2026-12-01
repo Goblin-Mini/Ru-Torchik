@@ -116,8 +116,6 @@
     <string name="channel_favorites">Избранное</string>
     <string name="channel_watch_history">История просмотра</string>
     <string name="channel_recently_opened">Недавно открывали</string>
-    <string name="channel_popular_series">Популярные сериалы</string>
-    <string name="channel_popular_movies">Популярные фильмы</string>
     <string name="watch">СМОТРЕТЬ</string>
     <string name="torrserve_missing">Установите TorrServe для просмотра!</string>
     <string name="network_error">Не удалось загрузить данные. Проверьте подключение к интернету.</string>

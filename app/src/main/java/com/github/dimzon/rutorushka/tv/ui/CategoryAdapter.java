@@ -147,6 +147,22 @@ public final class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.
         return sections.size();
     }
 
+    static int iconFor(RutorSection section) {
+        if (section.isSearch()) {
+            return R.drawable.ic_section_search;
+        }
+        if (section.isFavorites()) {
+            return R.drawable.ic_section_favorites;
+        }
+        if (section.isHistory()) {
+            return R.drawable.ic_section_history;
+        }
+        if (section == RutorSection.SETTINGS) {
+            return R.drawable.ic_section_settings;
+        }
+        return 0;
+    }
+
     final class ViewHolder extends RecyclerView.ViewHolder {
         private final TextView categoryName;
 
@@ -198,22 +214,6 @@ public final class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.
         void applySelection(boolean selected) {
             categoryName.setActivated(selected);
             categoryName.setSelected(selected);
-        }
-
-        private int iconFor(RutorSection section) {
-            if (section.isSearch()) {
-                return R.drawable.ic_section_search;
-            }
-            if (section.isFavorites()) {
-                return R.drawable.ic_section_favorites;
-            }
-            if (section.isHistory()) {
-                return R.drawable.ic_section_history;
-            }
-            if (section == RutorSection.SETTINGS) {
-                return R.drawable.ic_section_settings;
-            }
-            return 0;
         }
     }
 }

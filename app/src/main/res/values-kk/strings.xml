@@ -116,8 +116,6 @@
     <string name="channel_favorites">Таңдаулы</string>
     <string name="channel_watch_history">Көру тарихы</string>
     <string name="channel_recently_opened">Жақында ашылғандар</string>
-    <string name="channel_popular_series">Популярлы сериалдар</string>
-    <string name="channel_popular_movies">Популярлы фильмдер</string>
     <string name="watch">КӨРУ</string>
     <string name="torrserve_missing">Көру үшін TorrServe орнатыңыз!</string>
     <string name="network_error">Деректерді жүктеу мүмкін болмады. Интернет байланысын тексеріңіз.</string>

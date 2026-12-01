@@ -18,6 +18,7 @@ public class TorrentDetails implements Serializable {
     private String kinopoiskBadgeUrl;
     private String kinopoiskPosterUrl;
     private String size = "";
+    private String added = "";
     private String seeds = "";
     private String leechers = "";
 
@@ -119,6 +120,14 @@ public class TorrentDetails implements Serializable {
         this.size = nonNull(size);
     }
 
+    public String getAdded() {
+        return added;
+    }
+
+    public void setAdded(String added) {
+        this.added = nonNull(added);
+    }
+
     public String getSeeds() {
         return seeds;
     }
@@ -153,6 +162,7 @@ public class TorrentDetails implements Serializable {
                 && Objects.equals(kinopoiskBadgeUrl, details.kinopoiskBadgeUrl)
                 && Objects.equals(kinopoiskPosterUrl, details.kinopoiskPosterUrl)
                 && Objects.equals(size, details.size)
+                && Objects.equals(added, details.added)
                 && Objects.equals(seeds, details.seeds)
                 && Objects.equals(leechers, details.leechers);
     }
@@ -160,22 +170,24 @@ public class TorrentDetails implements Serializable {
     @Override
     public int hashCode() {
         return Objects.hash(title, description, posterUrl, magnetUrl, relatedTorrents,
-                rating, kinopoiskBadgeUrl, kinopoiskPosterUrl, size, seeds, leechers);
+                rating, kinopoiskBadgeUrl, kinopoiskPosterUrl, size, added, seeds, leechers);
     }
 
     @Override
     public String toString() {
-        return "TorrentDetails{title='" + title + '\''
-                + ", description='" + description + '\''
-                + ", posterUrl='" + posterUrl + '\''
-                + ", magnetUrl='" + magnetUrl + '\''
-                + ", relatedTorrents=" + relatedTorrents
-                + ", rating='" + rating + '\''
-                + ", kinopoiskBadgeUrl='" + kinopoiskBadgeUrl + '\''
-                + ", kinopoiskPosterUrl='" + kinopoiskPosterUrl + '\''
-                + ", size='" + size + '\''
-                + ", seeds='" + seeds + '\''
-                + ", leechers='" + leechers + '\''
+        return "TorrentDetails{"
+                + "title='" + title + "', "
+                + "description='" + description + "', "
+                + "posterUrl='" + posterUrl + "', "
+                + "magnetUrl='" + magnetUrl + "', "
+                + "relatedTorrents=" + relatedTorrents + ", "
+                + "rating='" + rating + "', "
+                + "kinopoiskBadgeUrl='" + kinopoiskBadgeUrl + "', "
+                + "kinopoiskPosterUrl='" + kinopoiskPosterUrl + "', "
+                + "size='" + size + "', "
+                + "added='" + added + "', "
+                + "seeds='" + seeds + "', "
+                + "leechers='" + leechers + "'"
                 + '}';
     }
 

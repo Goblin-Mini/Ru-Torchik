@@ -116,8 +116,6 @@
     <string name="channel_favorites">Выбранае</string>
     <string name="channel_watch_history">Гісторыя прагляду</string>
     <string name="channel_recently_opened">Нядаўна адкрывалі</string>
-    <string name="channel_popular_series">Папулярныя серыялы</string>
-    <string name="channel_popular_movies">Папулярныя фільмы</string>
     <string name="watch">ГЛЯДЗЕЦЬ</string>
     <string name="torrserve_missing">Усталюйце TorrServe для прагляду!</string>
     <string name="network_error">Не ўдалося загрузіць даныя. Праверце падключэнне да інтэрнэту.</string>

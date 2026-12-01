@@ -36,9 +36,11 @@ public final class TorrentRowView extends FrameLayout {
                 R.string.seed_count, capCount(item.getSeeds())));
         binding.torrentLeechers.setText(getContext().getString(
                 R.string.leech_count, capCount(item.getLeechers())));
+        // Keep the star line reserved so the size stays on the same line as the seeds
+        // whether or not this torrent is a favorite.
         binding.torrentFavorite.setVisibility(
                 favoriteProvider != null && favoriteProvider.isFavorite(item)
-                        ? View.VISIBLE : View.GONE);
+                        ? View.VISIBLE : View.INVISIBLE);
         binding.getRoot().setOnClickListener(clickListener);
         binding.getRoot().setOnKeyListener(keyListener);
         UiApplier.INSTANCE.bind(this);

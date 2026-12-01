@@ -45,6 +45,8 @@ public class RutorParser {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern READABLE_SIZE_PATTERN = Pattern.compile(
             "^(.+)\\s*\\(\\d+\\s+[Bb]ytes\\)$");
+    private static final Pattern ADDED_DATE_PATTERN = Pattern.compile(
+            "(\\d{2})-(\\d{2})-(\\d{4})\\s+(\\d{1,2}):(\\d{2})");
     private static final Pattern RELEASE_LINE_PATTERN = Pattern.compile(
             "(^|<br\\s*/?>)(.*?)(?=<br\\s*/?>|$)",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
@@ -215,6 +217,7 @@ public class RutorParser {
         details.setRating(compactRating(lastValueCell(ratingRow)));
 
         details.setSize(compactSize(detailsRowValue(workingDocument, "Размер")));
+        details.setAdded(compactAdded(detailsRowValue(workingDocument, "Добавлен")));
         details.setSeeds(detailsRowValue(workingDocument, "Раздают"));
         details.setLeechers(detailsRowValue(workingDocument, "Качают"));
 
@@ -618,6 +621,22 @@ public class RutorParser {
     private static String compactSize(String raw) {
         Matcher matcher = READABLE_SIZE_PATTERN.matcher(raw);
         return matcher.matches() ? matcher.group(1).trim() : raw;
+    }
+
+    /** Keeps only the dd.MM.yyyy HH:mm part of the "Добавлен" value. */
+    private static String compactAdded(String raw) {
+        String value = raw == null ? "" : raw.trim();
+        Matcher matcher = ADDED_DATE_PATTERN.matcher(value);
+        if (matcher.find()) {
+            String hour = matcher.group(4);
+            if (hour.length() == 1) {
+                hour = "0" + hour;
+            }
+            return matcher.group(1) + "." + matcher.group(2) + "." + matcher.group(3)
+                    + " " + hour + ":" + matcher.group(5);
+        }
+        int relative = value.indexOf(" (");
+        return relative > 0 ? value.substring(0, relative).trim() : value;
     }
 
     private static String compactRating(String raw) {

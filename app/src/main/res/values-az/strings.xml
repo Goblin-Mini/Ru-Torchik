@@ -116,8 +116,6 @@
     <string name="channel_favorites">Seçilmişlər</string>
     <string name="channel_watch_history">Baxış tarixçəsi</string>
     <string name="channel_recently_opened">Son açılanlar</string>
-    <string name="channel_popular_series">Populyar seriallar</string>
-    <string name="channel_popular_movies">Populyar filmlər</string>
     <string name="watch">BAX</string>
     <string name="torrserve_missing">Baxmaq üçün TorrServe quraşdırın!</string>
     <string name="network_error">Məlumatları yükləmək mümkün olmadı. İnternet bağlantısını yoxlayın.</string>

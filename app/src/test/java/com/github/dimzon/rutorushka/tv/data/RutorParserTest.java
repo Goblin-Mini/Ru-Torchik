@@ -82,6 +82,7 @@ public class RutorParserTest {
         assertEquals("42", details.getSeeds());
         assertEquals("7", details.getLeechers());
         assertEquals("1.5 GB", details.getSize());
+        assertEquals("31.08.2024 16:43", details.getAdded());
         assertEquals("https://kinopoisk.ru/rating/series/301.gif",
                 details.getKinopoiskBadgeUrl());
         assertEquals("https://st.kp.yandex.net/images/film_iphone/iphone360_301.jpg",
@@ -108,6 +109,17 @@ public class RutorParserTest {
     }
 
     @Test
+    public void addedDateAcceptsSingleDigitHour() {
+        Document document = Jsoup.parse("<table id='details'><tr>"
+                + "<td class='header'>Добавлен</td>"
+                + "<td>01-12-2026 3:02:34  (0 минут назад)</td></tr></table>",
+                SELECTED_BASE);
+        TorrentDetails details = RutorParser.parseDetails(document, SELECTED_BASE,
+                SELECTED_BASE + "/torrent/99");
+        assertEquals("01.12.2026 03:02", details.getAdded());
+    }
+
+    @Test
     public void missingDescriptionUsesFallbackAndRawRatingIsTrimmed() {
         Document document = Jsoup.parse("<h1>Only title</h1>"
                 + "<table id='details'><tr><td></td></tr>"
@@ -128,6 +140,7 @@ public class RutorParserTest {
         TorrentDetails details = RutorParser.parseDetails(document, SELECTED_BASE,
                 SELECTED_BASE + "/torrent/1000");
         assertEquals("", details.getSize());
+        assertEquals("", details.getAdded());
         assertEquals("", details.getSeeds());
         assertEquals("", details.getLeechers());
     }

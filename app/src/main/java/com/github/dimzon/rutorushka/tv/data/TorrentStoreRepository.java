@@ -17,8 +17,6 @@ public final class TorrentStoreRepository {
     public static final int FAVORITES = 1;
     public static final int WATCH_HISTORY = 2;
     public static final int RECENTLY_OPENED = 3;
-    public static final int HOME_MOVIES = 4;
-    public static final int HOME_SERIES = 5;
     public static final int MAX_SEARCH_HISTORY_ITEMS = 100;
 
     /** SQLite bound-variable ceiling guard for the `torrent_id IN (...)` batches. */

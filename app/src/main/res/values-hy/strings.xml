@@ -116,8 +116,6 @@
     <string name="channel_favorites">Ընտրյալներ</string>
     <string name="channel_watch_history">Դիտման պատմություն</string>
     <string name="channel_recently_opened">Վերջերս բացվածներ</string>
-    <string name="channel_popular_series">Հանրաճանաչ սերիալներ</string>
-    <string name="channel_popular_movies">Հանրաճանաչ ֆիլմեր</string>
     <string name="watch">ԴԻՏԵԼ</string>
     <string name="torrserve_missing">Դիտելու համար տեղադրեք TorrServe:</string>
     <string name="network_error">Տվյալները բեռնել չհաջողվեց: Ստուգեք ինտերնետ կապը:</string>

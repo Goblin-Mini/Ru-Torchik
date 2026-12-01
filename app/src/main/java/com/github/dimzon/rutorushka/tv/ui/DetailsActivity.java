@@ -108,6 +108,7 @@ public final class DetailsActivity extends FullscreenActivity {
         currentItem = initial;
         updateFavoriteButton();
         binding.detailsTitle.setText(initial.getTitle());
+        renderMeta(initial.getSize(), "", initial.getSeeds(), initial.getLeechers());
         binding.favoriteButton.setEnabled(false);
         binding.watchButton.setEnabled(false);
         loadDetails(detailUrl, initial);
@@ -193,6 +194,7 @@ public final class DetailsActivity extends FullscreenActivity {
         updateFavoriteButton();
         binding.favoriteButton.setEnabled(true);
         binding.detailsTitle.setText(details.getTitle());
+        renderMeta(item.getSize(), details.getAdded(), item.getSeeds(), item.getLeechers());
         String description = details.getDescription();
         if (TextUtils.isEmpty(RutorParser.sanitizeDescriptionHtml(description))) {
             binding.detailsDescription.setText(getString(R.string.description_missing));
@@ -213,6 +215,23 @@ public final class DetailsActivity extends FullscreenActivity {
         } else if (binding.favoriteButton.isEnabled()) {
             binding.favoriteButton.requestFocus();
         }
+    }
+
+    private void renderMeta(String size, String added, String seeds, String leechers) {
+        binding.detailsSize.setText(size);
+        binding.detailsSize.setVisibility(TextUtils.isEmpty(size) ? View.GONE : View.VISIBLE);
+        binding.detailsAdded.setText(added);
+        binding.detailsAdded.setVisibility(TextUtils.isEmpty(added) ? View.GONE : View.VISIBLE);
+        binding.detailsSeeds.setText(TextUtils.isEmpty(seeds)
+                ? "" : getString(R.string.seed_count, seeds));
+        binding.detailsSeeds.setVisibility(TextUtils.isEmpty(seeds) ? View.GONE : View.VISIBLE);
+        binding.detailsLeechers.setText(TextUtils.isEmpty(leechers)
+                ? "" : getString(R.string.leech_count, leechers));
+        binding.detailsLeechers.setVisibility(
+                TextUtils.isEmpty(leechers) ? View.GONE : View.VISIBLE);
+        binding.detailsMeta.setVisibility(!TextUtils.isEmpty(size) || !TextUtils.isEmpty(added)
+                || !TextUtils.isEmpty(seeds) || !TextUtils.isEmpty(leechers)
+                ? View.VISIBLE : View.GONE);
     }
 
     /** Refreshes stored snapshots of this torrent and of the related releases in every collection. */

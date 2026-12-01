@@ -33,7 +33,6 @@ import com.bumptech.glide.request.target.Target;
 import com.bumptech.glide.request.transition.Transition;
 import com.github.dimzon.rutorushka.tv.R;
 import com.github.dimzon.rutorushka.tv.data.FavoritesStore;
-import com.github.dimzon.rutorushka.tv.data.HomeFeedStore;
 import com.github.dimzon.rutorushka.tv.data.RecentlyOpenedStore;
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
 import com.github.dimzon.rutorushka.tv.data.TorrentJsonCodec;
@@ -59,8 +58,8 @@ public final class HomeChannelsManager {
 
     private static final String CHANNEL_RECENT = "recent";
     private static final String CHANNEL_FAVORITES = "favorites";
-    private static final String CHANNEL_MOVIES = "popular_movies";
-    private static final String CHANNEL_SERIES = "popular_series";
+    private static final String RETIRED_CHANNEL_MOVIES = "popular_movies";
+    private static final String RETIRED_CHANNEL_SERIES = "popular_series";
     private static final String CHANNEL_HISTORY = "history";
 
     private static final String PREFS = "home_channels";
@@ -89,7 +88,6 @@ public final class HomeChannelsManager {
     private final FavoritesStore favoritesStore;
     private final WatchHistoryStore historyStore;
     private final RecentlyOpenedStore recentlyOpenedStore;
-    private final HomeFeedStore homeFeedStore;
     private final ExecutorService executor;
     private final AtomicInteger legacyGeneration = new AtomicInteger();
     private final List<Target<Bitmap>> legacyTargets =
@@ -106,7 +104,6 @@ public final class HomeChannelsManager {
         this.favoritesStore = new FavoritesStore(appContext);
         this.historyStore = new WatchHistoryStore(appContext);
         this.recentlyOpenedStore = new RecentlyOpenedStore(appContext);
-        this.homeFeedStore = new HomeFeedStore(appContext);
         this.executor = Executors.newSingleThreadExecutor(new ThreadFactory() {
             @Override
             public Thread newThread(Runnable runnable) {
@@ -138,6 +135,9 @@ public final class HomeChannelsManager {
     public void syncLocalChannels() {
         synchronized (SYNC_LOCK) {
             try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    removeRetiredChannels();
+                }
                 List<HomeRow> rows = buildRows();
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     syncPreviewChannels(rows);
@@ -150,20 +150,6 @@ public final class HomeChannelsManager {
                 Log.w(TAG, "Android TV home integration is unavailable", exception);
             }
         }
-    }
-
-    /** Stores a loaded category feed and schedules a home-channel refresh. */
-    public void syncCategoryFeed(int categoryId, List<TorrentItem> items) {
-        final int collection;
-        if (categoryId == 1) {
-            collection = HomeFeedStore.MOVIES;
-        } else if (categoryId == 4) {
-            collection = HomeFeedStore.SERIES;
-        } else {
-            return;
-        }
-        homeFeedStore.replace(collection, limitAndDedupe(items));
-        syncAsync();
     }
 
     /** Schedules a refresh after the caller persists an opened item. */
@@ -191,15 +177,11 @@ public final class HomeChannelsManager {
     }
 
     private List<HomeRow> buildRows() {
-        List<HomeRow> rows = new ArrayList<>(5);
+        List<HomeRow> rows = new ArrayList<>(3);
         rows.add(new HomeRow(CHANNEL_RECENT, appContext.getString(R.string.channel_recently_opened),
                 recentlyOpenedStore.items(MAX_PROGRAMS)));
         rows.add(new HomeRow(CHANNEL_FAVORITES, appContext.getString(R.string.channel_favorites),
                 favoritesStore.items(MAX_PROGRAMS)));
-        rows.add(new HomeRow(CHANNEL_MOVIES, appContext.getString(R.string.channel_popular_movies),
-                homeFeedStore.items(HomeFeedStore.MOVIES, MAX_PROGRAMS)));
-        rows.add(new HomeRow(CHANNEL_SERIES, appContext.getString(R.string.channel_popular_series),
-                homeFeedStore.items(HomeFeedStore.SERIES, MAX_PROGRAMS)));
         rows.add(new HomeRow(CHANNEL_HISTORY, appContext.getString(R.string.channel_watch_history),
                 historyStore.items(MAX_PROGRAMS)));
         return rows;
@@ -224,6 +206,38 @@ public final class HomeChannelsManager {
             }
         }
         return result;
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private void removeRetiredChannels() {
+        removeRetiredChannel(RETIRED_CHANNEL_MOVIES);
+        removeRetiredChannel(RETIRED_CHANNEL_SERIES);
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private void removeRetiredChannel(String rowKey) {
+        long channelId = preferences.getLong(CHANNEL_ID_PREFIX + rowKey, -1);
+        if (channelId <= 0) {
+            preferences.edit().remove(PROGRAM_IDS_PREFIX + rowKey).apply();
+            return;
+        }
+        try {
+            deleteAllChannelPrograms(channelId, rowKey);
+            contentResolver.delete(TvContractCompat.buildChannelUri(channelId), null, null);
+        } catch (SecurityException exception) {
+            Log.w(TAG, "Cannot remove retired channel " + rowKey, exception);
+            return;
+        } catch (RuntimeException exception) {
+            Log.w(TAG, "Cannot remove retired channel " + rowKey, exception);
+            return;
+        }
+        SharedPreferences.Editor editor = preferences.edit()
+                .remove(CHANNEL_ID_PREFIX + rowKey)
+                .remove(PROGRAM_IDS_PREFIX + rowKey);
+        if (preferences.getLong(KEY_BROWSABLE_CHANNEL_ID, -1) == channelId) {
+            editor.remove(KEY_BROWSABLE_CHANNEL_ID);
+        }
+        editor.apply();
     }
 
     @RequiresApi(Build.VERSION_CODES.O)

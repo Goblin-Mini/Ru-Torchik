@@ -54,6 +54,7 @@ import com.github.dimzon.rutorushka.tv.data.UpdateChecker;
 import com.github.dimzon.rutorushka.tv.data.WatchHistoryStore;
 import com.github.dimzon.rutorushka.tv.databinding.DialogSettingsBinding;
 import com.github.dimzon.rutorushka.tv.databinding.FragmentMainBinding;
+import com.github.dimzon.rutorushka.tv.databinding.ItemCategoryBinding;
 
 import java.io.File;
 import java.io.IOException;
@@ -160,6 +161,7 @@ public final class MainFragment extends Fragment {
             return;
         }
         UiApplier.INSTANCE.refreshAll();
+        updateCategoryPanelWidth();
         refreshSearchHistoryAdapter();
     };
     private int loadGeneration;
@@ -223,6 +225,7 @@ public final class MainFragment extends Fragment {
         categoryAdapter.select(currentSection);
         binding.categoryList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.categoryList.setAdapter(categoryAdapter);
+        updateCategoryPanelWidth();
 
         torrentAdapter = new TorrentListAdapter(this::openItem, this::onRightAction,
                 this::loadMore);
@@ -575,6 +578,7 @@ public final class MainFragment extends Fragment {
         categoryFocusEnabled = false;
         categoryAdapter.setFocusSelectionEnabled(false);
         categoryAdapter.replaceSections(after, wasCurrent ? focusTarget : currentSection);
+        updateCategoryPanelWidth();
         if (wasCurrent) {
             loadSection(focusTarget, false);
         }
@@ -589,6 +593,7 @@ public final class MainFragment extends Fragment {
             return;
         }
         categoryAdapter.replaceSections(sectionState.visibleSections(), currentSection);
+        updateCategoryPanelWidth();
         showToast(R.string.sections_restored);
     }
 
@@ -623,6 +628,43 @@ public final class MainFragment extends Fragment {
         int position = binding.torrentList.getChildAdapterPosition(child);
         if (position != RecyclerView.NO_POSITION) {
             lastFocusedTorrentPosition = position;
+        }
+    }
+
+    /**
+     * Fits the rail to the widest visible label for the current font and scale.
+     * The item text views fill the rail, so their wrap-content measurement cannot
+     * shrink the rail after a narrower font is selected.
+     */
+    private void updateCategoryPanelWidth() {
+        if (binding == null || !isAdded() || visibleSections.isEmpty()) {
+            return;
+        }
+        LayoutInflater inflater = LayoutInflater.from(requireContext());
+        int maxItemWidth = 0;
+        for (RutorSection section : visibleSections) {
+            ItemCategoryBinding probe = ItemCategoryBinding.inflate(
+                    inflater, binding.categoryPanel, false);
+            probe.categoryName.setText(section.getLabelRes());
+            probe.categoryName.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                    CategoryAdapter.iconFor(section), 0, 0, 0);
+            UiApplier.INSTANCE.bind(probe.getRoot());
+            probe.getRoot().measure(
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            maxItemWidth = Math.max(maxItemWidth, probe.getRoot().getMeasuredWidth());
+        }
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int maxPanelWidth = Math.max(1, Math.round(screenWidth * 0.45f));
+        int panelWidth = Math.min(maxPanelWidth,
+                maxItemWidth + binding.categoryPanel.getPaddingEnd());
+        ViewGroup.LayoutParams params = binding.categoryPanel.getLayoutParams();
+        if (params != null && params.width != panelWidth) {
+            params.width = panelWidth;
+            binding.categoryPanel.setLayoutParams(params);
+            if (categoryPanelCollapsed) {
+                categoryPanelExpandedWidth = panelWidth;
+            }
         }
     }
 
@@ -667,6 +709,7 @@ public final class MainFragment extends Fragment {
         View panel = binding.categoryPanel;
         panel.animate().cancel();
         panel.setVisibility(View.VISIBLE);
+        updateCategoryPanelWidth();
         panel.setAlpha(0f);
         panel.setTranslationX(-Math.max(1, categoryPanelExpandedWidth));
         panel.animate()
@@ -877,10 +920,6 @@ public final class MainFragment extends Fragment {
         activity.runOnUiThread(() -> {
             if (!isCurrentLoad(generation)) {
                 return;
-            }
-            Integer categoryId = section.getCategoryId();
-            if (categoryId != null && (categoryId == 1 || categoryId == 4)) {
-                homeChannelsManager.syncCategoryFeed(categoryId, new ArrayList<>(results));
             }
             torrentAdapter.submitList(results, () -> {
                 if (!isCurrentLoad(generation)) {
@@ -1818,6 +1857,7 @@ public final class MainFragment extends Fragment {
             }
         }
         firstResume = false;
+        binding.categoryPanel.post(this::updateCategoryPanelWidth);
     }
 
     @Override
