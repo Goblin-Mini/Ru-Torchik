@@ -9,7 +9,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
-import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.RecognitionListener;
@@ -20,7 +19,9 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -51,21 +52,23 @@ import com.github.dimzon.rutorushka.tv.data.WatchHistoryStore;
 import com.github.dimzon.rutorushka.tv.databinding.DialogSettingsBinding;
 import com.github.dimzon.rutorushka.tv.databinding.FragmentMainBinding;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 public final class MainFragment extends Fragment {
-    private static final int PAGE_BUTTON_COUNT = 5;
+    private static final int LOAD_MORE_THRESHOLD = 3;
     private static final String PREFS_UI = "main_ui";
     private static final String PREF_SORT = "torrent_sort";
     private static final String PREF_SEARCH_SORT = "torrent_sort_search";
     private static final String STATE_SECTION = "section";
-    private static final String STATE_PAGE = "page";
     private static final String STATE_QUERY = "query";
     private static final String STATE_SETTINGS = "settings";
     private static final TorrentSort[] SORTS = {
@@ -99,7 +102,12 @@ public final class MainFragment extends Fragment {
     private int searchVisibilityBeforeSettings;
     private int pendingEmptyStateMessage = -1;
     @Nullable
-    private View.OnLayoutChangeListener settingsFocusListener;
+    private DialogSettingsBinding settingsBinding;
+    private boolean categoryPanelCollapsed;
+    private boolean categoryFocusEnabled;
+    private int categoryPanelExpandedWidth;
+    private final ViewTreeObserver.OnGlobalFocusChangeListener focusChangeListener =
+            this::onGlobalFocusChanged;
     private final List<Dialog> shownDialogs = new ArrayList<>();
     private CategoryAdapter categoryAdapter;
     private TorrentListAdapter torrentAdapter;
@@ -112,7 +120,9 @@ public final class MainFragment extends Fragment {
     private TorrentStoreRepository torrentStoreRepository;
 
     private RutorSection currentSection = RutorSection.KINO;
-    private int currentPage;
+    private int nextPage = 1;
+    private boolean loadingMore;
+    private boolean noMorePages;
     private String currentQuery = "";
     private TorrentSort searchSort = TorrentSort.SEEDERS;
     private final AppearanceState.Listener appearanceListener = (scale, fontType) -> {
@@ -139,7 +149,6 @@ public final class MainFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         currentSection = RutorSection.fromString(
                 savedInstanceState == null ? null : savedInstanceState.getString(STATE_SECTION));
-        currentPage = Math.max(0, savedInstanceState == null ? 0 : savedInstanceState.getInt(STATE_PAGE));
         currentQuery = savedInstanceState == null ? "" :
                 nullableString(savedInstanceState.getString(STATE_QUERY));
         SharedPreferences preferences = requireContext()
@@ -166,27 +175,54 @@ public final class MainFragment extends Fragment {
 
         setupViews();
         UiApplier.INSTANCE.bind(binding.getRoot());
+        binding.getRoot().getViewTreeObserver()
+                .addOnGlobalFocusChangeListener(focusChangeListener);
         categoryAdapter = new CategoryAdapter(Arrays.asList(RutorSection.values()), this::selectSection);
+        categoryAdapter.setOnSectionFocusedListener(this::selectSectionFromFocus);
+        categoryAdapter.setFocusSelectionEnabled(false);
         categoryAdapter.select(currentSection);
         binding.categoryList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.categoryList.setAdapter(categoryAdapter);
 
         torrentAdapter = new TorrentListAdapter(this::openItem, this::onRightAction,
-                this::focusNextPageButton);
+                this::loadMore);
         torrentAdapter.setFavoriteLookup(favoritesStore::contains);
         binding.torrentList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.torrentList.setAdapter(torrentAdapter);
+        binding.torrentList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                RecyclerView.LayoutManager manager = recyclerView.getLayoutManager();
+                if (!(manager instanceof LinearLayoutManager) || dy <= 0) {
+                    return;
+                }
+                int lastVisible = ((LinearLayoutManager) manager)
+                        .findLastVisibleItemPosition();
+                if (lastVisible >= torrentAdapter.getItemCount() - LOAD_MORE_THRESHOLD) {
+                    loadMore();
+                }
+            }
+        });
 
         AppearanceState.INSTANCE.addListener(appearanceListener);
         viewReady = true;
         firstResume = true;
-        if (savedInstanceState == null && !currentSection.isSearch()) {
-            binding.categoryList.post(() -> focusCategory(currentSection));
-        }
+        categoryFocusEnabled = false;
+        binding.categoryList.post(() -> {
+            if (savedInstanceState == null && !currentSection.isSearch()) {
+                focusCategory(currentSection);
+            }
+            binding.categoryList.post(() -> {
+                categoryFocusEnabled = true;
+                if (categoryAdapter != null) {
+                    categoryAdapter.setFocusSelectionEnabled(true);
+                }
+            });
+        });
         homeChannelsManager.syncAsync();
-        loadSection(currentSection, currentPage, false);
+        loadSection(currentSection, false);
         if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_SETTINGS, false)) {
-            binding.getRoot().post(this::showSettingsPanel);
+            binding.getRoot().post(() -> showSettingsPanel(true));
         }
     }
 
@@ -246,12 +282,12 @@ public final class MainFragment extends Fragment {
     }
 
     boolean handleBackPressed() {
+        if (binding == null) {
+            return false;
+        }
         if (settingsVisible) {
             hideSettingsPanel(true);
             return true;
-        }
-        if (!isSearchUiActive()) {
-            return false;
         }
         if (hideKeyboard()) {
             return true;
@@ -259,6 +295,14 @@ public final class MainFragment extends Fragment {
         if (binding.searchInput.isSuggestionPopupShowing()) {
             binding.searchInput.dismissSuggestions();
             return true;
+        }
+        if (categoryPanelCollapsed) {
+            expandCategoryPanel();
+            focusCategory(currentSection);
+            return true;
+        }
+        if (!isSearchUiActive()) {
+            return false;
         }
         if (binding.searchInput.getVisibility() == View.VISIBLE
                 && binding.searchInput.hasFocus()) {
@@ -281,19 +325,104 @@ public final class MainFragment extends Fragment {
 
     private void selectSection(RutorSection section) {
         if (section == RutorSection.SETTINGS) {
-            showSettingsPanel();
+            showSettingsPanel(true);
             return;
         }
         hideSettingsPanel(false);
-        if (!section.isSearch() && section != currentSection) {
-            loadSection(section, 0, false);
-        } else if (section.isSearch()) {
-            loadSection(section, 0, false);
+        if (section.isSearch()) {
+            loadSection(section, false);
             focusSearchInput();
+        } else if (section != currentSection) {
+            loadSection(section, true);
+        } else {
+            focusTorrentPosition(0);
         }
     }
 
-    void loadSection(RutorSection section, int page, boolean focusFirstTorrent) {
+    /** Header focus changes the section immediately, but must not pull focus into content. */
+    private void selectSectionFromFocus(RutorSection section) {
+        if (!categoryFocusEnabled) {
+            return;
+        }
+        if (section == RutorSection.SETTINGS) {
+            showSettingsPanel(false);
+            return;
+        }
+        hideSettingsPanel(false);
+        if (section != currentSection) {
+            loadSection(section, false);
+        } else {
+            categoryAdapter.select(section);
+        }
+    }
+
+    private void onGlobalFocusChanged(View oldFocus, View newFocus) {
+        if (binding == null || newFocus == null) {
+            return;
+        }
+        if (isDescendant(binding.contentPanel, newFocus)) {
+            collapseCategoryPanel();
+        } else if (isDescendant(binding.categoryPanel, newFocus)) {
+            expandCategoryPanel();
+        }
+    }
+
+    private static boolean isDescendant(ViewGroup parent, View child) {
+        View current = child;
+        while (current != null) {
+            if (current == parent) {
+                return true;
+            }
+            current = current.getParent() instanceof View ? (View) current.getParent() : null;
+        }
+        return false;
+    }
+
+    private void collapseCategoryPanel() {
+        if (categoryPanelCollapsed || binding == null) {
+            return;
+        }
+        categoryPanelCollapsed = true;
+        View panel = binding.categoryPanel;
+        categoryPanelExpandedWidth = panel.getWidth();
+        panel.animate().cancel();
+        panel.animate()
+                .alpha(0f)
+                .translationX(-categoryPanelExpandedWidth)
+                .setDuration(160)
+                .withEndAction(() -> {
+                    if (binding == null || !categoryPanelCollapsed) {
+                        return;
+                    }
+                    panel.setVisibility(View.GONE);
+                    panel.setAlpha(1f);
+                    panel.setTranslationX(0f);
+                });
+    }
+
+    private void expandCategoryPanel() {
+        if (!categoryPanelCollapsed || binding == null) {
+            return;
+        }
+        categoryPanelCollapsed = false;
+        View panel = binding.categoryPanel;
+        panel.animate().cancel();
+        panel.setVisibility(View.VISIBLE);
+        panel.setAlpha(0f);
+        panel.setTranslationX(-Math.max(1, categoryPanelExpandedWidth));
+        panel.animate()
+                .alpha(1f)
+                .translationX(0f)
+                .setDuration(160)
+                .withEndAction(() -> {
+                    if (binding != null) {
+                        panel.setAlpha(1f);
+                        panel.setTranslationX(0f);
+                    }
+                });
+    }
+
+    void loadSection(RutorSection section, boolean focusFirstTorrent) {
         if (!viewReady || binding == null || torrentAdapter == null) {
             return;
         }
@@ -301,12 +430,14 @@ public final class MainFragment extends Fragment {
             hideSettingsPanel(false);
         }
         currentSection = section;
-        currentPage = section.isFavorites() || section.isHistory() ? 0 : Math.max(0, page);
+        nextPage = 1;
+        loadingMore = false;
+        noMorePages = false;
         final int generation = ++loadGeneration;
         categoryAdapter.select(section);
         torrentAdapter.submitList(new ArrayList<>());
         showEmptyState(0);
-        binding.pageContainer.removeAllViews();
+        showLoadingMore(false);
         binding.searchPanel.setVisibility(section.isSearch() ? View.VISIBLE : View.GONE);
         if (!section.isSearch()) {
             hideKeyboard();
@@ -324,7 +455,6 @@ public final class MainFragment extends Fragment {
             return;
         }
 
-        final int requestedPage = currentPage;
         final TorrentSort requestedSort = section.isSearch()
                 ? searchSort : TorrentSort.NEWEST_DESC;
         final String requestedQuery = currentQuery;
@@ -332,14 +462,7 @@ public final class MainFragment extends Fragment {
             executor.execute(() -> {
                 List<TorrentItem> result;
                 try {
-                    if (section.isSearch()) {
-                        result = parser.searchTorrents(requestedQuery, requestedPage, requestedSort);
-                    } else if (section.getCategoryId() != null) {
-                        result = parser.getCategoryList(requestedPage,
-                                section.getCategoryId(), requestedSort);
-                    } else {
-                        result = parser.getMainList(requestedPage, requestedSort);
-                    }
+                    result = fetchPage(section, requestedQuery, 0, requestedSort);
                 } catch (Exception exception) {
                     postLoadError(generation, exception);
                     return;
@@ -349,6 +472,135 @@ public final class MainFragment extends Fragment {
         } catch (RejectedExecutionException ignored) {
             // The fragment is already being destroyed.
         }
+    }
+
+    private List<TorrentItem> fetchPage(RutorSection section, String query, int page,
+                                        TorrentSort sort) throws IOException {
+        if (section.isSearch()) {
+            return parser.searchTorrents(query, page, sort);
+        }
+        if (section.getCategoryId() != null) {
+            return parser.getCategoryList(page, section.getCategoryId(), sort);
+        }
+        return parser.getMainList(page, sort);
+    }
+
+    private boolean loadMore() {
+        if (!viewReady || binding == null || torrentAdapter == null || settingsVisible) {
+            return false;
+        }
+        if (currentSection.isFavorites() || currentSection.isHistory()) {
+            return false;
+        }
+        if (currentSection.isSearch() && currentQuery.trim().isEmpty()) {
+            return false;
+        }
+        if (loadingMore) {
+            return true;
+        }
+        if (noMorePages || torrentAdapter.getItemCount() == 0) {
+            return false;
+        }
+
+        final int generation = loadGeneration;
+        final int page = nextPage;
+        final RutorSection section = currentSection;
+        final String query = currentQuery;
+        final TorrentSort sort = section.isSearch() ? searchSort : TorrentSort.NEWEST_DESC;
+        loadingMore = true;
+        showLoadingMore(true);
+        try {
+            executor.execute(() -> {
+                List<TorrentItem> result;
+                try {
+                    result = fetchPage(section, query, page, sort);
+                } catch (Exception exception) {
+                    postLoadMoreError(generation, exception);
+                    return;
+                }
+                postLoadMoreResult(generation, section, result, page);
+            });
+        } catch (RejectedExecutionException ignored) {
+            loadingMore = false;
+            showLoadingMore(false);
+            return false;
+        }
+        return true;
+    }
+
+    private void postLoadMoreResult(int generation, RutorSection section,
+                                    List<TorrentItem> loaded, int page) {
+        android.app.Activity activity = getActivity();
+        if (activity == null) {
+            return;
+        }
+        List<TorrentItem> results = loaded == null
+                ? new ArrayList<>() : new ArrayList<>(loaded);
+        for (TorrentItem item : results) {
+            item.setFreeContent(section.isFreeContent());
+        }
+        if (torrentStoreRepository.updateIfPresentInAllCollections(results) > 0) {
+            homeChannelsManager.syncAsync();
+        }
+        activity.runOnUiThread(() -> {
+            if (!isCurrentLoad(generation) || section != currentSection) {
+                return;
+            }
+            loadingMore = false;
+            showLoadingMore(false);
+            if (results.isEmpty()) {
+                noMorePages = true;
+                return;
+            }
+            List<TorrentItem> current = new ArrayList<>(torrentAdapter.getCurrentList());
+            Set<String> known = new LinkedHashSet<>();
+            for (TorrentItem item : current) {
+                known.add(item.getDetailUrl());
+            }
+            boolean changed = false;
+            for (TorrentItem item : results) {
+                if (known.add(item.getDetailUrl())) {
+                    current.add(item);
+                    changed = true;
+                }
+            }
+            nextPage = page + 1;
+            if (changed) {
+                torrentAdapter.submitList(current);
+            }
+        });
+    }
+
+    private void postLoadMoreError(int generation, Exception exception) {
+        android.app.Activity activity = getActivity();
+        if (activity == null) {
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            if (!isCurrentLoad(generation)) {
+                return;
+            }
+            loadingMore = false;
+            showLoadingMore(false);
+            showToast(userMessage(requireContext(), exception));
+        });
+    }
+
+    private void showLoadingMore(boolean show) {
+        if (binding == null) {
+            return;
+        }
+        binding.pageContainer.removeAllViews();
+        if (!show) {
+            binding.pageContainer.setVisibility(View.GONE);
+            return;
+        }
+        binding.pageContainer.setVisibility(View.VISIBLE);
+        ProgressBar progress = new ProgressBar(requireContext(), null,
+                android.R.attr.progressBarStyleSmall);
+        int size = Math.round(18 * getResources().getDisplayMetrics().density);
+        progress.setLayoutParams(new LinearLayout.LayoutParams(size, size));
+        binding.pageContainer.addView(progress);
     }
 
     private void postRemoteResult(int generation, RutorSection section,
@@ -379,7 +631,6 @@ public final class MainFragment extends Fragment {
                     return;
                 }
                 binding.torrentList.scrollToPosition(0);
-                renderPageNumbers();
                 if (focusFirstTorrent && !results.isEmpty()) {
                     focusTorrentPosition(0);
                 }
@@ -401,7 +652,6 @@ public final class MainFragment extends Fragment {
                 return;
             }
             showToast(userMessage(requireContext(), exception));
-            renderPageNumbers();
         });
     }
 
@@ -439,7 +689,7 @@ public final class MainFragment extends Fragment {
     private void commitLocalList(List<TorrentItem> items, int preferredPosition,
                                  boolean focusFirst) {
         List<TorrentItem> results = items == null ? new ArrayList<>() : new ArrayList<>(items);
-        binding.pageContainer.removeAllViews();
+        showLoadingMore(false);
         torrentAdapter.submitList(results, () -> {
             if (!viewReady || binding == null) {
                 return;
@@ -544,87 +794,45 @@ public final class MainFragment extends Fragment {
     }
 
     void focusCategory(int position) {
+        focusCategory(position, null);
+    }
+
+    private void focusCategory(int position, @Nullable Runnable onFocused) {
         if (!viewReady || binding == null || categoryAdapter == null || position < 0) {
+            if (onFocused != null) {
+                onFocused.run();
+            }
             return;
         }
         binding.categoryList.scrollToPosition(position);
-        binding.categoryList.post(() -> requestCategoryFocus(position, 0));
+        binding.categoryList.post(() -> requestCategoryFocus(position, 0, onFocused));
     }
 
     private void focusCategory(RutorSection section) {
         focusCategory(Arrays.asList(RutorSection.values()).indexOf(section));
     }
 
-    private void requestCategoryFocus(int position, int attempt) {
+    private void focusCategory(RutorSection section, @Nullable Runnable onFocused) {
+        focusCategory(Arrays.asList(RutorSection.values()).indexOf(section), onFocused);
+    }
+
+    private void requestCategoryFocus(int position, int attempt, @Nullable Runnable onFocused) {
         if (!viewReady || binding == null || attempt > 2) {
+            if (onFocused != null) {
+                onFocused.run();
+            }
             return;
         }
         RecyclerView.ViewHolder holder = binding.categoryList.findViewHolderForAdapterPosition(position);
         if (holder != null) {
             holder.itemView.requestFocus();
+            if (onFocused != null) {
+                onFocused.run();
+            }
         } else {
-            binding.categoryList.post(() -> requestCategoryFocus(position, attempt + 1));
+            binding.categoryList.post(() ->
+                    requestCategoryFocus(position, attempt + 1, onFocused));
         }
-    }
-
-    void renderPageNumbers() {
-        if (binding == null) {
-            return;
-        }
-        binding.pageContainer.removeAllViews();
-        if (currentSection.isFavorites() || currentSection.isHistory() || currentSection.isSearch()
-                && currentQuery.trim().isEmpty()) {
-            return;
-        }
-        int start = Math.max(currentPage - 2, 0);
-        for (int index = 0; index < PAGE_BUTTON_COUNT; index++) {
-            binding.pageContainer.addView(createPageButton(start + index));
-        }
-    }
-
-    boolean focusNextPageButton() {
-        if (binding == null) {
-            return false;
-        }
-        int nextPage = currentPage + 1;
-        for (int index = 0; index < binding.pageContainer.getChildCount(); index++) {
-            View child = binding.pageContainer.getChildAt(index);
-            if (child.getTag() instanceof Integer && ((Integer) child.getTag()) == nextPage) {
-                child.post(child::requestFocus);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private TextView createPageButton(int page) {
-        float density = getResources().getDisplayMetrics().density;
-        TextView button = new TextView(requireContext());
-        button.setText(String.valueOf(page + 1));
-        button.setTag(page);
-        button.setTextColor(Color.WHITE);
-        button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13.0f);
-        button.setGravity(android.view.Gravity.CENTER);
-        button.setFocusable(true);
-        button.setClickable(true);
-        button.setActivated(page == currentPage);
-        int horizontalPadding = Math.round(7.0f * density);
-        int verticalPadding = Math.round(3.0f * density);
-        int margin = Math.round(2.0f * density);
-        button.setPadding(horizontalPadding, verticalPadding, horizontalPadding, verticalPadding);
-        button.setBackgroundResource(R.drawable.bg_tv_list_item);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
-        params.leftMargin = margin;
-        params.rightMargin = margin;
-        button.setLayoutParams(params);
-        button.setOnClickListener(v -> {
-            if (page != currentPage) {
-                loadSection(currentSection, page, true);
-            }
-        });
-        UiApplier.INSTANCE.bind(button);
-        return button;
     }
 
     private void submitSearch() {
@@ -641,7 +849,7 @@ public final class MainFragment extends Fragment {
         refreshSearchHistorySuggestions();
         binding.searchInput.dismissSuggestions();
         hideKeyboard();
-        loadSection(RutorSection.SEARCH, 0, false);
+        loadSection(RutorSection.SEARCH, false);
     }
 
     private void launchVoiceSearch() {
@@ -804,16 +1012,20 @@ public final class MainFragment extends Fragment {
         return binding != null && binding.searchInput.hideKeyboard();
     }
 
-    private void showSettingsPanel() {
+    private void showSettingsPanel(boolean focusContent) {
         if (!viewReady || binding == null) {
             return;
         }
         if (settingsVisible) {
+            if (focusContent && settingsBinding != null) {
+                focusSettingsPanel(settingsBinding);
+            }
             return;
         }
         binding.settingsPanel.removeAllViews();
         final DialogSettingsBinding dialogBinding = DialogSettingsBinding.inflate(
                 getLayoutInflater(), binding.settingsPanel, true);
+        settingsBinding = dialogBinding;
         UiApplier.INSTANCE.bind(binding.settingsPanel);
 
         settingsVisible = true;
@@ -938,19 +1150,9 @@ public final class MainFragment extends Fragment {
         dialogBinding.settingsVersion.setText(
                 getString(R.string.settings_version, BuildConfig.VERSION_NAME));
         dialogBinding.settingsClose.setOnClickListener(v -> hideSettingsPanel(true));
-        if (settingsFocusListener != null) {
-            binding.settingsPanel.removeOnLayoutChangeListener(settingsFocusListener);
+        if (focusContent) {
+            binding.settingsPanel.post(() -> focusSettingsPanel(dialogBinding));
         }
-        settingsFocusListener = (view, left, top, right, bottom,
-                                 oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (binding != null && settingsVisible
-                    && binding.settingsPanel.getHeight() > 0
-                    && !binding.settingsPanel.hasFocus()) {
-                focusSettingsPanel(dialogBinding);
-            }
-        };
-        binding.settingsPanel.addOnLayoutChangeListener(settingsFocusListener);
-        binding.settingsPanel.post(() -> focusSettingsPanel(dialogBinding));
     }
 
     private void focusSettingsPanel(DialogSettingsBinding dialogBinding) {
@@ -967,11 +1169,8 @@ public final class MainFragment extends Fragment {
             return;
         }
         settingsVisible = false;
-        if (settingsFocusListener != null) {
-            binding.settingsPanel.removeOnLayoutChangeListener(settingsFocusListener);
-            settingsFocusListener = null;
-        }
-        binding.settingsPanel.setVisibility(View.GONE);
+        settingsBinding = null;
+        expandCategoryPanel();
         binding.torrentList.setVisibility(torrentVisibilityBeforeSettings);
         binding.emptyState.setVisibility(emptyVisibilityBeforeSettings);
         binding.pageContainer.setVisibility(pageVisibilityBeforeSettings);
@@ -982,9 +1181,20 @@ public final class MainFragment extends Fragment {
             pendingEmptyStateMessage = -1;
         }
         categoryAdapter.select(currentSection);
-        if (restoreCategory) {
-            focusCategory(currentSection);
+        if (!restoreCategory) {
+            binding.settingsPanel.setVisibility(View.GONE);
+            return;
         }
+        // Move focus back to the rail before hiding the panel. Hiding a focused descendant
+        // first would let the framework pick a fallback focus target and trigger an
+        // unrelated section load.
+        final Runnable hidePanel = () -> {
+            if (binding != null && !settingsVisible) {
+                binding.settingsPanel.setVisibility(View.GONE);
+            }
+        };
+        focusCategory(currentSection, hidePanel);
+        binding.settingsPanel.postDelayed(hidePanel, 250);
     }
 
     void showTrackedDialog(Dialog dialog, @Nullable Runnable onDismiss) {
@@ -1044,7 +1254,7 @@ public final class MainFragment extends Fragment {
                 .edit().putString(PREF_SEARCH_SORT, sort.name()).apply();
         renderSelection.run();
         if (currentSection.isSearch()) {
-            loadSection(currentSection, 0, false);
+            loadSection(currentSection, false);
         }
     }
 
@@ -1123,7 +1333,6 @@ public final class MainFragment extends Fragment {
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         outState.putString(STATE_SECTION, currentSection.name());
-        outState.putInt(STATE_PAGE, currentPage);
         outState.putString(STATE_QUERY, currentQuery);
         outState.putBoolean(STATE_SETTINGS, settingsVisible);
         super.onSaveInstanceState(outState);
@@ -1147,7 +1356,15 @@ public final class MainFragment extends Fragment {
         }
         shownDialogs.clear();
         settingsVisible = false;
-        settingsFocusListener = null;
+        settingsBinding = null;
+        if (binding != null) {
+            binding.getRoot().getViewTreeObserver()
+                    .removeOnGlobalFocusChangeListener(focusChangeListener);
+            binding.categoryPanel.animate().cancel();
+        }
+        categoryPanelCollapsed = false;
+        categoryFocusEnabled = false;
+        categoryPanelExpandedWidth = 0;
         binding = null;
         super.onDestroyView();
     }

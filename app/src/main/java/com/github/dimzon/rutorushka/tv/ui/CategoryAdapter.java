@@ -1,11 +1,13 @@
 package com.github.dimzon.rutorushka.tv.ui;
 
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.github.dimzon.rutorushka.tv.R;
@@ -17,13 +19,21 @@ import java.util.List;
 public final class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.ViewHolder> {
     private static final int VIEW_TYPE_CATEGORY = 0;
     private static final int VIEW_TYPE_SETTINGS = 1;
+    private static final Object PAYLOAD_SELECTION = new Object();
 
     public interface OnSectionClickListener {
         void onSectionClick(RutorSection section);
     }
 
+    public interface OnSectionFocusedListener {
+        void onSectionFocused(RutorSection section);
+    }
+
     private final List<RutorSection> sections;
     private final OnSectionClickListener clickListener;
+    @Nullable
+    private OnSectionFocusedListener focusedListener;
+    private boolean focusSelectionEnabled = true;
     private int selectedPosition = RecyclerView.NO_POSITION;
 
     public CategoryAdapter(List<RutorSection> sections, OnSectionClickListener clickListener) {
@@ -31,21 +41,25 @@ public final class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.
         this.clickListener = clickListener;
     }
 
+    public void setOnSectionFocusedListener(@Nullable OnSectionFocusedListener listener) {
+        focusedListener = listener;
+    }
+
+    public void setFocusSelectionEnabled(boolean enabled) {
+        focusSelectionEnabled = enabled;
+    }
+
     public void select(RutorSection section) {
         int position = sections.indexOf(section);
-        if (position < 0) {
-            return;
-        }
-        if (position == selectedPosition) {
-            notifyItemChanged(position);
+        if (position < 0 || position == selectedPosition) {
             return;
         }
         int previous = selectedPosition;
         selectedPosition = position;
         if (previous != RecyclerView.NO_POSITION) {
-            notifyItemChanged(previous);
+            notifyItemChanged(previous, PAYLOAD_SELECTION);
         }
-        notifyItemChanged(position);
+        notifyItemChanged(position, PAYLOAD_SELECTION);
     }
 
     @Override
@@ -73,6 +87,16 @@ public final class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.
     }
 
     @Override
+    public void onBindViewHolder(@NonNull ViewHolder holder, int position,
+                                 @NonNull List<Object> payloads) {
+        if (payloads.contains(PAYLOAD_SELECTION)) {
+            holder.applySelection(position == selectedPosition);
+            return;
+        }
+        super.onBindViewHolder(holder, position, payloads);
+    }
+
+    @Override
     public int getItemCount() {
         return sections.size();
     }
@@ -89,10 +113,33 @@ public final class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.
             categoryName.setText(section.getLabelRes());
             categoryName.setCompoundDrawablesRelativeWithIntrinsicBounds(
                     iconFor(section), 0, 0, 0);
-            categoryName.setActivated(selected);
+            applySelection(selected);
             categoryName.setEnabled(true);
             categoryName.setOnClickListener(v -> clickListener.onSectionClick(section));
+            categoryName.setOnFocusChangeListener((view, hasFocus) -> {
+                if (!hasFocus || !focusSelectionEnabled) {
+                    return;
+                }
+                if (focusedListener != null) {
+                    focusedListener.onSectionFocused(section);
+                }
+            });
+            if (section == RutorSection.SETTINGS) {
+                // The settings panel appears next to the rail as soon as this item is focused,
+                // so a geometric Down search would otherwise move focus into it. Enter and
+                // Right are the explicit ways to enter the panel.
+                categoryName.setOnKeyListener((view, keyCode, event) ->
+                        keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                                && event.getAction() == KeyEvent.ACTION_DOWN);
+            } else {
+                categoryName.setOnKeyListener(null);
+            }
             UiApplier.INSTANCE.bind(itemView);
+        }
+
+        void applySelection(boolean selected) {
+            categoryName.setActivated(selected);
+            categoryName.setSelected(selected);
         }
 
         private int iconFor(RutorSection section) {
