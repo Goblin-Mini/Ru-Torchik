@@ -12,6 +12,10 @@
     <string name="category_tv">Теледидар</string>
     <string name="category_sport">Спорт</string>
     <string name="category_cartoons">Мультфильмдер</string>
+    <string name="category_nauchpop">Ғылыми-танымал</string>
+    <string name="category_anime">Аниме</string>
+    <string name="category_inostrannoe">Шетелдік релиздер</string>
+    <string name="category_jumor">Әзіл</string>
     <string name="category_watch_history">Тарих</string>
     <string name="search_action">ІЗДЕУ</string>
     <string name="search_hint">Атауы немесе кілт сөздер</string>

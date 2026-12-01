@@ -12,6 +12,10 @@
     <string name="category_tv">Тэлебачанне</string>
     <string name="category_sport">Спорт</string>
     <string name="category_cartoons">Мультфільмы</string>
+    <string name="category_nauchpop">Навукова-папулярнае</string>
+    <string name="category_anime">Анімэ</string>
+    <string name="category_inostrannoe">Замежныя рэлізы</string>
+    <string name="category_jumor">Гумар</string>
     <string name="category_watch_history">Гісторыя</string>
     <string name="search_action">ЗНАЙСЦІ</string>
     <string name="search_hint">Назва або ключавыя словы</string>

@@ -12,6 +12,10 @@
     <string name="category_tv">Televiziya</string>
     <string name="category_sport">İdman</string>
     <string name="category_cartoons">Cizgi filmləri</string>
+    <string name="category_nauchpop">Elmi-populyar</string>
+    <string name="category_anime">Anime</string>
+    <string name="category_inostrannoe">Xarici relizlər</string>
+    <string name="category_jumor">Yumor</string>
     <string name="category_watch_history">Tarixçə</string>
     <string name="search_action">AXTAR</string>
     <string name="search_hint">Ad və ya açar sözlər</string>

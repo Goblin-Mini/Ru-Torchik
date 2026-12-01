@@ -12,6 +12,10 @@
     <string name="category_tv">ტელევიზია</string>
     <string name="category_sport">სპორტი</string>
     <string name="category_cartoons">ანიმაციური ფილმები</string>
+    <string name="category_nauchpop">სამეცნიერო-პოპულარული</string>
+    <string name="category_anime">ანიმე</string>
+    <string name="category_inostrannoe">უცხოური რელიზები</string>
+    <string name="category_jumor">იუმორი</string>
     <string name="category_watch_history">ისტორია</string>
     <string name="search_action">მოძებნე</string>
     <string name="search_hint">სათაური ან საკვანძო სიტყვები</string>

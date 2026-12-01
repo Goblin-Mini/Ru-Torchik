@@ -12,6 +12,10 @@
     <string name="category_tv">Հեռուստատեսություն</string>
     <string name="category_sport">Սպորտ</string>
     <string name="category_cartoons">Մուլտֆիլմեր</string>
+    <string name="category_nauchpop">Գիտահանրամատչելի</string>
+    <string name="category_anime">Անիմե</string>
+    <string name="category_inostrannoe">Օտարերկրյա թողարկումներ</string>
+    <string name="category_jumor">Հումոր</string>
     <string name="category_watch_history">Պատմություն</string>
     <string name="search_action">ՈՐՈՆԵԼ</string>
     <string name="search_hint">Վերնագիր կամ հիմնաբառեր</string>
