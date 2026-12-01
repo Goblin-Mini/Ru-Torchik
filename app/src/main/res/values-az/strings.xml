@@ -144,4 +144,20 @@
     <string name="section_move_hint">Yuxarı/aşağı — köçürmək, OK — yadda saxlamaq, ESC — ləğv etmək</string>
     <string name="settings_restore_sections">Gizlədilmiş bölmələri bərpa et</string>
     <string name="sections_restored">Gizlədilmiş bölmələr bərpa olundu</string>
+    <string name="update_settings_title">Yeniləmə</string>
+    <string name="update_check">Yeniləməni yoxla</string>
+    <string name="update_action">Yenilə</string>
+    <string name="update_downloading_button">Yüklənir…</string>
+    <string name="update_status_idle">Quraşdırılmış versiya: %1$s</string>
+    <string name="update_status_checking">Yeniləmələr yoxlanılır…</string>
+    <string name="update_status_up_to_date">Ən son versiya quraşdırılıb: %1$s</string>
+    <string name="update_status_available">Mövcud versiya: %1$s</string>
+    <string name="update_status_downloading">Yeniləmə yüklənir…</string>
+    <string name="update_status_downloading_percent">Yeniləmə yüklənir… %1$d%%</string>
+    <string name="update_status_ready">Yeniləmə yükləndi</string>
+    <string name="update_check_error">Yeniləməni yoxlamaq alınmadı: %1$s</string>
+    <string name="update_download_error">Yeniləməni yükləmək alınmadı: %1$s</string>
+    <string name="update_installer_unavailable">APK quraşdırıcısını açmaq alınmadı</string>
+    <string name="settings_repository_title">Mənbə kodu</string>
+    <string name="settings_repository_url">github.com/dimzon/Ru-Torchik</string>
 </resources>

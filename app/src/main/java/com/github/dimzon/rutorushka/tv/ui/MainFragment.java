@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.RecognitionListener;
@@ -33,6 +34,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import androidx.core.os.LocaleListCompat;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -48,10 +50,12 @@ import com.github.dimzon.rutorushka.tv.data.SearchHistoryStore;
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
 import com.github.dimzon.rutorushka.tv.data.TorrentSort;
 import com.github.dimzon.rutorushka.tv.data.TorrentStoreRepository;
+import com.github.dimzon.rutorushka.tv.data.UpdateChecker;
 import com.github.dimzon.rutorushka.tv.data.WatchHistoryStore;
 import com.github.dimzon.rutorushka.tv.databinding.DialogSettingsBinding;
 import com.github.dimzon.rutorushka.tv.databinding.FragmentMainBinding;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -131,6 +135,19 @@ public final class MainFragment extends Fragment {
     private final List<String> searchHistoryCache = new ArrayList<>();
     private HomeChannelsManager homeChannelsManager;
     private TorrentStoreRepository torrentStoreRepository;
+
+    private enum UpdateState {
+        IDLE, CHECKING, UP_TO_DATE, AVAILABLE, DOWNLOADING, READY, ERROR
+    }
+
+    private final ExecutorService updateExecutor = Executors.newSingleThreadExecutor();
+    private UpdateState updateState = UpdateState.IDLE;
+    @Nullable
+    private UpdateChecker.UpdateInfo availableUpdate;
+    @Nullable
+    private File downloadedUpdateFile;
+    private int updateDownloadPercent = -1;
+    private String updateStatusDetail = "";
 
     private RutorSection currentSection = RutorSection.KINO;
     private int nextPage = 1;
@@ -1421,11 +1438,210 @@ public final class MainFragment extends Fragment {
             updateRestoreSectionsButton.run();
         });
 
+        dialogBinding.settingsUpdateCheck.setOnClickListener(v -> checkForUpdates());
+        dialogBinding.settingsUpdateInstall.setOnClickListener(v -> startUpdate());
+        renderUpdateState();
+
         dialogBinding.settingsVersion.setText(
                 getString(R.string.settings_version, BuildConfig.VERSION_NAME));
         dialogBinding.settingsClose.setOnClickListener(v -> hideSettingsPanel(true));
         if (focusContent) {
             binding.settingsPanel.post(() -> focusSettingsPanel(dialogBinding));
+        }
+    }
+
+    private void renderUpdateState() {
+        DialogSettingsBinding dialogBinding = settingsBinding;
+        if (dialogBinding == null) {
+            return;
+        }
+        String status;
+        boolean checkEnabled = true;
+        boolean installVisible = false;
+        boolean installEnabled = true;
+        int installText = R.string.update_action;
+        switch (updateState) {
+            case CHECKING:
+                status = getString(R.string.update_status_checking);
+                checkEnabled = false;
+                break;
+            case UP_TO_DATE:
+                status = getString(R.string.update_status_up_to_date, BuildConfig.VERSION_NAME);
+                break;
+            case AVAILABLE:
+                status = getString(R.string.update_status_available,
+                        availableUpdate == null ? "" : availableUpdate.getVersionName());
+                installVisible = true;
+                break;
+            case DOWNLOADING:
+                status = updateDownloadPercent >= 0
+                        ? getString(R.string.update_status_downloading_percent,
+                        updateDownloadPercent)
+                        : getString(R.string.update_status_downloading);
+                checkEnabled = false;
+                installVisible = true;
+                installEnabled = false;
+                installText = R.string.update_downloading_button;
+                break;
+            case READY:
+                status = getString(R.string.update_status_ready);
+                installVisible = true;
+                break;
+            case ERROR:
+                status = updateStatusDetail;
+                installVisible = availableUpdate != null || downloadedUpdateFile != null;
+                break;
+            case IDLE:
+            default:
+                status = getString(R.string.update_status_idle, BuildConfig.VERSION_NAME);
+                break;
+        }
+        dialogBinding.settingsUpdateStatus.setText(status);
+        dialogBinding.settingsUpdateCheck.setEnabled(checkEnabled);
+        dialogBinding.settingsUpdateCheck.setAlpha(checkEnabled ? 1.0f : 0.45f);
+        dialogBinding.settingsUpdateInstall.setVisibility(
+                installVisible ? View.VISIBLE : View.GONE);
+        dialogBinding.settingsUpdateInstall.setEnabled(installEnabled);
+        dialogBinding.settingsUpdateInstall.setAlpha(installEnabled ? 1.0f : 0.45f);
+        dialogBinding.settingsUpdateInstall.setText(installText);
+    }
+
+    private void checkForUpdates() {
+        if (updateState == UpdateState.CHECKING || updateState == UpdateState.DOWNLOADING) {
+            return;
+        }
+        updateState = UpdateState.CHECKING;
+        updateStatusDetail = "";
+        renderUpdateState();
+        final Context context = requireContext().getApplicationContext();
+        final String currentVersion = BuildConfig.VERSION_NAME;
+        try {
+            updateExecutor.execute(() -> {
+                UpdateChecker.UpdateInfo info;
+                try {
+                    info = UpdateChecker.check(context, currentVersion);
+                } catch (Exception exception) {
+                    postUpdateError(R.string.update_check_error, exception);
+                    return;
+                }
+                postUpdateCheckResult(info);
+            });
+        } catch (RejectedExecutionException ignored) {
+            // The fragment is already being destroyed.
+        }
+    }
+
+    private void postUpdateCheckResult(@Nullable UpdateChecker.UpdateInfo info) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            if (info == null) {
+                availableUpdate = null;
+                downloadedUpdateFile = null;
+                updateState = UpdateState.UP_TO_DATE;
+            } else {
+                if (availableUpdate == null
+                        || !availableUpdate.getVersionName().equals(info.getVersionName())) {
+                    downloadedUpdateFile = null;
+                }
+                availableUpdate = info;
+                updateState = UpdateState.AVAILABLE;
+            }
+            renderUpdateState();
+        });
+    }
+
+    private void startUpdate() {
+        if (updateState == UpdateState.CHECKING || updateState == UpdateState.DOWNLOADING) {
+            return;
+        }
+        if (downloadedUpdateFile != null && downloadedUpdateFile.isFile()
+                && downloadedUpdateFile.length() > 0) {
+            installUpdateFile(downloadedUpdateFile);
+            return;
+        }
+        if (availableUpdate == null) {
+            checkForUpdates();
+            return;
+        }
+        updateState = UpdateState.DOWNLOADING;
+        updateDownloadPercent = -1;
+        renderUpdateState();
+        final Context context = requireContext().getApplicationContext();
+        final UpdateChecker.UpdateInfo info = availableUpdate;
+        try {
+            updateExecutor.execute(() -> {
+                try {
+                    File file = UpdateChecker.download(context, info,
+                            percent -> postUpdateProgress(percent));
+                    postUpdateDownloaded(file);
+                } catch (Exception exception) {
+                    postUpdateError(R.string.update_download_error, exception);
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            // The fragment is already being destroyed.
+        }
+    }
+
+    private void postUpdateProgress(int percent) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            if (updateState != UpdateState.DOWNLOADING) {
+                return;
+            }
+            updateDownloadPercent = percent;
+            renderUpdateState();
+        });
+    }
+
+    private void postUpdateDownloaded(File file) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            downloadedUpdateFile = file;
+            updateState = UpdateState.READY;
+            renderUpdateState();
+            installUpdateFile(file);
+        });
+    }
+
+    private void postUpdateError(int messageRes, Exception exception) {
+        Activity activity = getActivity();
+        if (activity == null) {
+            return;
+        }
+        activity.runOnUiThread(() -> {
+            String message = exception.getMessage();
+            if (TextUtils.isEmpty(message)) {
+                message = exception.getClass().getSimpleName();
+            }
+            updateStatusDetail = getString(messageRes, message);
+            updateState = UpdateState.ERROR;
+            renderUpdateState();
+        });
+    }
+
+    private void installUpdateFile(File file) {
+        try {
+            Uri uri = FileProvider.getUriForFile(requireContext(),
+                    requireContext().getPackageName() + ".fileprovider", file);
+            Intent intent = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception exception) {
+            updateStatusDetail = getString(R.string.update_installer_unavailable);
+            updateState = UpdateState.ERROR;
+            renderUpdateState();
         }
     }
 
@@ -1657,6 +1873,7 @@ public final class MainFragment extends Fragment {
     public void onDestroy() {
         destroySpeechRecognizer();
         executor.shutdownNow();
+        updateExecutor.shutdownNow();
         super.onDestroy();
     }
 

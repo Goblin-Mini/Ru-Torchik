@@ -144,4 +144,20 @@
     <string name="section_move_hint">ზევით/ქვევით — გადატანა, OK — შენახვა, ESC — გაუქმება</string>
     <string name="settings_restore_sections">დამალული სექციების აღდგენა</string>
     <string name="sections_restored">დამალული სექციები აღდგა</string>
+    <string name="update_settings_title">განახლება</string>
+    <string name="update_check">განახლების შემოწმება</string>
+    <string name="update_action">განახლება</string>
+    <string name="update_downloading_button">იტვირთება…</string>
+    <string name="update_status_idle">დაყენებულია ვერსია %1$s</string>
+    <string name="update_status_checking">განახლებები მოწმდება…</string>
+    <string name="update_status_up_to_date">დაყენებულია უახლესი ვერსია %1$s</string>
+    <string name="update_status_available">ხელმისაწვდომია ვერსია %1$s</string>
+    <string name="update_status_downloading">განახლება იტვირთება…</string>
+    <string name="update_status_downloading_percent">განახლება იტვირთება… %1$d%%</string>
+    <string name="update_status_ready">განახლება ჩამოტვირთულია</string>
+    <string name="update_check_error">განახლების შემოწმება ვერ მოხერხდა: %1$s</string>
+    <string name="update_download_error">განახლების ჩამოტვირთვა ვერ მოხერხდა: %1$s</string>
+    <string name="update_installer_unavailable">APK-ის ინსტალერის გახსნა ვერ მოხერხდა</string>
+    <string name="settings_repository_title">წყაროს კოდი</string>
+    <string name="settings_repository_url">github.com/dimzon/Ru-Torchik</string>
 </resources>

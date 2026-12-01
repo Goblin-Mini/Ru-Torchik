@@ -144,4 +144,20 @@
     <string name="section_move_hint">Жоғары/төмен — жылжыту, OK — сақтау, ESC — болдырмау</string>
     <string name="settings_restore_sections">Жасырылған бөлімдерді қалпына келтіру</string>
     <string name="sections_restored">Жасырылған бөлімдер қалпына келтірілді</string>
+    <string name="update_settings_title">Жаңарту</string>
+    <string name="update_check">Жаңартуды тексеру</string>
+    <string name="update_action">Жаңарту</string>
+    <string name="update_downloading_button">Жүктелуде…</string>
+    <string name="update_status_idle">Орнатылған нұсқа: %1$s</string>
+    <string name="update_status_checking">Жаңартулар тексерілуде…</string>
+    <string name="update_status_up_to_date">Соңғы нұсқа орнатылған: %1$s</string>
+    <string name="update_status_available">Қолжетімді нұсқа: %1$s</string>
+    <string name="update_status_downloading">Жаңарту жүктелуде…</string>
+    <string name="update_status_downloading_percent">Жаңарту жүктелуде… %1$d%%</string>
+    <string name="update_status_ready">Жаңарту жүктелді</string>
+    <string name="update_check_error">Жаңартуды тексеру мүмкін болмады: %1$s</string>
+    <string name="update_download_error">Жаңартуды жүктеу мүмкін болмады: %1$s</string>
+    <string name="update_installer_unavailable">APK орнатушысын ашу мүмкін болмады</string>
+    <string name="settings_repository_title">Бастапқы код</string>
+    <string name="settings_repository_url">github.com/dimzon/Ru-Torchik</string>
 </resources>

@@ -144,4 +144,20 @@
     <string name="section_move_hint">Стрелки вверх/вниз — переместить, OK — сохранить, ESC — отмена</string>
     <string name="settings_restore_sections">Восстановить скрытые секции</string>
     <string name="sections_restored">Скрытые секции восстановлены</string>
+    <string name="update_settings_title">Обновление</string>
+    <string name="update_check">Проверить обновление</string>
+    <string name="update_action">Обновить</string>
+    <string name="update_downloading_button">Загрузка…</string>
+    <string name="update_status_idle">Установлена версия %1$s</string>
+    <string name="update_status_checking">Проверка обновлений…</string>
+    <string name="update_status_up_to_date">Установлена последняя версия %1$s</string>
+    <string name="update_status_available">Доступна версия %1$s</string>
+    <string name="update_status_downloading">Загрузка обновления…</string>
+    <string name="update_status_downloading_percent">Загрузка обновления… %1$d%%</string>
+    <string name="update_status_ready">Обновление загружено</string>
+    <string name="update_check_error">Не удалось проверить обновление: %1$s</string>
+    <string name="update_download_error">Не удалось скачать обновление: %1$s</string>
+    <string name="update_installer_unavailable">Не удалось открыть установщик APK</string>
+    <string name="settings_repository_title">Исходный код</string>
+    <string name="settings_repository_url">github.com/dimzon/Ru-Torchik</string>
 </resources>

@@ -144,4 +144,20 @@
     <string name="section_move_hint">Վերև/ներքև — տեղափոխել, OK — պահպանել, ESC — չեղարկել</string>
     <string name="settings_restore_sections">Թաքցված բաժինների վերականգնում</string>
     <string name="sections_restored">Թաքցված բաժինները վերականգնվեցին</string>
+    <string name="update_settings_title">Թարմացում</string>
+    <string name="update_check">Ստուգել թարմացումը</string>
+    <string name="update_action">Թարմացնել</string>
+    <string name="update_downloading_button">Ներբեռնում…</string>
+    <string name="update_status_idle">Տեղադրված է %1$s տարբերակը</string>
+    <string name="update_status_checking">Թարմացումները ստուգվում են…</string>
+    <string name="update_status_up_to_date">Տեղադրված է վերջին %1$s տարբերակը</string>
+    <string name="update_status_available">Հասանելի է %1$s տարբերակը</string>
+    <string name="update_status_downloading">Թարմացումը ներբեռնվում է…</string>
+    <string name="update_status_downloading_percent">Թարմացումը ներբեռնվում է… %1$d%%</string>
+    <string name="update_status_ready">Թարմացումը ներբեռնված է</string>
+    <string name="update_check_error">Չհաջողվեց ստուգել թարմացումը՝ %1$s</string>
+    <string name="update_download_error">Չհաջողվեց ներբեռնել թարմացումը՝ %1$s</string>
+    <string name="update_installer_unavailable">Չհաջողվեց բացել APK տեղադրիչը</string>
+    <string name="settings_repository_title">Ելակետային կոդը</string>
+    <string name="settings_repository_url">github.com/dimzon/Ru-Torchik</string>
 </resources>
