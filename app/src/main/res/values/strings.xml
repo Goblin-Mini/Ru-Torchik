@@ -158,4 +158,6 @@
     <string name="update_installer_unavailable">Не удалось открыть установщик APK</string>
     <string name="settings_repository_title">Исходный код</string>
     <string name="settings_repository_url">github.com/dimzon/Ru-Torchik</string>
+    <string name="settings_topic_title">Тема на 4PDA</string>
+    <string name="settings_topic_url">4pda.to/forum/index.php?showtopic=1130769</string>
 </resources>

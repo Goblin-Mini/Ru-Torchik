@@ -158,4 +158,6 @@
     <string name="update_installer_unavailable">Չհաջողվեց բացել APK տեղադրիչը</string>
     <string name="settings_repository_title">Ելակետային կոդը</string>
     <string name="settings_repository_url">github.com/dimzon/Ru-Torchik</string>
+    <string name="settings_topic_title">Թեմա 4PDA-ում</string>
+    <string name="settings_topic_url">4pda.to/forum/index.php?showtopic=1130769</string>
 </resources>

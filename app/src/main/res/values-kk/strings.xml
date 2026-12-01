@@ -158,4 +158,6 @@
     <string name="update_installer_unavailable">APK орнатушысын ашу мүмкін болмады</string>
     <string name="settings_repository_title">Бастапқы код</string>
     <string name="settings_repository_url">github.com/dimzon/Ru-Torchik</string>
+    <string name="settings_topic_title">4PDA тақырыбы</string>
+    <string name="settings_topic_url">4pda.to/forum/index.php?showtopic=1130769</string>
 </resources>

@@ -436,6 +436,45 @@
                     android:src="@drawable/qr_repository" />
             </LinearLayout>
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_topic_title"
+                        android:textColor="?attr/uiTextSecondary"
+                        android:textSize="17sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/settings_topic_url"
+                        android:textColor="?attr/uiTextHint"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/settings_topic_qr"
+                    android:layout_width="132dp"
+                    android:layout_height="132dp"
+                    android:layout_marginStart="16dp"
+                    android:contentDescription="@string/settings_topic_title"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/qr_4pda" />
+            </LinearLayout>
+
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
