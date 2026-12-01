@@ -150,6 +150,8 @@ Rutor может быть недоступен из-за блокировок п
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
+На Windows debug-сборку можно собрать скриптом `build-debug.bat`: он сам выбирает JDK 17, собирает APK и копирует его в `Rutorushka-debug.apk` в корне репозитория. Дополнительные аргументы передаются Gradle, например `build-debug.bat testDebugUnitTest`.
+
 Release-сборка с R8 и сжатием ресурсов:
 
 ```
