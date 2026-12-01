@@ -16,11 +16,13 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.text.TextUtils;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
@@ -147,6 +149,10 @@ public final class MainFragment extends Fragment {
     private UpdateChecker.UpdateInfo availableUpdate;
     @Nullable
     private File downloadedUpdateFile;
+    @Nullable
+    private FrameLayout updateBlockOverlay;
+    @Nullable
+    private TextView updateBlockMessage;
     private int updateDownloadPercent = -1;
     private String updateStatusDetail = "";
 
@@ -1345,6 +1351,8 @@ public final class MainFragment extends Fragment {
                 getLayoutInflater(), binding.settingsPanel, true);
         settingsBinding = dialogBinding;
         UiApplier.INSTANCE.bind(binding.settingsPanel);
+        configureSettingsFocus(dialogBinding);
+        installUpdateBlockOverlay();
 
         settingsVisible = true;
         torrentVisibilityBeforeSettings = binding.torrentList.getVisibility();
@@ -1462,6 +1470,7 @@ public final class MainFragment extends Fragment {
             boolean hasHistory = watchHistoryStore != null && watchHistoryStore.hasAny();
             dialogBinding.settingsHistoryClear.setEnabled(hasHistory);
             dialogBinding.settingsHistoryClear.setAlpha(hasHistory ? 1.0f : 0.45f);
+            updateSettingsFocusTargets(dialogBinding);
         };
         updateHistoryButton.run();
         dialogBinding.settingsHistoryClear.setOnClickListener(v -> confirmClearHistory(updateHistoryButton));
@@ -1470,11 +1479,13 @@ public final class MainFragment extends Fragment {
             boolean hasHidden = sectionState != null && sectionState.hasHiddenSections();
             dialogBinding.settingsRestoreSections.setEnabled(hasHidden);
             dialogBinding.settingsRestoreSections.setAlpha(hasHidden ? 1.0f : 0.45f);
+            updateSettingsFocusTargets(dialogBinding);
         };
         updateRestoreSectionsButton.run();
         dialogBinding.settingsRestoreSections.setOnClickListener(v -> {
             restoreHiddenSections();
             updateRestoreSectionsButton.run();
+            dialogBinding.settingsLanguageValue.requestFocus();
         });
 
         dialogBinding.settingsUpdateCheck.setOnClickListener(v -> checkForUpdates());
@@ -1495,14 +1506,11 @@ public final class MainFragment extends Fragment {
             return;
         }
         String status;
-        boolean checkEnabled = true;
         boolean installVisible = false;
-        boolean installEnabled = true;
         int installText = R.string.update_action;
         switch (updateState) {
             case CHECKING:
                 status = getString(R.string.update_status_checking);
-                checkEnabled = false;
                 break;
             case UP_TO_DATE:
                 status = getString(R.string.update_status_up_to_date, BuildConfig.VERSION_NAME);
@@ -1517,9 +1525,7 @@ public final class MainFragment extends Fragment {
                         ? getString(R.string.update_status_downloading_percent,
                         updateDownloadPercent)
                         : getString(R.string.update_status_downloading);
-                checkEnabled = false;
                 installVisible = true;
-                installEnabled = false;
                 installText = R.string.update_downloading_button;
                 break;
             case READY:
@@ -1536,13 +1542,82 @@ public final class MainFragment extends Fragment {
                 break;
         }
         dialogBinding.settingsUpdateStatus.setText(status);
-        dialogBinding.settingsUpdateCheck.setEnabled(checkEnabled);
-        dialogBinding.settingsUpdateCheck.setAlpha(checkEnabled ? 1.0f : 0.45f);
+        dialogBinding.settingsUpdateCheck.setEnabled(true);
+        dialogBinding.settingsUpdateCheck.setAlpha(1.0f);
         dialogBinding.settingsUpdateInstall.setVisibility(
                 installVisible ? View.VISIBLE : View.GONE);
-        dialogBinding.settingsUpdateInstall.setEnabled(installEnabled);
-        dialogBinding.settingsUpdateInstall.setAlpha(installEnabled ? 1.0f : 0.45f);
+        dialogBinding.settingsUpdateInstall.setEnabled(true);
+        dialogBinding.settingsUpdateInstall.setAlpha(1.0f);
         dialogBinding.settingsUpdateInstall.setText(installText);
+        dialogBinding.settingsUpdateCheck.setNextFocusRightId(installVisible
+                ? R.id.settings_update_install : View.NO_ID);
+        dialogBinding.settingsClose.setNextFocusUpId(installVisible
+                ? R.id.settings_update_install : R.id.settings_update_check);
+
+        boolean blocking = updateState == UpdateState.CHECKING
+                || updateState == UpdateState.DOWNLOADING;
+        if (updateBlockOverlay != null) {
+            if (blocking) {
+                if (updateBlockMessage != null) {
+                    updateBlockMessage.setText(status);
+                }
+                updateBlockOverlay.setContentDescription(status);
+                if (updateBlockOverlay.getVisibility() != View.VISIBLE) {
+                    updateBlockOverlay.setVisibility(View.VISIBLE);
+                    updateBlockOverlay.requestFocus();
+                } else if (!updateBlockOverlay.hasFocus()) {
+                    updateBlockOverlay.requestFocus();
+                }
+            } else if (updateBlockOverlay.getVisibility() == View.VISIBLE) {
+                updateBlockOverlay.setVisibility(View.GONE);
+                if (settingsVisible) {
+                    dialogBinding.settingsUpdateCheck.requestFocus();
+                }
+            }
+        }
+    }
+
+    private void installUpdateBlockOverlay() {
+        if (binding == null) {
+            return;
+        }
+        float density = getResources().getDisplayMetrics().density;
+        FrameLayout overlay = new FrameLayout(requireContext());
+        overlay.setBackgroundColor(0xB3000000);
+        overlay.setFocusable(true);
+        overlay.setFocusableInTouchMode(true);
+        overlay.setClickable(true);
+        overlay.setOnKeyListener((view, keyCode, event) -> true);
+        overlay.setOnTouchListener((view, event) -> true);
+
+        LinearLayout content = new LinearLayout(requireContext());
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setGravity(Gravity.CENTER);
+        int padding = Math.round(24 * density);
+        content.setPadding(padding, padding, padding, padding);
+
+        ProgressBar progress = new ProgressBar(requireContext());
+        int progressSize = Math.round(48 * density);
+        content.addView(progress, new LinearLayout.LayoutParams(progressSize, progressSize));
+
+        TextView message = new TextView(requireContext());
+        message.setTextColor(0xFFFFFFFF);
+        message.setTextSize(16f);
+        message.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        messageParams.topMargin = Math.round(16 * density);
+        content.addView(message, messageParams);
+
+        overlay.addView(content, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER));
+        overlay.setVisibility(View.GONE);
+        binding.settingsPanel.addView(overlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        UiApplier.INSTANCE.bind(overlay);
+        updateBlockOverlay = overlay;
+        updateBlockMessage = message;
     }
 
     private void checkForUpdates() {
@@ -1684,8 +1759,143 @@ public final class MainFragment extends Fragment {
         }
     }
 
+    private void configureSettingsFocus(DialogSettingsBinding b) {
+        b.settingsUiScale.setNextFocusDownId(R.id.settings_font_value);
+        blockKeys(b.settingsUiScale, KeyEvent.KEYCODE_DPAD_UP);
+
+        b.settingsFontValue.setNextFocusUpId(R.id.settings_ui_scale);
+        b.settingsFontValue.setNextFocusDownId(R.id.settings_color_scheme_value);
+        blockHorizontalKeys(b.settingsFontValue);
+
+        b.settingsColorSchemeValue.setNextFocusUpId(R.id.settings_font_value);
+        b.settingsColorSchemeValue.setNextFocusDownId(R.id.settings_mirror_value);
+        blockHorizontalKeys(b.settingsColorSchemeValue);
+
+        b.settingsMirrorValue.setNextFocusUpId(R.id.settings_color_scheme_value);
+        b.settingsMirrorValue.setNextFocusDownId(R.id.settings_dns_value);
+        blockHorizontalKeys(b.settingsMirrorValue);
+
+        b.settingsDnsValue.setNextFocusUpId(R.id.settings_mirror_value);
+        b.settingsDnsValue.setNextFocusDownId(R.id.settings_custom_dns_primary);
+        blockHorizontalKeys(b.settingsDnsValue);
+
+        b.settingsCustomDnsPrimary.setNextFocusUpId(R.id.settings_dns_value);
+        b.settingsCustomDnsPrimary.setNextFocusDownId(R.id.settings_custom_dns_secondary);
+        b.settingsCustomDnsSecondary.setNextFocusUpId(R.id.settings_custom_dns_primary);
+        b.settingsCustomDnsSecondary.setNextFocusDownId(R.id.settings_proxy_type_value);
+
+        b.settingsProxyTypeValue.setNextFocusUpId(R.id.settings_custom_dns_secondary);
+        b.settingsProxyTypeValue.setNextFocusDownId(R.id.settings_proxy_host);
+        blockHorizontalKeys(b.settingsProxyTypeValue);
+
+        b.settingsProxyHost.setNextFocusUpId(R.id.settings_proxy_type_value);
+        b.settingsProxyHost.setNextFocusDownId(R.id.settings_proxy_port);
+        b.settingsProxyPort.setNextFocusUpId(R.id.settings_proxy_host);
+        b.settingsProxyPort.setNextFocusDownId(R.id.settings_proxy_username);
+        b.settingsProxyUsername.setNextFocusUpId(R.id.settings_proxy_port);
+        b.settingsProxyUsername.setNextFocusDownId(R.id.settings_proxy_password);
+        b.settingsProxyPassword.setNextFocusUpId(R.id.settings_proxy_username);
+        b.settingsProxyPassword.setNextFocusDownId(R.id.settings_tls_trust_all);
+
+        b.settingsTlsTrustAll.setNextFocusUpId(R.id.settings_proxy_password);
+        b.settingsTlsTrustAll.setNextFocusDownId(R.id.settings_network_diagnose);
+
+        b.settingsNetworkDiagnose.setNextFocusUpId(R.id.settings_tls_trust_all);
+        b.settingsNetworkDiagnose.setNextFocusDownId(R.id.settings_history_clear);
+        b.settingsNetworkDiagnose.setNextFocusRightId(R.id.settings_network_apply);
+        blockKeys(b.settingsNetworkDiagnose, KeyEvent.KEYCODE_DPAD_LEFT);
+
+        b.settingsNetworkApply.setNextFocusUpId(R.id.settings_tls_trust_all);
+        b.settingsNetworkApply.setNextFocusDownId(R.id.settings_history_clear);
+        b.settingsNetworkApply.setNextFocusLeftId(R.id.settings_network_diagnose);
+        blockKeys(b.settingsNetworkApply, KeyEvent.KEYCODE_DPAD_RIGHT);
+
+        b.settingsHistoryClear.setNextFocusUpId(R.id.settings_network_apply);
+        b.settingsHistoryClear.setNextFocusDownId(R.id.settings_restore_sections);
+        blockHorizontalKeys(b.settingsHistoryClear);
+
+        b.settingsRestoreSections.setNextFocusUpId(R.id.settings_history_clear);
+        b.settingsRestoreSections.setNextFocusDownId(R.id.settings_language_value);
+        blockHorizontalKeys(b.settingsRestoreSections);
+
+        b.settingsLanguageValue.setNextFocusUpId(R.id.settings_restore_sections);
+        b.settingsLanguageValue.setNextFocusDownId(R.id.settings_update_check);
+        blockHorizontalKeys(b.settingsLanguageValue);
+
+        b.settingsUpdateCheck.setNextFocusUpId(R.id.settings_language_value);
+        b.settingsUpdateCheck.setNextFocusDownId(R.id.settings_close);
+        b.settingsUpdateCheck.setNextFocusRightId(R.id.settings_update_install);
+        b.settingsUpdateCheck.setOnKeyListener((view, keyCode, event) -> {
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                return true;
+            }
+            return keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                    && b.settingsUpdateInstall.getVisibility() != View.VISIBLE;
+        });
+
+        b.settingsUpdateInstall.setNextFocusUpId(R.id.settings_language_value);
+        b.settingsUpdateInstall.setNextFocusDownId(R.id.settings_close);
+        b.settingsUpdateInstall.setNextFocusLeftId(R.id.settings_update_check);
+        blockKeys(b.settingsUpdateInstall, KeyEvent.KEYCODE_DPAD_RIGHT);
+
+        b.settingsClose.setNextFocusUpId(R.id.settings_update_check);
+        blockKeys(b.settingsClose, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT);
+    }
+
+    private void updateSettingsFocusTargets(DialogSettingsBinding b) {
+        if (b == null) {
+            return;
+        }
+        boolean hasHistory = watchHistoryStore != null && watchHistoryStore.hasAny();
+        boolean hasHidden = sectionState != null && sectionState.hasHiddenSections();
+
+        int networkDown = R.id.settings_language_value;
+        if (hasHistory) {
+            networkDown = R.id.settings_history_clear;
+        } else if (hasHidden) {
+            networkDown = R.id.settings_restore_sections;
+        }
+        b.settingsNetworkDiagnose.setNextFocusDownId(networkDown);
+        b.settingsNetworkApply.setNextFocusDownId(networkDown);
+
+        b.settingsRestoreSections.setNextFocusUpId(hasHistory
+                ? R.id.settings_history_clear : R.id.settings_network_apply);
+        b.settingsHistoryClear.setNextFocusDownId(hasHidden
+                ? R.id.settings_restore_sections : R.id.settings_language_value);
+
+        int languageUp = R.id.settings_network_apply;
+        if (hasHistory) {
+            languageUp = R.id.settings_history_clear;
+        }
+        if (hasHidden) {
+            languageUp = R.id.settings_restore_sections;
+        }
+        b.settingsLanguageValue.setNextFocusUpId(languageUp);
+    }
+
+    private static void blockHorizontalKeys(View view) {
+        blockKeys(view, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT);
+    }
+
+    private static void blockKeys(View view, int... keyCodes) {
+        view.setOnKeyListener((v, keyCode, event) -> {
+            for (int blocked : keyCodes) {
+                if (keyCode == blocked) {
+                    return true;
+                }
+            }
+            return false;
+        });
+    }
+
     private void focusSettingsPanel(DialogSettingsBinding dialogBinding) {
         if (!settingsVisible || binding == null) {
+            return;
+        }
+        if (updateBlockOverlay != null
+                && updateBlockOverlay.getVisibility() == View.VISIBLE) {
+            updateBlockOverlay.requestFocus();
             return;
         }
         if (!dialogBinding.settingsUiScale.requestFocus()) {
@@ -1699,6 +1909,8 @@ public final class MainFragment extends Fragment {
         }
         settingsVisible = false;
         settingsBinding = null;
+        updateBlockOverlay = null;
+        updateBlockMessage = null;
         expandCategoryPanel();
         binding.torrentList.setVisibility(torrentVisibilityBeforeSettings);
         binding.emptyState.setVisibility(emptyVisibilityBeforeSettings);
@@ -1808,6 +2020,13 @@ public final class MainFragment extends Fragment {
                     updateHistoryButton.run();
                 })
                 .create();
+        DialogSettingsBinding settings = settingsBinding;
+        confirmDialog.setOnDismissListener(dialog -> {
+            if (settings != null && settingsVisible && settingsBinding == settings
+                    && !settings.settingsHistoryClear.isEnabled()) {
+                settings.settingsLanguageValue.requestFocus();
+            }
+        });
         showTrackedDialog(confirmDialog, null);
         UiApplier.INSTANCE.trackDialog(confirmDialog);
         FullscreenActivity.applyFullscreen(confirmDialog.getWindow());
@@ -1887,6 +2106,8 @@ public final class MainFragment extends Fragment {
         shownDialogs.clear();
         settingsVisible = false;
         settingsBinding = null;
+        updateBlockOverlay = null;
+        updateBlockMessage = null;
         if (binding != null) {
             binding.getRoot().getViewTreeObserver()
                     .removeOnGlobalFocusChangeListener(focusChangeListener);

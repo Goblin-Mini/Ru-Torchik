@@ -198,15 +198,24 @@ final class NetworkSettingsUi {
 
     private static void renderCustomDns(DialogSettingsBinding binding,
                                         NetworkSettings.DnsProvider provider) {
+        boolean custom = provider == NetworkSettings.DnsProvider.CUSTOM;
         binding.settingsCustomDnsContainer.setVisibility(
-                provider == NetworkSettings.DnsProvider.CUSTOM ? View.VISIBLE : View.GONE);
+                custom ? View.VISIBLE : View.GONE);
+        binding.settingsDnsValue.setNextFocusDownId(custom
+                ? R.id.settings_custom_dns_primary : R.id.settings_proxy_type_value);
+        binding.settingsProxyTypeValue.setNextFocusUpId(custom
+                ? R.id.settings_custom_dns_secondary : R.id.settings_dns_value);
     }
 
     private static void renderProxyFields(DialogSettingsBinding binding) {
         NetworkSettings.ProxyType type = NetworkSettings.ProxyType.valueOf(
                 binding.settingsProxyTypeValue.getTag().toString());
-        binding.settingsProxyFields.setVisibility(
-                type == NetworkSettings.ProxyType.OFF ? View.GONE : View.VISIBLE);
+        boolean enabled = type != NetworkSettings.ProxyType.OFF;
+        binding.settingsProxyFields.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        binding.settingsProxyTypeValue.setNextFocusDownId(enabled
+                ? R.id.settings_proxy_host : R.id.settings_tls_trust_all);
+        binding.settingsTlsTrustAll.setNextFocusUpId(enabled
+                ? R.id.settings_proxy_password : R.id.settings_proxy_type_value);
     }
 
     private static String mirrorLabel(Context context, String mirror) {

@@ -57,6 +57,17 @@ public abstract class FullscreenActivity extends AppCompatActivity {
     }
 
     @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event == null || event.getKeyCode() != KeyEvent.KEYCODE_ESCAPE) {
+            return super.dispatchKeyEvent(event);
+        }
+        if (event.getAction() == KeyEvent.ACTION_UP) {
+            getOnBackPressedDispatcher().onBackPressed();
+        }
+        return true;
+    }
+
+    @Override
     public void setContentView(int layoutResID) {
         super.setContentView(layoutResID);
         installAppearanceContent();
@@ -82,17 +93,6 @@ public abstract class FullscreenActivity extends AppCompatActivity {
         View root = content.getChildAt(0);
         UiApplier.INSTANCE.bind(root);
         root.post(UiApplier.INSTANCE::refreshAll);
-    }
-
-    @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event == null || event.getKeyCode() != KeyEvent.KEYCODE_ESCAPE) {
-            return super.dispatchKeyEvent(event);
-        }
-        if (event.getAction() == KeyEvent.ACTION_UP) {
-            getOnBackPressedDispatcher().onBackPressed();
-        }
-        return true;
     }
 
     /** Applies sticky immersive mode to an activity or dialog window. */
