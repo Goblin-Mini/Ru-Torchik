@@ -49,7 +49,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="6dp">
-        <TextView
+        <com.github.dimzon.rutorushka.tv.ui.TorrentCountTextView
             android:id="@+id/torrent_seeds"
             android:textSize="13sp"
             android:textColor="@color/seed"
@@ -57,7 +57,7 @@
             android:maxLines="1"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"/>
-        <TextView
+        <com.github.dimzon.rutorushka.tv.ui.TorrentCountTextView
             android:id="@+id/torrent_leechers"
             android:textSize="13sp"
             android:textColor="@color/leech"
