@@ -105,6 +105,7 @@ public final class MainFragment extends Fragment {
     private DialogSettingsBinding settingsBinding;
     private boolean categoryPanelCollapsed;
     private boolean categoryFocusEnabled;
+    private boolean reloadCurrentSectionOnEnter;
     private int categoryPanelExpandedWidth;
     private final ViewTreeObserver.OnGlobalFocusChangeListener focusChangeListener =
             this::onGlobalFocusChanged;
@@ -322,6 +323,7 @@ public final class MainFragment extends Fragment {
         if (categoryPanelCollapsed) {
             expandCategoryPanel();
             focusCategory(currentSection);
+            reloadCurrentSectionOnEnter = true;
             return true;
         }
         if (!isSearchUiActive()) {
@@ -347,6 +349,8 @@ public final class MainFragment extends Fragment {
     }
 
     private void selectSection(RutorSection section) {
+        boolean reload = reloadCurrentSectionOnEnter && section == currentSection;
+        reloadCurrentSectionOnEnter = false;
         if (section == RutorSection.SETTINGS) {
             showSettingsPanel(true);
             return;
@@ -357,6 +361,8 @@ public final class MainFragment extends Fragment {
             focusSearchInput();
         } else if (section != currentSection) {
             loadSection(section, true);
+        } else if (reload) {
+            loadSection(section, true);
         } else {
             focusTorrentPosition(0);
         }
@@ -366,6 +372,9 @@ public final class MainFragment extends Fragment {
     private void selectSectionFromFocus(RutorSection section) {
         if (!categoryFocusEnabled || sectionMoveMode) {
             return;
+        }
+        if (section != currentSection || section == RutorSection.SETTINGS) {
+            reloadCurrentSectionOnEnter = false;
         }
         if (section == RutorSection.SETTINGS) {
             showSettingsPanel(false);
@@ -384,6 +393,7 @@ public final class MainFragment extends Fragment {
                 || section == RutorSection.SETTINGS) {
             return;
         }
+        reloadCurrentSectionOnEnter = false;
         boolean canHide = sectionState.canHide(section);
         boolean canMove = sectionState.canMoveUp(section) || sectionState.canMoveDown(section);
         if (!canHide && !canMove) {
@@ -557,7 +567,11 @@ public final class MainFragment extends Fragment {
         if (isDescendant(binding.contentPanel, newFocus)) {
             collapseCategoryPanel();
         } else if (isDescendant(binding.categoryPanel, newFocus)) {
+            boolean wasCollapsed = categoryPanelCollapsed;
             expandCategoryPanel();
+            if (wasCollapsed) {
+                reloadCurrentSectionOnEnter = true;
+            }
         }
     }
 
@@ -1564,6 +1578,7 @@ public final class MainFragment extends Fragment {
         }
         categoryPanelCollapsed = false;
         categoryFocusEnabled = false;
+        reloadCurrentSectionOnEnter = false;
         categoryPanelExpandedWidth = 0;
         sectionMoveMode = false;
         movingSection = null;
