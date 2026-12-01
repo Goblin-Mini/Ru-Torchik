@@ -20,6 +20,7 @@ import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -388,13 +389,35 @@ public class RutorParser {
         return matcher.find() ? KINOPOISK_POSTER_PREFIX + matcher.group(1) + ".jpg" : "";
     }
 
+    /** Percent-encodes a URL so it is safe to pass as an HTTP header value. */
+    public static String asciiHeaderValue(String url) {
+        if (url == null) {
+            return null;
+        }
+        String trimmed = url.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        StringBuilder encoded = new StringBuilder(trimmed.length());
+        for (byte raw : trimmed.getBytes(StandardCharsets.UTF_8)) {
+            int value = raw & 0xff;
+            if (value >= 0x21 && value <= 0x7e) {
+                encoded.append((char) value);
+            } else {
+                encoded.append(String.format(Locale.US, "%%%02X", value));
+            }
+        }
+        return encoded.toString();
+    }
+
     static Document connect(String url, String referrer, int timeoutMs) throws IOException {
         Request.Builder request = new Request.Builder()
                 .url(url)
                 .header("User-Agent", Constants.USER_AGENT)
                 .get();
-        if (referrer != null && !referrer.trim().isEmpty()) {
-            request.header("Referer", referrer);
+        String referer = asciiHeaderValue(referrer);
+        if (referer != null) {
+            request.header("Referer", referer);
         }
         try (Response response = NetworkClient.getInstance().newCall(
                 request.build(), timeoutMs).execute()) {

@@ -12,6 +12,7 @@ import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class RutorParserTest {
@@ -40,6 +41,17 @@ public class RutorParserTest {
                 RutorParser.buildSearchPath(0, "test", TorrentSort.SIZE_DESC));
         assertEquals("/search/0/0/100/9/test",
                 RutorParser.buildSearchPath(0, "test", TorrentSort.SIZE_ASC));
+    }
+
+    @Test
+    public void asciiHeaderValuePercentEncodesNonAsciiUrls() {
+        assertEquals("https://rutor.info/torrent/1116423/kvazimodo-l%C3%A2me",
+                RutorParser.asciiHeaderValue(
+                        "https://rutor.info/torrent/1116423/kvazimodo-l\u00e2me"));
+        assertEquals("https://rutor.info/browse/0/0/0/2",
+                RutorParser.asciiHeaderValue(" https://rutor.info/browse/0/0/0/2 "));
+        assertNull(RutorParser.asciiHeaderValue(null));
+        assertNull(RutorParser.asciiHeaderValue("   "));
     }
 
     @Test

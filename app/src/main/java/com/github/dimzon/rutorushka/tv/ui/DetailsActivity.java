@@ -442,10 +442,13 @@ public final class DetailsActivity extends FullscreenActivity {
     }
 
     private static LazyHeaders posterHeaders(String detailUrl) {
-        return new LazyHeaders.Builder()
-                .addHeader("User-Agent", Constants.POSTER_USER_AGENT)
-                .addHeader("Referer", detailUrl)
-                .build();
+        String referer = RutorParser.asciiHeaderValue(detailUrl);
+        LazyHeaders.Builder headers = new LazyHeaders.Builder()
+                .addHeader("User-Agent", Constants.POSTER_USER_AGENT);
+        if (referer != null) {
+            headers.addHeader("Referer", referer);
+        }
+        return headers.build();
     }
 
     private void openInTorrServeFromCurrentItem() {
@@ -517,14 +520,16 @@ public final class DetailsActivity extends FullscreenActivity {
     }
 
     private boolean isUsableKinopoiskPoster(String posterUrl, String detailUrl) {
-        Request request = new Request.Builder()
+        Request.Builder request = new Request.Builder()
                 .url(posterUrl)
                 .head()
-                .header("User-Agent", Constants.POSTER_USER_AGENT)
-                .header("Referer", detailUrl)
-                .build();
+                .header("User-Agent", Constants.POSTER_USER_AGENT);
+        String referer = RutorParser.asciiHeaderValue(detailUrl);
+        if (referer != null) {
+            request.header("Referer", referer);
+        }
         try (Response response = NetworkClient.getInstance(this).newCall(
-                request, POSTER_CHECK_TIMEOUT_MS).execute()) {
+                request.build(), POSTER_CHECK_TIMEOUT_MS).execute()) {
             int responseCode = response.code();
             String contentType = response.header("Content-Type");
             String finalUrl = response.request().url().toString();
