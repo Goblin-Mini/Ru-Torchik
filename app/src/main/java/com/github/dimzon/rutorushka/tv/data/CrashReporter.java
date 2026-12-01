@@ -54,21 +54,25 @@ public final class CrashReporter {
         }
     }
 
-    /** Sends a report from the previous run before the rest of the application starts. */
-    public static void uploadPendingBlocking(Context context) {
-        String report = readPending(context);
-        if (report == null) {
-            return;
-        }
-
-        Thread worker = new Thread(() -> sendBlocking(context, report), "crash-upload");
-        worker.setDaemon(true);
-        worker.start();
-
+    /** Sends a report from the previous run without blocking application startup. */
+    public static void uploadPendingAsync(Context context) {
         try {
-            worker.join(TIMEOUT_MS + 1_000);
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
+            Context appContext = context.getApplicationContext();
+            final Context uploadContext = appContext != null ? appContext : context;
+            Thread worker = new Thread(() -> {
+                try {
+                    String report = readPending(uploadContext);
+                    if (report != null) {
+                        sendBlocking(uploadContext, report);
+                    }
+                } catch (Throwable exception) {
+                    Log.e(TAG, "upload failed", exception);
+                }
+            }, "crash-upload");
+            worker.setDaemon(true);
+            worker.start();
+        } catch (Throwable exception) {
+            Log.e(TAG, "upload start failed", exception);
         }
     }
 
@@ -102,7 +106,7 @@ public final class CrashReporter {
 
                 if (code == 200
                         && "true".equals(new JSONObject(responseText).optString("success"))) {
-                    clear(context);
+                    clearIfUnchanged(context, report);
                     return true;
                 }
 
@@ -203,20 +207,12 @@ public final class CrashReporter {
     }
 
     private static String readPending(Context context) {
-        File file = crashFile(context);
-        if (!file.isFile()) {
-            return null;
-        }
-
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                new FileInputStream(file), "UTF-8"))) {
-            StringBuilder result = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                result.append(line).append('\n');
+        try {
+            File file = crashFile(context);
+            String report = readFile(file);
+            if (report == null) {
+                return null;
             }
-
-            String report = result.toString();
             String reason = CrashBlacklist.reasonFor(report);
             if (reason != null) {
                 Log.i(TAG, "crash upload suppressed: " + reason);
@@ -227,6 +223,34 @@ public final class CrashReporter {
         } catch (Throwable exception) {
             Log.e(TAG, "read failed", exception);
             return null;
+        }
+    }
+
+    private static String readFile(File file) throws Exception {
+        if (!file.isFile()) {
+            return null;
+        }
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(file), "UTF-8"))) {
+            StringBuilder result = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                result.append(line).append('\n');
+            }
+            return result.toString();
+        }
+    }
+
+    /** Deletes the uploaded report only if a newer crash has not replaced it. */
+    private static void clearIfUnchanged(Context context, String sentReport) {
+        try {
+            File file = crashFile(context);
+            String current = readFile(file);
+            if (sentReport.equals(current)) {
+                file.delete();
+            }
+        } catch (Throwable exception) {
+            Log.e(TAG, "clear failed", exception);
         }
     }
 

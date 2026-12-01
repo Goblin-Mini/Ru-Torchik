@@ -18,7 +18,7 @@ public final class RutorushkaApplication extends Application {
         AppearanceState.INSTANCE.initialize(this);
         NetworkClient.initialize(this);
         setupGlobalExceptionHandler();
-        CrashReporter.uploadPendingBlocking(this);
+        CrashReporter.uploadPendingAsync(this);
     }
 
     private void setupGlobalExceptionHandler() {
