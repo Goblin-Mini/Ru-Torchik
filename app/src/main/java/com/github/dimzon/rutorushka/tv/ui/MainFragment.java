@@ -106,6 +106,9 @@ public final class MainFragment extends Fragment {
     private boolean categoryPanelCollapsed;
     private boolean categoryFocusEnabled;
     private boolean reloadCurrentSectionOnEnter;
+    private int lastFocusedTorrentPosition;
+    private boolean pendingContentFocus;
+    private boolean contentReadyForSection;
     private int categoryPanelExpandedWidth;
     private final ViewTreeObserver.OnGlobalFocusChangeListener focusChangeListener =
             this::onGlobalFocusChanged;
@@ -364,7 +367,7 @@ public final class MainFragment extends Fragment {
         } else if (reload) {
             loadSection(section, true);
         } else {
-            focusTorrentPosition(0);
+            focusTorrentPosition(lastFocusedTorrentPosition);
         }
     }
 
@@ -444,25 +447,37 @@ public final class MainFragment extends Fragment {
     }
 
     private boolean onSectionKey(RutorSection section, int keyCode, KeyEvent event) {
-        if (!sectionMoveMode || movingSection == null) {
-            return false;
-        }
-        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
-        if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-            if (down && event.getRepeatCount() == 0) {
-                moveSectionInRail(movingSection,
-                        keyCode == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
+        if (sectionMoveMode && movingSection != null) {
+            boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (down && event.getRepeatCount() == 0) {
+                    moveSectionInRail(movingSection,
+                            keyCode == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
+                }
+                return true;
             }
-            return true;
-        }
-        if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
-            if (!down) {
-                commitSectionMove();
+            if (keyCode == KeyEvent.KEYCODE_ENTER
+                    || keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
+                if (!down) {
+                    commitSectionMove();
+                }
+                return true;
             }
-            return true;
+            return keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                    || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
         }
-        return keyCode == KeyEvent.KEYCODE_DPAD_LEFT
-                || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+        if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                if (section.isSearch()) {
+                    focusSearchInput();
+                } else if (section != RutorSection.SETTINGS) {
+                    focusTorrentPosition(lastFocusedTorrentPosition);
+                }
+            }
+            // Settings has its own right-hand focus target inside the settings panel.
+            return section != RutorSection.SETTINGS;
+        }
+        return false;
     }
 
     private void moveSectionInRail(RutorSection section, int direction) {
@@ -565,6 +580,7 @@ public final class MainFragment extends Fragment {
             return;
         }
         if (isDescendant(binding.contentPanel, newFocus)) {
+            rememberTorrentFocus(newFocus);
             collapseCategoryPanel();
         } else if (isDescendant(binding.categoryPanel, newFocus)) {
             boolean wasCollapsed = categoryPanelCollapsed;
@@ -572,6 +588,24 @@ public final class MainFragment extends Fragment {
             if (wasCollapsed) {
                 reloadCurrentSectionOnEnter = true;
             }
+        }
+    }
+
+    /** Remembers which list row had focus so re-entering from the rail restores it. */
+    private void rememberTorrentFocus(View focus) {
+        if (binding == null) {
+            return;
+        }
+        View child = focus;
+        while (child != null && child.getParent() != binding.torrentList) {
+            child = child.getParent() instanceof View ? (View) child.getParent() : null;
+        }
+        if (child == null) {
+            return;
+        }
+        int position = binding.torrentList.getChildAdapterPosition(child);
+        if (position != RecyclerView.NO_POSITION) {
+            lastFocusedTorrentPosition = position;
         }
     }
 
@@ -641,6 +675,9 @@ public final class MainFragment extends Fragment {
         nextPage = 1;
         loadingMore = false;
         noMorePages = false;
+        lastFocusedTorrentPosition = 0;
+        pendingContentFocus = false;
+        contentReadyForSection = false;
         final int generation = ++loadGeneration;
         categoryAdapter.select(section);
         torrentAdapter.submitList(new ArrayList<>());
@@ -832,9 +869,15 @@ public final class MainFragment extends Fragment {
                 if (!isCurrentLoad(generation)) {
                     return;
                 }
+                contentReadyForSection = true;
                 binding.torrentList.scrollToPosition(0);
                 if (focusFirstTorrent && !results.isEmpty()) {
                     focusTorrentPosition(0);
+                } else if (pendingContentFocus) {
+                    pendingContentFocus = false;
+                    if (!results.isEmpty()) {
+                        focusTorrentPosition(lastFocusedTorrentPosition);
+                    }
                 }
             });
             showEmptyState(results.isEmpty()
@@ -853,6 +896,8 @@ public final class MainFragment extends Fragment {
             if (!isCurrentLoad(generation)) {
                 return;
             }
+            pendingContentFocus = false;
+            contentReadyForSection = true;
             showToast(userMessage(requireContext(), exception));
         });
     }
@@ -891,6 +936,8 @@ public final class MainFragment extends Fragment {
     private void commitLocalList(List<TorrentItem> items, int preferredPosition,
                                  boolean focusFirst) {
         List<TorrentItem> results = items == null ? new ArrayList<>() : new ArrayList<>(items);
+        contentReadyForSection = true;
+        pendingContentFocus = false;
         showLoadingMore(false);
         torrentAdapter.submitList(results, () -> {
             if (!viewReady || binding == null) {
@@ -975,10 +1022,23 @@ public final class MainFragment extends Fragment {
     }
 
     void focusTorrentPosition(int position) {
-        if (!viewReady || binding == null || torrentAdapter.getItemCount() == 0) {
+        if (!viewReady || binding == null || torrentAdapter == null) {
             return;
         }
+        if (!contentReadyForSection) {
+            if (currentSection.getCategoryId() != null
+                    || (currentSection.isSearch() && !currentQuery.trim().isEmpty())) {
+                pendingContentFocus = true;
+            }
+            return;
+        }
+        if (torrentAdapter.getItemCount() == 0) {
+            pendingContentFocus = false;
+            return;
+        }
+        pendingContentFocus = false;
         int safePosition = Math.max(0, Math.min(position, torrentAdapter.getItemCount() - 1));
+        lastFocusedTorrentPosition = safePosition;
         binding.torrentList.scrollToPosition(safePosition);
         binding.torrentList.post(() -> requestTorrentFocus(safePosition, 0));
     }
@@ -1579,6 +1639,9 @@ public final class MainFragment extends Fragment {
         categoryPanelCollapsed = false;
         categoryFocusEnabled = false;
         reloadCurrentSectionOnEnter = false;
+        lastFocusedTorrentPosition = 0;
+        pendingContentFocus = false;
+        contentReadyForSection = false;
         categoryPanelExpandedWidth = 0;
         sectionMoveMode = false;
         movingSection = null;
