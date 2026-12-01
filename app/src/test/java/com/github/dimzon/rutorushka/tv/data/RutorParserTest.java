@@ -199,6 +199,28 @@ public class RutorParserTest {
                 "<table><tr class='gai'><td><a href='/browse/1'>Category</a></td></tr></table>")));
     }
 
+    @Test
+    public void descriptionSanitizerRemovesRemoteColorsAndBackgrounds() {
+        String html = "<p style=\"color:#000;background-color:#fff;font-family:Arial;"
+                + "text-align:center\">Текст <b>жирный</b> "
+                + "<a href=\"https://rutor.info/torrent/1\">ссылка</a></p>"
+                + "<font color=\"#fff\" face=\"Arial\">шрифт</font>"
+                + "<table bgcolor=\"#fff\"><tr><td style=\"background:#fff;color:black\">"
+                + "ячейка</td></tr></table>";
+
+        String sanitized = RutorParser.sanitizeDescriptionHtml(html);
+
+        assertFalse(sanitized.contains("color"));
+        assertFalse(sanitized.contains("background"));
+        assertFalse(sanitized.contains("font-family"));
+        assertFalse(sanitized.contains("<font"));
+        assertTrue(sanitized.contains("text-align:center"));
+        assertTrue(sanitized.contains("<b>жирный</b>"));
+        assertTrue(sanitized.contains("href=\"https://rutor.info/torrent/1\""));
+        assertTrue(sanitized.contains("Текст"));
+        assertTrue(sanitized.contains("ячейка"));
+    }
+
     private static String readFixture(String name) throws IOException {
         InputStream input = RutorParserTest.class.getClassLoader().getResourceAsStream(name);
         if (input == null) {

@@ -6,6 +6,7 @@ import com.github.dimzon.rutorushka.tv.R;
 import com.github.dimzon.rutorushka.tv.utils.Constants;
 
 import org.jsoup.Jsoup;
+import org.jsoup.nodes.Attribute;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
@@ -254,7 +255,10 @@ public class RutorParser {
         return details;
     }
 
-    /** Removes remote typography overrides while preserving description markup and content. */
+    /**
+     * Removes remote typography, text colors and backgrounds so the description follows the
+     * app theme. Structure, links and text content are preserved.
+     */
     public static String sanitizeDescriptionHtml(String html) {
         if (html == null || html.isEmpty()) {
             return "";
@@ -262,8 +266,18 @@ public class RutorParser {
         Element body = Jsoup.parseBodyFragment(html).body();
         for (Element element : body.getAllElements()) {
             element.removeAttr("face");
+            List<String> colorAttributes = new ArrayList<String>();
+            for (Attribute attribute : element.attributes().asList()) {
+                String key = attribute.getKey().toLowerCase(Locale.US);
+                if (key.contains("color") || key.equals("background")) {
+                    colorAttributes.add(attribute.getKey());
+                }
+            }
+            for (String key : colorAttributes) {
+                element.removeAttr(key);
+            }
             if (element.hasAttr("style")) {
-                String sanitized = withoutFontDeclarations(element.attr("style"));
+                String sanitized = withoutRemoteStyling(element.attr("style"));
                 if (sanitized.isEmpty()) {
                     element.removeAttr("style");
                 } else {
@@ -275,7 +289,7 @@ public class RutorParser {
         return body.html();
     }
 
-    private static String withoutFontDeclarations(String style) {
+    private static String withoutRemoteStyling(String style) {
         StringBuilder result = new StringBuilder();
         for (String declaration : style.split(";")) {
             int separator = declaration.indexOf(':');
@@ -283,7 +297,8 @@ public class RutorParser {
                 continue;
             }
             String property = declaration.substring(0, separator).trim().toLowerCase(Locale.US);
-            if (property.startsWith("font")) {
+            if (property.startsWith("font") || property.contains("color")
+                    || property.startsWith("background")) {
                 continue;
             }
             if (result.length() > 0) {
