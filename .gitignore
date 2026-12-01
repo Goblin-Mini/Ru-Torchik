@@ -28,3 +28,4 @@ Rutorushka-debug.apk
 # Signing (mirror SmartRuTube convention; see keystore.properties)
 keystore.properties
 keystore/
+*.jks
