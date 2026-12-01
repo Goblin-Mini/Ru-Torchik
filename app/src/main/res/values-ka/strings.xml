@@ -139,4 +139,9 @@
     <string name="color_scheme_violet">იისფერი</string>
     <string name="color_scheme_violet_oled">იისფერი (OLED)</string>
     <string name="choice_value_format">%1$s: %2$s</string>
+    <string name="section_menu_hide">დამალვა</string>
+    <string name="section_menu_move">გადატანა</string>
+    <string name="section_move_hint">ზევით/ქვევით — გადატანა, OK — შენახვა, ESC — გაუქმება</string>
+    <string name="settings_restore_sections">დამალული სექციების აღდგენა</string>
+    <string name="sections_restored">დამალული სექციები აღდგა</string>
 </resources>

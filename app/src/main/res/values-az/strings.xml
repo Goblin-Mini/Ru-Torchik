@@ -139,4 +139,9 @@
     <string name="color_scheme_violet">Bənövşəyi</string>
     <string name="color_scheme_violet_oled">Bənövşəyi (OLED)</string>
     <string name="choice_value_format">%1$s: %2$s</string>
+    <string name="section_menu_hide">Gizlət</string>
+    <string name="section_menu_move">Köçür</string>
+    <string name="section_move_hint">Yuxarı/aşağı — köçürmək, OK — yadda saxlamaq, ESC — ləğv etmək</string>
+    <string name="settings_restore_sections">Gizlədilmiş bölmələri bərpa et</string>
+    <string name="sections_restored">Gizlədilmiş bölmələr bərpa olundu</string>
 </resources>

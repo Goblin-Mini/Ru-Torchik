@@ -139,4 +139,9 @@
     <string name="color_scheme_violet">Фиолетовая</string>
     <string name="color_scheme_violet_oled">Фиолетовая (OLED)</string>
     <string name="choice_value_format">%1$s: %2$s</string>
+    <string name="section_menu_hide">Скрыть</string>
+    <string name="section_menu_move">Переместить</string>
+    <string name="section_move_hint">Стрелки вверх/вниз — переместить, OK — сохранить, ESC — отмена</string>
+    <string name="settings_restore_sections">Восстановить скрытые секции</string>
+    <string name="sections_restored">Скрытые секции восстановлены</string>
 </resources>

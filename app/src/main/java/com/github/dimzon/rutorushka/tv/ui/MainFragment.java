@@ -111,6 +111,15 @@ public final class MainFragment extends Fragment {
     private final List<Dialog> shownDialogs = new ArrayList<>();
     private CategoryAdapter categoryAdapter;
     private TorrentListAdapter torrentAdapter;
+    private SectionState sectionState;
+    private final List<RutorSection> visibleSections = new ArrayList<>();
+    private boolean sectionMoveMode;
+    @Nullable
+    private RutorSection movingSection;
+    @Nullable
+    private RutorSection pendingMoveSection;
+    @Nullable
+    private RutorSection pendingHideSection;
     private FavoritesStore favoritesStore;
     private WatchHistoryStore watchHistoryStore;
     private RecentlyOpenedStore recentlyOpenedStore;
@@ -173,12 +182,22 @@ public final class MainFragment extends Fragment {
         homeChannelsManager = new HomeChannelsManager(requireContext());
         torrentStoreRepository = TorrentStoreRepository.getInstance(requireContext());
 
+        sectionState = new SectionState(requireContext());
+        visibleSections.clear();
+        visibleSections.addAll(sectionState.visibleSections());
+        if (!visibleSections.contains(currentSection)) {
+            currentSection = visibleSections.contains(RutorSection.KINO)
+                    ? RutorSection.KINO : visibleSections.get(0);
+        }
+
         setupViews();
         UiApplier.INSTANCE.bind(binding.getRoot());
         binding.getRoot().getViewTreeObserver()
                 .addOnGlobalFocusChangeListener(focusChangeListener);
-        categoryAdapter = new CategoryAdapter(Arrays.asList(RutorSection.values()), this::selectSection);
+        categoryAdapter = new CategoryAdapter(visibleSections, this::selectSection);
         categoryAdapter.setOnSectionFocusedListener(this::selectSectionFromFocus);
+        categoryAdapter.setOnSectionLongClickListener(this::showSectionMenu);
+        categoryAdapter.setOnSectionKeyListener(this::onSectionKey);
         categoryAdapter.setFocusSelectionEnabled(false);
         categoryAdapter.select(currentSection);
         binding.categoryList.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -285,6 +304,10 @@ public final class MainFragment extends Fragment {
         if (binding == null) {
             return false;
         }
+        if (sectionMoveMode) {
+            cancelSectionMove();
+            return true;
+        }
         if (settingsVisible) {
             hideSettingsPanel(true);
             return true;
@@ -341,7 +364,7 @@ public final class MainFragment extends Fragment {
 
     /** Header focus changes the section immediately, but must not pull focus into content. */
     private void selectSectionFromFocus(RutorSection section) {
-        if (!categoryFocusEnabled) {
+        if (!categoryFocusEnabled || sectionMoveMode) {
             return;
         }
         if (section == RutorSection.SETTINGS) {
@@ -354,6 +377,177 @@ public final class MainFragment extends Fragment {
         } else {
             categoryAdapter.select(section);
         }
+    }
+
+    private void showSectionMenu(RutorSection section) {
+        if (binding == null || sectionState == null || sectionMoveMode
+                || section == RutorSection.SETTINGS) {
+            return;
+        }
+        boolean canHide = sectionState.canHide(section);
+        boolean canMove = sectionState.canMoveUp(section) || sectionState.canMoveDown(section);
+        if (!canHide && !canMove) {
+            return;
+        }
+        final int hideIndex = canHide ? 0 : -1;
+        final int moveIndex = canMove ? (canHide ? 1 : 0) : -1;
+        List<Object> actions = new ArrayList<>();
+        if (canHide) {
+            actions.add(getString(R.string.section_menu_hide));
+        }
+        if (canMove) {
+            actions.add(getString(R.string.section_menu_move));
+        }
+        ChoiceDialog.showActions(this, section.getLabelRes(), actions, () -> {
+            if (pendingHideSection != null) {
+                RutorSection pending = pendingHideSection;
+                pendingHideSection = null;
+                hideSection(pending);
+            }
+            if (pendingMoveSection != null) {
+                RutorSection pending = pendingMoveSection;
+                pendingMoveSection = null;
+                beginSectionMove(pending);
+            }
+        }, which -> {
+            if (which == hideIndex) {
+                pendingHideSection = section;
+            } else if (which == moveIndex) {
+                pendingMoveSection = section;
+            }
+        });
+    }
+
+    private void beginSectionMove(RutorSection section) {
+        if (section == null || section == RutorSection.SETTINGS || sectionState == null) {
+            return;
+        }
+        if (!sectionState.canMoveUp(section) && !sectionState.canMoveDown(section)) {
+            return;
+        }
+        sectionMoveMode = true;
+        movingSection = section;
+        sectionState.beginMove();
+        expandCategoryPanel();
+        focusCategory(section);
+        showToast(R.string.section_move_hint);
+    }
+
+    private boolean onSectionKey(RutorSection section, int keyCode, KeyEvent event) {
+        if (!sectionMoveMode || movingSection == null) {
+            return false;
+        }
+        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (down && event.getRepeatCount() == 0) {
+                moveSectionInRail(movingSection,
+                        keyCode == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
+            }
+            return true;
+        }
+        if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_DPAD_CENTER) {
+            if (!down) {
+                commitSectionMove();
+            }
+            return true;
+        }
+        return keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+    }
+
+    private void moveSectionInRail(RutorSection section, int direction) {
+        if (sectionState == null || categoryAdapter == null) {
+            return;
+        }
+        int before = visibleSections.indexOf(section);
+        if (!sectionState.move(section, direction)) {
+            return;
+        }
+        int after = sectionState.visibleSections().indexOf(section);
+        if (before < 0 || after < 0 || before == after) {
+            return;
+        }
+        categoryAdapter.moveSection(section, after);
+        binding.categoryList.post(() -> {
+            if (binding != null && sectionMoveMode
+                    && binding.categoryList.findFocus() == null) {
+                focusCategory(section);
+            }
+        });
+    }
+
+    private void commitSectionMove() {
+        if (!sectionMoveMode || sectionState == null) {
+            return;
+        }
+        sectionState.commitMove();
+        sectionMoveMode = false;
+        movingSection = null;
+        pendingMoveSection = null;
+        pendingHideSection = null;
+        categoryAdapter.select(currentSection);
+    }
+
+    private void cancelSectionMove() {
+        if (!sectionMoveMode || sectionState == null) {
+            return;
+        }
+        RutorSection focused = movingSection;
+        List<RutorSection> restored = sectionState.cancelMove();
+        sectionMoveMode = false;
+        movingSection = null;
+        pendingMoveSection = null;
+        pendingHideSection = null;
+        categoryFocusEnabled = false;
+        categoryAdapter.setFocusSelectionEnabled(false);
+        categoryAdapter.replaceSections(restored, currentSection);
+        if (focused != null) {
+            focusCategory(focused, () -> {
+                categoryFocusEnabled = true;
+                categoryAdapter.setFocusSelectionEnabled(true);
+            });
+        } else {
+            categoryFocusEnabled = true;
+            categoryAdapter.setFocusSelectionEnabled(true);
+        }
+    }
+
+    private void hideSection(RutorSection section) {
+        if (sectionState == null || !sectionState.canHide(section)) {
+            return;
+        }
+        List<RutorSection> before = new ArrayList<>(visibleSections);
+        int index = before.indexOf(section);
+        if (!sectionState.hide(section)) {
+            return;
+        }
+        List<RutorSection> after = sectionState.visibleSections();
+        RutorSection focusTarget = section;
+        if (index >= 0 && !after.isEmpty()) {
+            focusTarget = after.get(Math.min(index, after.size() - 1));
+            if (focusTarget == RutorSection.SETTINGS && after.size() > 1) {
+                focusTarget = after.get(after.size() - 2);
+            }
+        }
+        boolean wasCurrent = section == currentSection;
+        categoryFocusEnabled = false;
+        categoryAdapter.setFocusSelectionEnabled(false);
+        categoryAdapter.replaceSections(after, wasCurrent ? focusTarget : currentSection);
+        if (wasCurrent) {
+            loadSection(focusTarget, false);
+        }
+        focusCategory(focusTarget, () -> {
+            categoryFocusEnabled = true;
+            categoryAdapter.setFocusSelectionEnabled(true);
+        });
+    }
+
+    private void restoreHiddenSections() {
+        if (sectionState == null || !sectionState.restoreHidden()) {
+            return;
+        }
+        categoryAdapter.replaceSections(sectionState.visibleSections(), currentSection);
+        showToast(R.string.sections_restored);
     }
 
     private void onGlobalFocusChanged(View oldFocus, View newFocus) {
@@ -803,11 +997,11 @@ public final class MainFragment extends Fragment {
     }
 
     private void focusCategory(RutorSection section) {
-        focusCategory(Arrays.asList(RutorSection.values()).indexOf(section));
+        focusCategory(visibleSections.indexOf(section));
     }
 
     private void focusCategory(RutorSection section, @Nullable Runnable onFocused) {
-        focusCategory(Arrays.asList(RutorSection.values()).indexOf(section), onFocused);
+        focusCategory(visibleSections.indexOf(section), onFocused);
     }
 
     private void requestCategoryFocus(int position, int attempt, @Nullable Runnable onFocused) {
@@ -1141,6 +1335,18 @@ public final class MainFragment extends Fragment {
         };
         updateHistoryButton.run();
         dialogBinding.settingsHistoryClear.setOnClickListener(v -> confirmClearHistory(updateHistoryButton));
+
+        final Runnable updateRestoreSectionsButton = () -> {
+            boolean hasHidden = sectionState != null && sectionState.hasHiddenSections();
+            dialogBinding.settingsRestoreSections.setEnabled(hasHidden);
+            dialogBinding.settingsRestoreSections.setAlpha(hasHidden ? 1.0f : 0.45f);
+        };
+        updateRestoreSectionsButton.run();
+        dialogBinding.settingsRestoreSections.setOnClickListener(v -> {
+            restoreHiddenSections();
+            updateRestoreSectionsButton.run();
+        });
+
         dialogBinding.settingsVersion.setText(
                 getString(R.string.settings_version, BuildConfig.VERSION_NAME));
         dialogBinding.settingsClose.setOnClickListener(v -> hideSettingsPanel(true));
@@ -1359,6 +1565,12 @@ public final class MainFragment extends Fragment {
         categoryPanelCollapsed = false;
         categoryFocusEnabled = false;
         categoryPanelExpandedWidth = 0;
+        sectionMoveMode = false;
+        movingSection = null;
+        pendingMoveSection = null;
+        pendingHideSection = null;
+        sectionState = null;
+        visibleSections.clear();
         binding = null;
         super.onDestroyView();
     }

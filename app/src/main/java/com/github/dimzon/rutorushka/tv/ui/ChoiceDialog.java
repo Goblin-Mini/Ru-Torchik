@@ -14,6 +14,7 @@ import android.view.WindowManager;
 import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDialog;
 
 import com.github.dimzon.rutorushka.tv.R;
@@ -95,6 +96,17 @@ public final class ChoiceDialog extends AppCompatDialog {
     public ChoiceDialog(@NonNull Context context, @NonNull CharSequence title,
                         @NonNull List<Object> values, int selectedIndex,
                         @NonNull OnChoiceSelectedListener listener) {
+        this(context, title, values, selectedIndex, true, listener);
+    }
+
+    /**
+     * @param showSelection when false, the rows act as an action menu: no radio buttons and
+     *                      the first action receives focus.
+     */
+    public ChoiceDialog(@NonNull Context context, @NonNull CharSequence title,
+                        @NonNull List<Object> values, int selectedIndex,
+                        boolean showSelection,
+                        @NonNull OnChoiceSelectedListener listener) {
         super(context, R.style.Theme_Rutorushka_ChoiceDialog);
         List<Object> choices = new ArrayList<>(values);
 
@@ -109,11 +121,18 @@ public final class ChoiceDialog extends AppCompatDialog {
             final int choiceIndex = index;
             ItemChoiceBinding rowBinding = ItemChoiceBinding.inflate(inflater, container, false);
             View row = rowBinding.getRoot();
-            boolean selected = index == selectedIndex;
+            boolean selected = showSelection && index == selectedIndex;
             rowBinding.choiceLabel.setText(String.valueOf(choices.get(index)));
-            rowBinding.choiceRadio.setChecked(selected);
-            row.setActivated(selected);
-            row.setSelected(selected);
+            if (showSelection) {
+                rowBinding.choiceRadio.setChecked(selected);
+                row.setActivated(selected);
+                row.setSelected(selected);
+            } else {
+                rowBinding.choiceRadio.setVisibility(View.GONE);
+                if (selectedView == null) {
+                    selectedView = row;
+                }
+            }
             row.setOnClickListener(ignored -> {
                 listener.onChoiceSelected(choiceIndex);
                 dismiss();
@@ -155,6 +174,18 @@ public final class ChoiceDialog extends AppCompatDialog {
         ChoiceDialog dialog = new ChoiceDialog(fragment.requireContext(),
                 fragment.getString(titleRes), values, selectedIndex, listener);
         fragment.showTrackedDialog(dialog, null);
+        UiApplier.INSTANCE.trackDialog(dialog);
+        FullscreenActivity.applyFullscreen(dialog.getWindow());
+    }
+
+    /** Radio-less action list used for the rail context menu. */
+    public static void showActions(@NonNull MainFragment fragment, int titleRes,
+                                   @NonNull List<Object> values,
+                                   @Nullable Runnable onDismiss,
+                                   @NonNull OnChoiceSelectedListener listener) {
+        ChoiceDialog dialog = new ChoiceDialog(fragment.requireContext(),
+                fragment.getString(titleRes), values, -1, false, listener);
+        fragment.showTrackedDialog(dialog, onDismiss);
         UiApplier.INSTANCE.trackDialog(dialog);
         FullscreenActivity.applyFullscreen(dialog.getWindow());
     }

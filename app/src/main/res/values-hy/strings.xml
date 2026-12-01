@@ -139,4 +139,9 @@
     <string name="color_scheme_violet">Մանուշակագույն</string>
     <string name="color_scheme_violet_oled">Մանուշակագույն (OLED)</string>
     <string name="choice_value_format">%1$s: %2$s</string>
+    <string name="section_menu_hide">Թաքցնել</string>
+    <string name="section_menu_move">Տեղափոխել</string>
+    <string name="section_move_hint">Վերև/ներքև — տեղափոխել, OK — պահպանել, ESC — չեղարկել</string>
+    <string name="settings_restore_sections">Թաքցված բաժինների վերականգնում</string>
+    <string name="sections_restored">Թաքցված բաժինները վերականգնվեցին</string>
 </resources>

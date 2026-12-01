@@ -29,10 +29,23 @@ public final class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.
         void onSectionFocused(RutorSection section);
     }
 
+    public interface OnSectionLongClickListener {
+        void onSectionLongClick(RutorSection section);
+    }
+
+    /** Handles rail keys before the row turns them into clicks (used by the reorder mode). */
+    public interface OnSectionKeyListener {
+        boolean onSectionKey(RutorSection section, int keyCode, KeyEvent event);
+    }
+
     private final List<RutorSection> sections;
     private final OnSectionClickListener clickListener;
     @Nullable
     private OnSectionFocusedListener focusedListener;
+    @Nullable
+    private OnSectionLongClickListener longClickListener;
+    @Nullable
+    private OnSectionKeyListener keyListener;
     private boolean focusSelectionEnabled = true;
     private int selectedPosition = RecyclerView.NO_POSITION;
 
@@ -45,8 +58,41 @@ public final class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.
         focusedListener = listener;
     }
 
+    public void setOnSectionLongClickListener(@Nullable OnSectionLongClickListener listener) {
+        longClickListener = listener;
+    }
+
+    public void setOnSectionKeyListener(@Nullable OnSectionKeyListener listener) {
+        keyListener = listener;
+    }
+
     public void setFocusSelectionEnabled(boolean enabled) {
         focusSelectionEnabled = enabled;
+    }
+
+    public void replaceSections(@NonNull List<RutorSection> ordered, RutorSection selected) {
+        sections.clear();
+        sections.addAll(ordered);
+        selectedPosition = sections.indexOf(selected);
+        notifyDataSetChanged();
+    }
+
+    /** Moves an already visible item and keeps its view (and focus) instead of rebinding. */
+    public void moveSection(RutorSection section, int to) {
+        int from = sections.indexOf(section);
+        if (from < 0 || to < 0 || to >= sections.size() || from == to) {
+            return;
+        }
+        sections.remove(from);
+        sections.add(to, section);
+        if (selectedPosition == from) {
+            selectedPosition = to;
+        } else if (from < selectedPosition && to >= selectedPosition) {
+            selectedPosition--;
+        } else if (from > selectedPosition && to <= selectedPosition) {
+            selectedPosition++;
+        }
+        notifyItemMoved(from, to);
     }
 
     public void select(RutorSection section) {
@@ -125,15 +171,27 @@ public final class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.
                 }
             });
             if (section == RutorSection.SETTINGS) {
+                categoryName.setOnLongClickListener(null);
+            } else {
+                categoryName.setOnLongClickListener(view -> {
+                    if (longClickListener == null) {
+                        return false;
+                    }
+                    longClickListener.onSectionLongClick(section);
+                    return true;
+                });
+            }
+            categoryName.setOnKeyListener((view, keyCode, event) -> {
+                if (keyListener != null && keyListener.onSectionKey(section, keyCode, event)) {
+                    return true;
+                }
                 // The settings panel appears next to the rail as soon as this item is focused,
                 // so a geometric Down search would otherwise move focus into it. Enter and
                 // Right are the explicit ways to enter the panel.
-                categoryName.setOnKeyListener((view, keyCode, event) ->
-                        keyCode == KeyEvent.KEYCODE_DPAD_DOWN
-                                && event.getAction() == KeyEvent.ACTION_DOWN);
-            } else {
-                categoryName.setOnKeyListener(null);
-            }
+                return section == RutorSection.SETTINGS
+                        && keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                        && event.getAction() == KeyEvent.ACTION_DOWN;
+            });
             UiApplier.INSTANCE.bind(itemView);
         }
 

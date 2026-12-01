@@ -139,4 +139,9 @@
     <string name="color_scheme_violet">Күлгін</string>
     <string name="color_scheme_violet_oled">Күлгін (OLED)</string>
     <string name="choice_value_format">%1$s: %2$s</string>
+    <string name="section_menu_hide">Жасыру</string>
+    <string name="section_menu_move">Жылжыту</string>
+    <string name="section_move_hint">Жоғары/төмен — жылжыту, OK — сақтау, ESC — болдырмау</string>
+    <string name="settings_restore_sections">Жасырылған бөлімдерді қалпына келтіру</string>
+    <string name="sections_restored">Жасырылған бөлімдер қалпына келтірілді</string>
 </resources>
