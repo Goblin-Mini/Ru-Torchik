@@ -10,6 +10,7 @@ import org.jsoup.nodes.Attribute;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
+import okhttp3.Call;
 import okhttp3.MediaType;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -28,6 +29,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -38,6 +46,12 @@ public class RutorParser {
     private static final Object DIRECT_SOURCE_LOCK = new Object();
     private static final Set<String> UNAVAILABLE_DIRECT_BASE_URLS =
             Collections.synchronizedSet(new LinkedHashSet<String>());
+    private static final ExecutorService PROBE_EXECUTOR =
+            Executors.newCachedThreadPool(runnable -> {
+                Thread thread = new Thread(runnable, "rutor-mirror-probe");
+                thread.setDaemon(true);
+                return thread;
+            });
     private static volatile String selectedDirectBaseUrl;
     private static volatile boolean directSourceResolved;
     private static volatile int sourceGeneration;
@@ -413,6 +427,12 @@ public class RutorParser {
     }
 
     static Document connect(String url, String referrer, int timeoutMs) throws IOException {
+        try (Response response = newCall(url, referrer, timeoutMs).execute()) {
+            return parseDocument(response);
+        }
+    }
+
+    private static Call newCall(String url, String referrer, int timeoutMs) {
         Request.Builder request = new Request.Builder()
                 .url(url)
                 .header("User-Agent", Constants.USER_AGENT)
@@ -421,22 +441,23 @@ public class RutorParser {
         if (referer != null) {
             request.header("Referer", referer);
         }
-        try (Response response = NetworkClient.getInstance().newCall(
-                request.build(), timeoutMs).execute()) {
-            if (!response.isSuccessful()) {
-                throw new IOException("HTTP " + response.code());
-            }
-            ResponseBody body = response.body();
-            if (body == null) {
-                throw new RutorException(RutorException.Kind.EMPTY_RESPONSE, "");
-            }
-            MediaType contentType = body.contentType();
-            java.nio.charset.Charset responseCharset = contentType == null
-                    ? null : contentType.charset();
-            String charset = responseCharset == null ? null : responseCharset.name();
-            InputStream input = body.byteStream();
-            return Jsoup.parse(input, charset, response.request().url().toString());
+        return NetworkClient.getInstance().newCall(request.build(), timeoutMs);
+    }
+
+    private static Document parseDocument(Response response) throws IOException {
+        if (!response.isSuccessful()) {
+            throw new IOException("HTTP " + response.code());
         }
+        ResponseBody body = response.body();
+        if (body == null) {
+            throw new RutorException(RutorException.Kind.EMPTY_RESPONSE, "");
+        }
+        MediaType contentType = body.contentType();
+        java.nio.charset.Charset responseCharset = contentType == null
+                ? null : contentType.charset();
+        String charset = responseCharset == null ? null : responseCharset.name();
+        InputStream input = body.byteStream();
+        return Jsoup.parse(input, charset, response.request().url().toString());
     }
 
     private List<TorrentItem> loadList(String path, RutorException.Kind errorKind)
@@ -477,19 +498,18 @@ public class RutorParser {
             }
             selectedDirectBaseUrl = null;
             int generation = sourceGeneration;
-            String resolved = null;
             NetworkClient networkClient = NetworkClient.getInstance();
             List<String> bases = NetworkSettings.directBases(networkClient.appContext());
+            List<String> candidates = new ArrayList<String>();
             for (String baseUrl : orderedDirectBases(networkClient.currentConfig(), bases)) {
-                if (UNAVAILABLE_DIRECT_BASE_URLS.contains(baseUrl)) {
-                    continue;
+                if (!UNAVAILABLE_DIRECT_BASE_URLS.contains(baseUrl)) {
+                    candidates.add(baseUrl);
                 }
-                if (isDirectSourceAvailable(baseUrl)) {
-                    resolved = baseUrl;
-                    Log.i(TAG, "Selected public Rutor source: " + baseUrl);
-                    break;
-                }
-                UNAVAILABLE_DIRECT_BASE_URLS.add(baseUrl);
+            }
+            int selectedIndex = probeCandidates(candidates);
+            String resolved = selectedIndex >= 0 ? candidates.get(selectedIndex) : null;
+            if (resolved != null) {
+                Log.i(TAG, "Selected public Rutor source: " + resolved);
             }
             if (generation == sourceGeneration) {
                 selectedDirectBaseUrl = resolved;
@@ -497,6 +517,143 @@ public class RutorParser {
             }
             return resolved;
         }
+    }
+
+    /**
+     * Probes all candidates in parallel and returns the highest-priority successful index.
+     * The overall wait is bounded by the per-probe timeout plus a small backstop.
+     */
+    private static int probeCandidates(List<String> candidates) {
+        int size = candidates.size();
+        if (size == 0) {
+            return -1;
+        }
+        ExecutorCompletionService<ProbeResult> completion =
+                new ExecutorCompletionService<ProbeResult>(PROBE_EXECUTOR);
+        List<MirrorProbe> probes = new ArrayList<MirrorProbe>(size);
+        Boolean[] results = new Boolean[size];
+        for (int index = 0; index < size; index++) {
+            MirrorProbe probe = new MirrorProbe(candidates.get(index), index);
+            probes.add(probe);
+            completion.submit(probe);
+        }
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(
+                Constants.PROBE_TIMEOUT_MS + 2000L);
+        int remaining = size;
+        int selected = -1;
+        try {
+            while (remaining > 0) {
+                long waitNanos = deadline - System.nanoTime();
+                if (waitNanos <= 0) {
+                    break;
+                }
+                Future<ProbeResult> future = completion.poll(waitNanos, TimeUnit.NANOSECONDS);
+                if (future == null) {
+                    break;
+                }
+                ProbeResult result = future.get();
+                remaining--;
+                results[result.index] = result.available;
+                selected = firstConfirmedSuccess(results);
+                if (selected >= 0) {
+                    break;
+                }
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException exception) {
+            Log.e(TAG, "Mirror probe failed", exception);
+        } finally {
+            for (MirrorProbe probe : probes) {
+                probe.cancel();
+            }
+            for (int index = 0; index < size; index++) {
+                if (Boolean.FALSE.equals(results[index])) {
+                    UNAVAILABLE_DIRECT_BASE_URLS.add(candidates.get(index));
+                }
+            }
+        }
+        return selected >= 0 ? selected : firstAnySuccess(results);
+    }
+
+    static int firstConfirmedSuccess(Boolean[] results) {
+        for (int index = 0; index < results.length; index++) {
+            if (Boolean.TRUE.equals(results[index])) {
+                return index;
+            }
+            if (results[index] == null) {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    static int firstAnySuccess(Boolean[] results) {
+        for (int index = 0; index < results.length; index++) {
+            if (Boolean.TRUE.equals(results[index])) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    private static final class ProbeResult {
+        final int index;
+        final boolean available;
+
+        ProbeResult(int index, boolean available) {
+            this.index = index;
+            this.available = available;
+        }
+    }
+
+    private static final class MirrorProbe implements Callable<ProbeResult> {
+        private final String baseUrl;
+        private final int index;
+        private volatile Call call;
+        private volatile boolean cancelled;
+
+        MirrorProbe(String baseUrl, int index) {
+            this.baseUrl = baseUrl;
+            this.index = index;
+        }
+
+        @Override
+        public ProbeResult call() {
+            if (cancelled) {
+                return new ProbeResult(index, false);
+            }
+            String probeUrl = browseProbeUrl(baseUrl);
+            Call current = newCall(probeUrl, baseUrl, Constants.PROBE_TIMEOUT_MS);
+            call = current;
+            try (Response response = current.execute()) {
+                Document document = parseDocument(response);
+                boolean available = isRutorCatalogDocument(document);
+                if (!available) {
+                    Log.w(TAG, "Probe returned no Rutor rows: " + probeUrl
+                            + ", title=" + (document.title().isEmpty()
+                            ? "<empty>" : document.title()));
+                }
+                return new ProbeResult(index, available);
+            } catch (Exception exception) {
+                Log.e(TAG, "Probe failed: " + probeUrl, exception);
+                return new ProbeResult(index, false);
+            }
+        }
+
+        void cancel() {
+            cancelled = true;
+            Call current = call;
+            if (current != null) {
+                current.cancel();
+            }
+        }
+    }
+
+    private static String browseProbeUrl(String baseUrl) {
+        String base = baseUrl.endsWith("/")
+                ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        return base + "/browse/0/1/0/2";
     }
 
     static List<String> orderedDirectBases(NetworkSettings.Config config, List<String> bases) {
@@ -519,23 +676,6 @@ public class RutorParser {
     public static String getSelectedBaseUrl() {
         String selected = selectedDirectBaseUrl;
         return selected != null ? selected : FALLBACK_BASE_URL;
-    }
-
-    private static boolean isDirectSourceAvailable(String baseUrl) {
-        String probeUrl = baseUrl + "/browse/0/1/0/2";
-        try {
-            Document document = connect(probeUrl, baseUrl,
-                    Constants.PROBE_TIMEOUT_MS);
-            boolean available = isRutorCatalogDocument(document);
-            if (!available) {
-                Log.w(TAG, "Probe returned no Rutor rows: " + probeUrl
-                        + ", title=" + (document.title().isEmpty() ? "<empty>" : document.title()));
-            }
-            return available;
-        } catch (Exception exception) {
-            Log.e(TAG, "Probe failed: " + probeUrl, exception);
-            return false;
-        }
     }
 
     private static void forgetDirectSource(String failedBaseUrl) {

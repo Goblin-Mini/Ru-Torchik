@@ -85,6 +85,7 @@ public final class MainFragment extends Fragment {
 
     private final RutorParser parser = new RutorParser();
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService localExecutor = Executors.newSingleThreadExecutor();
     private final ActivityResultLauncher<Intent> voiceSearchLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),
                     this::handleVoiceSearchResult);
@@ -791,12 +792,8 @@ public final class MainFragment extends Fragment {
         if (section.isSearch() && currentQuery.trim().isEmpty()) {
             return;
         }
-        if (section.isFavorites()) {
-            commitLocalList(favoritesStore.items(), -1, focusFirstTorrent);
-            return;
-        }
-        if (section.isHistory()) {
-            commitLocalList(watchHistoryStore.items(), -1, focusFirstTorrent);
+        if (section.isFavorites() || section.isHistory()) {
+            loadLocalSection(section, generation, focusFirstTorrent);
             return;
         }
 
@@ -813,6 +810,36 @@ public final class MainFragment extends Fragment {
                     return;
                 }
                 postRemoteResult(generation, section, result, focusFirstTorrent);
+            });
+        } catch (RejectedExecutionException ignored) {
+            // The fragment is already being destroyed.
+        }
+    }
+
+    /** Reads SQLite-backed favorites/history off the UI thread, then commits on the main thread. */
+    private void loadLocalSection(RutorSection section, int generation,
+                                  boolean focusFirstTorrent) {
+        final boolean favorites = section.isFavorites();
+        final android.app.Activity activity = getActivity();
+        if (activity == null) {
+            return;
+        }
+        try {
+            localExecutor.execute(() -> {
+                List<TorrentItem> items;
+                try {
+                    items = favorites ? favoritesStore.items() : watchHistoryStore.items();
+                } catch (RuntimeException exception) {
+                    postLoadError(generation, exception);
+                    return;
+                }
+                final List<TorrentItem> results = new ArrayList<>(items);
+                activity.runOnUiThread(() -> {
+                    if (!isCurrentLoad(generation)) {
+                        return;
+                    }
+                    commitLocalList(section, results, -1, focusFirstTorrent);
+                });
             });
         } catch (RejectedExecutionException ignored) {
             // The fragment is already being destroyed.
@@ -1029,8 +1056,8 @@ public final class MainFragment extends Fragment {
         return viewReady && binding != null && generation == loadGeneration && isAdded();
     }
 
-    private void commitLocalList(List<TorrentItem> items, int preferredPosition,
-                                 boolean focusFirst) {
+    private void commitLocalList(RutorSection section, List<TorrentItem> items,
+                                 int preferredPosition, boolean focusFirst) {
         List<TorrentItem> results = items == null ? new ArrayList<>() : new ArrayList<>(items);
         contentReadyForSection = true;
         pendingContentFocus = false;
@@ -1049,7 +1076,7 @@ public final class MainFragment extends Fragment {
             }
         });
         showEmptyState(results.isEmpty()
-                ? (currentSection.isFavorites()
+                ? (section.isFavorites()
                         ? R.string.favorites_empty : R.string.watch_history_empty)
                 : 0);
     }
@@ -1062,7 +1089,7 @@ public final class MainFragment extends Fragment {
         boolean added = favoritesStore.toggle(item);
         if (currentSection.isFavorites()) {
             List<TorrentItem> favorites = favoritesStore.items();
-            commitLocalList(favorites, position, false);
+            commitLocalList(RutorSection.FAVORITES, favorites, position, false);
             if (favorites.isEmpty()) {
                 binding.categoryList.post(() -> focusCategory(RutorSection.FAVORITES));
             }
@@ -1082,7 +1109,7 @@ public final class MainFragment extends Fragment {
             return;
         }
         List<TorrentItem> remaining = watchHistoryStore.items();
-        commitLocalList(remaining, position, false);
+        commitLocalList(RutorSection.HISTORY, remaining, position, false);
         if (remaining.isEmpty()) {
             binding.categoryList.post(() -> focusCategory(RutorSection.HISTORY));
         }
@@ -2045,7 +2072,8 @@ public final class MainFragment extends Fragment {
                 .setPositiveButton(R.string.watch_history_clear_confirm, (dialog, which) -> {
                     if (watchHistoryStore.clear()) {
                         if (currentSection.isHistory()) {
-                            commitLocalList(new ArrayList<>(), -1, false);
+                            commitLocalList(RutorSection.HISTORY,
+                                    new ArrayList<>(), -1, false);
                             focusCategory(RutorSection.HISTORY);
                         }
                         homeChannelsManager.syncAsync();
@@ -2103,10 +2131,8 @@ public final class MainFragment extends Fragment {
         torrentAdapter.notifyItemRangeChanged(0, torrentAdapter.getItemCount());
         refreshSearchHistorySuggestions();
         if (!firstResume) {
-            if (currentSection.isFavorites()) {
-                commitLocalList(favoritesStore.items(), -1, false);
-            } else if (currentSection.isHistory()) {
-                commitLocalList(watchHistoryStore.items(), -1, false);
+            if (currentSection.isFavorites() || currentSection.isHistory()) {
+                loadLocalSection(currentSection, loadGeneration, false);
             }
         }
         firstResume = false;
@@ -2168,6 +2194,7 @@ public final class MainFragment extends Fragment {
     public void onDestroy() {
         destroySpeechRecognizer();
         executor.shutdownNow();
+        localExecutor.shutdownNow();
         updateExecutor.shutdownNow();
         super.onDestroy();
     }
