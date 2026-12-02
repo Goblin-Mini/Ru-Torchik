@@ -21,6 +21,8 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.PasswordAuthentication;
 import java.net.Proxy;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyManagementException;
@@ -29,10 +31,12 @@ import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -132,6 +136,11 @@ public final class NetworkClient implements Call.Factory {
         return currentConfig;
     }
 
+    /** Application context shared with data-layer helpers in this package. */
+    Context appContext() {
+        return appContext;
+    }
+
     /** This factory identity never changes; every call resolves the current client. */
     public Call.Factory getCallFactory() {
         return callFactory;
@@ -162,9 +171,9 @@ public final class NetworkClient implements Call.Factory {
         NetworkSettings.ValidationError validationError = NetworkSettings.validate(candidate);
         if (validationError != null) {
             String detail = appContext.getString(validationError.messageRes);
-            results.add(new DiagnosticResult("rutor.info", false, detail));
-            results.add(new DiagnosticResult("rutor.is", false, detail));
-            results.add(new DiagnosticResult("rutor.lib", false, detail));
+            for (String baseUrl : diagnosticBases()) {
+                results.add(new DiagnosticResult(hostOf(baseUrl), false, detail));
+            }
             return results;
         }
 
@@ -191,13 +200,70 @@ public final class NetworkClient implements Call.Factory {
     private List<DiagnosticResult> diagnoseMirrors(OkHttpClient client,
                                                     NetworkSettings.Config config) {
         List<DiagnosticResult> results = new ArrayList<DiagnosticResult>();
-        results.add(diagnoseMirror(appContext, client, "rutor.info",
-                "https://rutor.info/browse/0/1/0/2", config));
-        results.add(diagnoseMirror(appContext, client, "rutor.is",
-                "https://rutor.is/browse/0/1/0/2", config));
-        results.add(diagnoseMirror(appContext, client, "rutor.lib",
-                "http://rutor.lib/browse/0/1/0/2", config));
+        for (String baseUrl : diagnosticBases()) {
+            results.add(diagnoseMirror(appContext, client, hostOf(baseUrl),
+                    probeUrl(baseUrl), config));
+        }
         return results;
+    }
+
+    /** Probes each mirror host once, keeping the first (HTTPS-preferred) entry per host. */
+    private List<String> diagnosticBases() {
+        List<String> bases = new ArrayList<String>();
+        Set<String> hosts = new HashSet<String>();
+        for (String baseUrl : NetworkSettings.directBases(appContext)) {
+            if (hosts.add(hostOf(baseUrl))) {
+                bases.add(baseUrl);
+            }
+        }
+        return bases;
+    }
+
+    private static String hostOf(String baseUrl) {
+        String host = parseHost(baseUrl);
+        return host == null || host.isEmpty() ? baseUrl : host;
+    }
+
+    /** Hosts explicitly listed with an http:// scheme in res/raw/mirrors.json. */
+    static Set<String> cleartextHosts(List<String> bases) {
+        Set<String> hosts = new HashSet<String>();
+        for (String baseUrl : bases) {
+            if (!baseUrl.regionMatches(true, 0, "http://", 0, 7)) {
+                continue;
+            }
+            String host = parseHost(baseUrl);
+            if (host != null && !host.isEmpty()) {
+                hosts.add(host.toLowerCase(Locale.US));
+            }
+        }
+        return hosts;
+    }
+
+    static boolean isCleartextHostAllowed(String host, Set<String> allowedHosts) {
+        if (host == null) {
+            return false;
+        }
+        String normalized = host.toLowerCase(Locale.US);
+        for (String allowed : allowedHosts) {
+            if (normalized.equals(allowed) || normalized.endsWith("." + allowed)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String parseHost(String url) {
+        try {
+            return new URI(url).getHost();
+        } catch (URISyntaxException exception) {
+            return null;
+        }
+    }
+
+    private static String probeUrl(String baseUrl) {
+        String base = baseUrl.endsWith("/")
+                ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        return base + "/browse/0/1/0/2";
     }
 
     public static final class DiagnosticResult {
@@ -238,7 +304,9 @@ public final class NetworkClient implements Call.Factory {
         }
     }
 
-    private static OkHttpClient buildClient(NetworkSettings.Config config) {
+    private OkHttpClient buildClient(NetworkSettings.Config config) {
+        Set<String> allowedCleartextHosts =
+                cleartextHosts(NetworkSettings.directBases(appContext));
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
                 .callTimeout(20, TimeUnit.SECONDS)
                 .connectTimeout(15, TimeUnit.SECONDS)
@@ -247,7 +315,17 @@ public final class NetworkClient implements Call.Factory {
                 .followRedirects(true)
                 .followSslRedirects(true)
                 .dns(dnsFor(config))
-                .proxy(proxyFor(config));
+                .proxy(proxyFor(config))
+                // NSC permits cleartext app-wide; the mirror list stays the single source.
+                .addNetworkInterceptor(chain -> {
+                    Request request = chain.request();
+                    String host = request.url().host();
+                    if (!request.isHttps()
+                            && !isCleartextHostAllowed(host, allowedCleartextHosts)) {
+                        throw new IOException("Cleartext HTTP is not allowed for " + host);
+                    }
+                    return chain.proceed(request);
+                });
 
         if (config.proxyType == NetworkSettings.ProxyType.HTTP
                 && hasProxyCredentials(config)) {

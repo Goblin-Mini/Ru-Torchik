@@ -59,7 +59,7 @@
     <string name="tls_warning">Қауіпсіз: байланысты ауыстыру мүмкін. Тек диагностика үшін қосыңыз.</string>
     <string name="network_apply">Қолдану</string>
     <string name="network_diagnose">Қол жетімділікті тексеру</string>
-    <string name="network_diagnostics_running">rutor.info, rutor.is және rutor.lib тексерілуі…</string>
+    <string name="network_diagnostics_running">Айналар тексерілуде…</string>
     <string name="network_diagnostics_result">Диагностика нәтижесі</string>
     <string name="network_settings_saved">Желі параметрлері қолданылды</string>
     <string name="msg_press_again_to_exit">Шығу үшін тағы бір рет басыңыз</string>

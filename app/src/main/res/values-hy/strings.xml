@@ -59,7 +59,7 @@
     <string name="tls_warning">Անապահով է: հնարավոր է կապի կեղծում: Միացրեք միայն ախտորոշման համար:</string>
     <string name="network_apply">Կիրառել</string>
     <string name="network_diagnose">Ստուգել հասանելիությունը</string>
-    <string name="network_diagnostics_running">Ստուգվում են rutor.info, rutor.is և rutor.lib…</string>
+    <string name="network_diagnostics_running">Հայելիների ստուգում…</string>
     <string name="network_diagnostics_result">Ախտորոշման արդյունք</string>
     <string name="network_settings_saved">Ցանցի կարգավորումները կիրառվեցին</string>
     <string name="msg_press_again_to_exit">Սեղմեք ևս մեկ անգամ ելքի համար</string>

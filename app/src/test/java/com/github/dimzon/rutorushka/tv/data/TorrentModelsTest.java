@@ -103,9 +103,7 @@ public class TorrentModelsTest {
 
     @Test
     public void constantsUseConfirmedDirectSourcesAndIdentity() {
-        assertEquals(Arrays.asList("https://rutor.info", "http://rutor.info",
-                "https://rutor.is", "http://rutor.is", "http://rutor.lib"),
-                Constants.DIRECT_BASES);
+        assertEquals("https://rutor.info", Constants.DEFAULT_BASE_URL);
         assertEquals("Mozilla/5.0 (Linux; Android 10; Android TV) AppleWebKit/537.36 "
                 + "Chrome/120 Safari/537.36", Constants.USER_AGENT);
         assertEquals(Constants.USER_AGENT, Constants.POSTER_USER_AGENT);

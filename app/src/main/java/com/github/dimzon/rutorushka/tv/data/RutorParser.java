@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
 /** Direct-only Rutor HTTP client and HTML parser. */
 public class RutorParser {
     private static final String TAG = "RutorushkaParser";
-    private static final String FALLBACK_BASE_URL = Constants.DIRECT_BASES.get(0);
+    private static final String FALLBACK_BASE_URL = Constants.DEFAULT_BASE_URL;
     private static final Object DIRECT_SOURCE_LOCK = new Object();
     private static final Set<String> UNAVAILABLE_DIRECT_BASE_URLS =
             new LinkedHashSet<String>();
@@ -474,7 +474,9 @@ public class RutorParser {
                 directSourceResolved = false;
             }
             selectedDirectBaseUrl = null;
-            for (String baseUrl : orderedDirectBases(NetworkClient.getInstance().currentConfig())) {
+            NetworkClient networkClient = NetworkClient.getInstance();
+            List<String> bases = NetworkSettings.directBases(networkClient.appContext());
+            for (String baseUrl : orderedDirectBases(networkClient.currentConfig(), bases)) {
                 if (UNAVAILABLE_DIRECT_BASE_URLS.contains(baseUrl)) {
                     continue;
                 }
@@ -490,17 +492,15 @@ public class RutorParser {
         }
     }
 
-    static List<String> orderedDirectBases(NetworkSettings.Config config) {
+    static List<String> orderedDirectBases(NetworkSettings.Config config, List<String> bases) {
         String preferredBase = config == null ? "auto" : config.preferredMirror;
-        if (preferredBase == null || "auto".equalsIgnoreCase(preferredBase)) {
-            return Constants.DIRECT_BASES;
-        }
-        if (preferredBase == null || !Constants.DIRECT_BASES.contains(preferredBase)) {
-            return Constants.DIRECT_BASES;
+        if (preferredBase == null || "auto".equalsIgnoreCase(preferredBase)
+                || !bases.contains(preferredBase)) {
+            return bases;
         }
         List<String> ordered = new ArrayList<String>();
         ordered.add(preferredBase);
-        for (String baseUrl : Constants.DIRECT_BASES) {
+        for (String baseUrl : bases) {
             if (!preferredBase.equals(baseUrl)) {
                 ordered.add(baseUrl);
             }

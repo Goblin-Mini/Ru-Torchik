@@ -1,5 +1,6 @@
 package com.github.dimzon.rutorushka.tv.data;
 
+import com.github.dimzon.rutorushka.tv.utils.Constants;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -42,9 +43,10 @@ public final class TorrentJsonCodec {
         if (torrentId <= 0) {
             throw new IllegalArgumentException("Torrent ID must be positive");
         }
-        String base = publicBaseUrl == null ? "https://rutor.info" : publicBaseUrl.trim();
+        String base = publicBaseUrl == null ? Constants.DEFAULT_BASE_URL
+                : publicBaseUrl.trim();
         if (base.isEmpty()) {
-            base = "https://rutor.info";
+            base = Constants.DEFAULT_BASE_URL;
         }
         while (base.endsWith("/")) {
             base = base.substring(0, base.length() - 1);

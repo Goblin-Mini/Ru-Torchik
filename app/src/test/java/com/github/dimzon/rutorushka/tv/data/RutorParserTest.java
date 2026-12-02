@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
@@ -202,18 +203,19 @@ public class RutorParserTest {
 
     @Test
     public void preferredMirrorIsTriedFirstWithoutDroppingFallbacks() {
+        List<String> bases = Arrays.asList("https://rutor.info", "http://rutor.info",
+                "https://rutor.is", "http://rutor.is", "http://rutor.lib", "http://6tor.org");
         NetworkSettings.Config config = new NetworkSettings.Builder()
                 .preferredMirror("http://rutor.is")
                 .build();
-        List<String> ordered = RutorParser.orderedDirectBases(config);
+        List<String> ordered = RutorParser.orderedDirectBases(config, bases);
 
-        assertEquals(com.github.dimzon.rutorushka.tv.utils.Constants.DIRECT_BASES.size(),
-                ordered.size());
+        assertEquals(bases.size(), ordered.size());
         assertEquals("http://rutor.is", ordered.get(0));
         assertTrue(ordered.contains("https://rutor.info"));
         assertTrue(ordered.stream().anyMatch(url -> url.contains("rutor.lib")));
-        assertEquals(com.github.dimzon.rutorushka.tv.utils.Constants.DIRECT_BASES,
-                RutorParser.orderedDirectBases(NetworkSettings.defaults()));
+        assertTrue(ordered.stream().anyMatch(url -> url.contains("6tor.org")));
+        assertEquals(bases, RutorParser.orderedDirectBases(NetworkSettings.defaults(), bases));
     }
 
     @Test

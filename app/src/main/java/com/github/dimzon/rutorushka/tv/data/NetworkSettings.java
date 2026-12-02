@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.github.dimzon.rutorushka.tv.R;
+import com.github.dimzon.rutorushka.tv.utils.Constants;
 
 import org.json.JSONArray;
 
@@ -14,7 +15,6 @@ import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -344,13 +344,23 @@ public final class NetworkSettings {
                 } catch (Exception exception) {
                     loaded.clear();
                     loaded.add(AUTO_MIRROR);
-                    loaded.addAll(Arrays.asList("https://rutor.info", "http://rutor.info",
-                            "https://rutor.is", "http://rutor.is", "http://rutor.lib"));
+                    loaded.add(Constants.DEFAULT_BASE_URL);
                 }
                 mirrorCache = Collections.unmodifiableList(loaded);
             }
             return mirrorCache;
         }
+    }
+
+    /** Ordered base URLs from mirrors.json, without the "auto" pseudo-entry. */
+    public static List<String> directBases(Context context) {
+        List<String> bases = new ArrayList<>();
+        for (String mirror : mirrors(context)) {
+            if (!AUTO_MIRROR.equalsIgnoreCase(mirror)) {
+                bases.add(mirror);
+            }
+        }
+        return Collections.unmodifiableList(bases);
     }
 
     private static String preferredMirrorValue(String value) {

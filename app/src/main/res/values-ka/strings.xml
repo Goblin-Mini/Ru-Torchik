@@ -59,7 +59,7 @@
     <string name="tls_warning">არაუსაფრთხო: კავშირის გაცვლა შესაძლებელია. ჩართეთ მხოლოდ დიაგნოსტიკისთვის.</string>
     <string name="network_apply">გამოყენება</string>
     <string name="network_diagnose">ხელმისაწვდომობის შემოწმება</string>
-    <string name="network_diagnostics_running">rutor.info, rutor.is და rutor.lib შემოწმება…</string>
+    <string name="network_diagnostics_running">სარკეების შემოწმება…</string>
     <string name="network_diagnostics_result">დიაგნოსტიკის შედეგი</string>
     <string name="network_settings_saved">ქსელის პარამეტრები გამოყენებულია</string>
     <string name="msg_press_again_to_exit">გასასვლელად კიდევ ერთხელ დააჭირეთ</string>

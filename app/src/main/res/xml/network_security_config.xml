@@ -1,17 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Cleartext HTTP is restricted at runtime by NetworkClient: only hosts listed
+    with an http:// scheme in res/raw/mirrors.json are allowed. Keeping the list
+    out of this file makes mirrors.json the single source for mirrors.
+-->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false">
-        <trust-anchors>
-            <certificates src="system" />
-        </trust-anchors>
-    </base-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">rutor.info</domain>
-        <domain includeSubdomains="true">rutor.is</domain>
-        <domain includeSubdomains="true">rutor.lib</domain>
+    <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />
             <certificates src="@raw/isrg_root_x1" />
         </trust-anchors>
-    </domain-config>
+    </base-config>
 </network-security-config>

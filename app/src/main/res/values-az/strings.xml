@@ -59,7 +59,7 @@
     <string name="tls_warning">Təhlükəsiz deyil: bağlantı əvəzlənə bilər. Yalnız diaqnostika üçün aktivləşdirin.</string>
     <string name="network_apply">Tətbiq et</string>
     <string name="network_diagnose">Əlçatanlığı yoxla</string>
-    <string name="network_diagnostics_running">rutor.info, rutor.is və rutor.lib yoxlanılır…</string>
+    <string name="network_diagnostics_running">Güzgülər yoxlanılır…</string>
     <string name="network_diagnostics_result">Diaqnostika nəticəsi</string>
     <string name="network_settings_saved">Şəbəkə parametrləri tətbiq edildi</string>
     <string name="msg_press_again_to_exit">Çıxmaq üçün yenidən basın</string>

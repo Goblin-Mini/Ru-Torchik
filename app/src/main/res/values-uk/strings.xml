@@ -59,7 +59,7 @@
     <string name="tls_warning">Небезпечно: можлива підміна з’єднання. Вмикайте лише для діагностики.</string>
     <string name="network_apply">Застосувати</string>
     <string name="network_diagnose">Перевірити доступ</string>
-    <string name="network_diagnostics_running">Перевірка rutor.info, rutor.is і rutor.lib…</string>
+    <string name="network_diagnostics_running">Перевірка дзеркал…</string>
     <string name="network_diagnostics_result">Результат діагностики</string>
     <string name="network_settings_saved">Мережеві налаштування застосовано</string>
     <string name="msg_press_again_to_exit">Натисніть ще раз для виходу</string>
