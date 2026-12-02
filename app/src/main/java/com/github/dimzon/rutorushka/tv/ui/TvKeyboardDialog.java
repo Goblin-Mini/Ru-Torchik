@@ -50,21 +50,28 @@ import java.util.Map;
  * symbols page. The language key cycles RU → EN → 123; numeric input fields start on 123.</p>
  */
 public final class TvKeyboardDialog extends AppCompatDialog {
+    /** Character grid is 4 rows by 11 columns on every page. */
+    private static final int ROWS = 4;
+    private static final int COLUMNS = 11;
     private static final String RU_KEYS =
-            "\u0439\u0446\u0443\u043A\u0435\u043D\u0433\u0448\u0449\u0437"
-            + "\u0444\u044B\u0432\u0430\u043F\u0440\u043E\u043B\u0434\u0436"
-            + "\u044F\u0447\u0441\u043C\u0438\u0442\u044C\u0431\u044E\u044D"
-            + "\u0451\u044A\u0457\u0456\u0454\u0491.,:;";
+            "\u0439\u0446\u0443\u043A\u0435\u043D\u0433\u0448\u0449\u0437\u0445"
+            + "\u0444\u044B\u0432\u0430\u043F\u0440\u043E\u043B\u0434\u0436\u044D"
+            + "\u044F\u0447\u0441\u043C\u0438\u0442\u044C\u0431\u044E.,"
+            + "\u0451\u044A\u0457\u0456\u0454\u0491:;/@-";
     private static final String EN_KEYS =
-            "1234567890qwertyuiopasdfghjkl/zxcvbnm.,@";
+            "1234567890-"
+            + "qwertyuiop_"
+            + "asdfghjkl/;"
+            + "zxcvbnm.,@:";
     private static final String SYMBOL_KEYS =
-            "~`•™©°¢®«»&*\"'=_()[]:;^/|\\{}<>+-#$%?¿¡£€";
+            "~`•™©°¢®«»&*\"'=_()[]:;"
+            + "^/|\\{}<>+-#$%?¿¡£€—–…№";
     /** Digits plus separators for ports/IPs and hex letters for IPv6. */
     private static final String NUMBER_KEYS =
             "1234567890"
             + ".,:/-+*#()"
             + "abcdef_=@%"
-            + "[]{}<>~^&|";
+            + "[]{}<>~^&|!?'\"";
 
     public interface SuggestionProvider {
         @NonNull
@@ -98,7 +105,7 @@ public final class TvKeyboardDialog extends AppCompatDialog {
     private final List<TvKey> keys = new ArrayList<>();
     private final List<View> suggestionViews = new ArrayList<>();
     private final Map<Action, TvKey> actionKeys = new EnumMap<>(Action.class);
-    private final TvKey[][] characterKeys = new TvKey[4][10];
+    private final TvKey[][] characterKeys = new TvKey[ROWS][COLUMNS];
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private boolean russian = true;
@@ -435,30 +442,31 @@ public final class TvKeyboardDialog extends AppCompatDialog {
             java.util.Arrays.fill(row, null);
         }
         String[] characters = currentCharacters();
-        for (int row = 0; row < 4; row++) {
-            for (int column = 0; column < 10; column++) {
-                String value = characters[row * 10 + column];
+        for (int row = 0; row < ROWS; row++) {
+            for (int column = 0; column < COLUMNS; column++) {
+                String value = characters[row * COLUMNS + column];
                 TvKey key = addKey(Action.CHARACTER, value, row, column, 1);
                 characterKeys[row][column] = key;
             }
         }
         int column = 0;
-        column = addControl(Action.LANGUAGE, languageLabel(), 4, column, 2);
-        column = addControl(Action.SHIFT, "⇧", 4, column, 1);
-        column = addControl(Action.SYMBOLS, "#$%", 4, column, 1);
+        column = addControl(Action.LANGUAGE, languageLabel(), ROWS, column, 2);
+        column = addControl(Action.SHIFT, "⇧", ROWS, column, 1);
+        column = addControl(Action.SYMBOLS, "#$%", ROWS, column, 1);
         column = addControl(Action.SPACE, getContext().getString(R.string.keyboard_space),
-                4, column, 2);
+                ROWS, column, 2);
         column = addControl(Action.BACKSPACE, getContext().getString(R.string.keyboard_backspace),
-                4, column, 2);
+                ROWS, column, 2);
         addControl(Action.CLEAR, getContext().getString(R.string.keyboard_clear),
-                4, column, 2);
+                ROWS, column, 3);
 
         column = 0;
-        column = addControl(Action.BACK, getContext().getString(R.string.close), 5, column, 4);
-        column = addControl(Action.LEFT, "◀", 5, column, 1);
-        column = addControl(Action.RIGHT, "▶", 5, column, 1);
+        column = addControl(Action.BACK, getContext().getString(R.string.close),
+                ROWS + 1, column, 4);
+        column = addControl(Action.LEFT, "◀", ROWS + 1, column, 1);
+        column = addControl(Action.RIGHT, "▶", ROWS + 1, column, 1);
         addControl(Action.DONE, getContext().getString(R.string.keyboard_done),
-                5, column, 4);
+                ROWS + 1, column, 5);
         configureFocusGraph();
         updateKeyLabels();
     }
@@ -775,9 +783,9 @@ public final class TvKeyboardDialog extends AppCompatDialog {
     }
 
     private void configureFocusGraph() {
-        for (int row = 0; row < 4; row++) {
+        for (int row = 0; row < ROWS; row++) {
             TvKey first = characterKeys[row][0];
-            TvKey last = characterKeys[row][9];
+            TvKey last = characterKeys[row][COLUMNS - 1];
             first.view.setNextFocusLeftId(last.view.getId());
             last.view.setNextFocusRightId(first.view.getId());
         }
@@ -806,7 +814,7 @@ public final class TvKeyboardDialog extends AppCompatDialog {
             return;
         }
         View firstSuggestion = suggestionViews.get(0);
-        for (int column = 0; column < 10; column++) {
+        for (int column = 0; column < COLUMNS; column++) {
             characterKeys[0][column].view.setNextFocusUpId(firstSuggestion.getId());
         }
         firstSuggestion.setNextFocusDownId(characterKeys[0][0].view.getId());
@@ -900,9 +908,6 @@ public final class TvKeyboardDialog extends AppCompatDialog {
                 case '\u0448': return "\u0449";
                 case '\u044C': return "\u044A";
                 case '\u0456': return "\u0457";
-                case '.': return ",";
-                case ':': return ";";
-                case '/': return "@";
                 default: return null;
             }
         }

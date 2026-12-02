@@ -39,7 +39,7 @@
     <color name="palette_violet_selected_stroke">#CE93D8</color>
     <dimen name="settings_dialog_width">900dp</dimen>
     <dimen name="choice_dialog_width">1200dp</dimen>
-    <dimen name="tv_keyboard_width">430dp</dimen>
+    <dimen name="tv_keyboard_width">600dp</dimen>
     <dimen name="page_button_horizontal_padding">12dp</dimen>
     <dimen name="page_button_vertical_padding">2dp</dimen>
     <dimen name="page_button_margin">3dp</dimen>
