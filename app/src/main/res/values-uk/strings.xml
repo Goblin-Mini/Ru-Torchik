@@ -125,6 +125,7 @@
     <string name="language_system">Системна</string>
     <string name="keyboard_space">Пробіл</string>
     <string name="keyboard_backspace">Стерти</string>
+    <string name="keyboard_history_title">Історія пошуку</string>
     <string name="keyboard_clear">Очистити</string>
     <string name="keyboard_done">Готово</string>
     <string name="color_scheme_title">Колірна схема</string>

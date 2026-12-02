@@ -97,6 +97,12 @@ public final class UiApplier {
         return getTypeface(context, AppearanceState.INSTANCE.getFontType(), boldStyle);
     }
 
+    /** Fixed Play typeface for controls that must not depend on the interface font setting. */
+    @Nullable
+    public Typeface getPlayTypeface(Context context, boolean boldStyle) {
+        return getTypeface(context, AppearanceState.FontType.PLAY, boldStyle);
+    }
+
     private void bindOnMainThread(View view) {
         Baseline baseline = baselines.get(view);
         if (baseline == null) {

@@ -125,6 +125,7 @@
     <string name="language_system">Համակարգային</string>
     <string name="keyboard_space">Բացատ</string>
     <string name="keyboard_backspace">Ջնջել</string>
+    <string name="keyboard_history_title">Որոնման պատմություն</string>
     <string name="keyboard_clear">Մաքրել</string>
     <string name="keyboard_done">Պատրաստ է</string>
     <string name="color_scheme_title">Գունային սխեմա</string>

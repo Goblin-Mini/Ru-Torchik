@@ -125,6 +125,7 @@
     <string name="language_system">Жүйелік</string>
     <string name="keyboard_space">Бос орын</string>
     <string name="keyboard_backspace">Өшіру</string>
+    <string name="keyboard_history_title">Іздеу тарихы</string>
     <string name="keyboard_clear">Тазалау</string>
     <string name="keyboard_done">Дайын</string>
     <string name="color_scheme_title">Түс схемасы</string>

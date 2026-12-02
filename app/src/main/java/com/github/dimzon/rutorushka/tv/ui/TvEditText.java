@@ -601,7 +601,6 @@ public final class TvEditText extends AppCompatAutoCompleteTextView implements T
                 restoringFocus = false;
             }
         });
-        UiApplier.INSTANCE.trackDialog(keyboardDialog);
         FullscreenActivity.applyFullscreen(keyboardDialog.getWindow());
         keyboardDialog.show();
     }

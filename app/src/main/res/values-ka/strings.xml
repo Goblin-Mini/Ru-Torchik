@@ -125,6 +125,7 @@
     <string name="language_system">სისტემური</string>
     <string name="keyboard_space">გამოტოვება</string>
     <string name="keyboard_backspace">წაშლა</string>
+    <string name="keyboard_history_title">ძიების ისტორია</string>
     <string name="keyboard_clear">გასუფთავება</string>
     <string name="keyboard_done">მზადაა</string>
     <string name="color_scheme_title">ფერის სქემა</string>

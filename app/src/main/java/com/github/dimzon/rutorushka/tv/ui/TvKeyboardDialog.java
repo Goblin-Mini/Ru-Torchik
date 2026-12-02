@@ -4,6 +4,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Handler;
 import android.os.Looper;
@@ -193,10 +194,10 @@ public final class TvKeyboardDialog extends AppCompatDialog {
             return false;
         });
         setOnShowListener(ignored -> {
-            configureWindow();
             rebuildGrid();
             refreshSuggestions();
             updatePreview();
+            configureWindow();
             focusInitialTarget();
             binding.getRoot().post(this::fitKeyboardToScreen);
         });
@@ -390,14 +391,25 @@ public final class TvKeyboardDialog extends AppCompatDialog {
         window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
         WindowManager.LayoutParams params = window.getAttributes();
-        float spatialFactor = AppearanceState.INSTANCE.getScale().getSpatialFactor();
-        params.width = Math.min(
-                Math.round(getContext().getResources().getDimensionPixelSize(
-                        R.dimen.tv_keyboard_width) * spatialFactor),
-                Math.round(getContext().getResources().getDisplayMetrics().widthPixels * 0.94f));
+        int maxWidth = Math.round(
+                getContext().getResources().getDisplayMetrics().widthPixels * 0.94f);
+        // The keyboard is a fixed 4×11 grid: it must not follow the interface scale, otherwise
+        // large scale values squeeze the cells and clip glyphs.
+        int compactWidth = getContext().getResources().getDimensionPixelSize(
+                R.dimen.tv_keyboard_width);
+        boolean expanded = usesSideSuggestions();
+        params.width = expanded ? maxWidth : Math.min(compactWidth, maxWidth);
         params.height = WindowManager.LayoutParams.WRAP_CONTENT;
         params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         window.setAttributes(params);
+    }
+
+    /**
+     * Only the search field supplies suggestions. That keyboard opens wide with history in a
+     * side column; every other field keeps the compact layout.
+     */
+    private boolean usesSideSuggestions() {
+        return suggestionProvider != null;
     }
 
     /**
@@ -489,6 +501,14 @@ public final class TvKeyboardDialog extends AppCompatDialog {
         return column + span;
     }
 
+    /** Keys always use the bundled Play font, independent of the interface font setting. */
+    private void applyKeyTypeface(TextView view) {
+        Typeface typeface = UiApplier.INSTANCE.getPlayTypeface(getContext(), false);
+        if (typeface != null) {
+            view.setTypeface(typeface);
+        }
+    }
+
     private TvKey addKey(Action action, String value, int row, int column, int span) {
         TextView view = new TextView(getContext());
         view.setId(View.generateViewId());
@@ -496,7 +516,9 @@ public final class TvKeyboardDialog extends AppCompatDialog {
         view.setSingleLine(true);
         view.setAllCaps(false);
         view.setText(value);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, action == Action.CHARACTER ? 20f : 14f);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP,
+                action == Action.CHARACTER ? 20f : 14f);
+        applyKeyTypeface(view);
         int icon = keyIcon(action);
         if (icon != 0) {
             view.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
@@ -529,9 +551,6 @@ public final class TvKeyboardDialog extends AppCompatDialog {
         view.setOnClickListener(ignored -> onKeyClick(key));
         view.setOnLongClickListener(clicked -> onKeyLongClick(key));
         grid.addView(view);
-        // Keys are recreated when the language/symbol layout changes, i.e. after the dialog
-        // decor was already bound. Bind each new key explicitly so scale/density stay uniform.
-        UiApplier.INSTANCE.bind(view);
         return key;
     }
 
@@ -734,6 +753,10 @@ public final class TvKeyboardDialog extends AppCompatDialog {
         List<String> suggestions = suggestionProvider == null
                 ? new ArrayList<>() : suggestionProvider.suggestions(query);
         int count = Math.min(5, suggestions.size());
+        boolean side = usesSideSuggestions();
+        if (side) {
+            addSuggestionHeader();
+        }
         for (int index = 0; index < count; index++) {
             String value = suggestions.get(index);
             if (value == null || value.trim().isEmpty()) {
@@ -742,22 +765,30 @@ public final class TvKeyboardDialog extends AppCompatDialog {
             TextView view = new TextView(getContext());
             view.setId(View.generateViewId());
             view.setText(value);
-            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+            view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f);
             view.setTextColor(getContext().getColor(R.color.text_primary));
             view.setGravity(Gravity.CENTER_VERTICAL);
-            view.setSingleLine(true);
+            if (side) {
+                view.setMaxLines(2);
+            } else {
+                view.setSingleLine(true);
+            }
             view.setEllipsize(android.text.TextUtils.TruncateAt.END);
             view.setBackgroundResource(R.drawable.bg_settings_option);
             view.setFocusable(true);
             view.setFocusableInTouchMode(true);
             view.setClickable(true);
-            view.setMinHeight(Math.round(36 * getContext().getResources().getDisplayMetrics().density));
+            view.setMinHeight(Math.round((side ? 44 : 36)
+                    * getContext().getResources().getDisplayMetrics().density));
             int padding = Math.round(9 * getContext().getResources().getDisplayMetrics().density);
-            view.setPadding(padding, 0, padding, 0);
+            int verticalPadding = side
+                    ? Math.round(4 * getContext().getResources().getDisplayMetrics().density) : 0;
+            view.setPadding(padding, verticalPadding, padding, verticalPadding);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    Math.round(220 * getContext().getResources().getDisplayMetrics().density),
+                    LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT);
-            params.setMargins(0, 0, padding / 3, 0);
+            params.setMargins(0, 0, 0,
+                    Math.round(2 * getContext().getResources().getDisplayMetrics().density));
             view.setLayoutParams(params);
             view.setOnClickListener(ignored -> {
                 binding.keyboardPreview.setPreview(value, target.getHint(), value.length());
@@ -768,11 +799,10 @@ public final class TvKeyboardDialog extends AppCompatDialog {
             });
             suggestionsContainer.addView(view);
             suggestionViews.add(view);
-            UiApplier.INSTANCE.bind(view);
         }
-        int oldVisibility = binding.keyboardSuggestionsScroll.getVisibility();
-        int newVisibility = suggestionViews.isEmpty() ? View.GONE : View.VISIBLE;
-        binding.keyboardSuggestionsScroll.setVisibility(newVisibility);
+        int oldVisibility = suggestionsContainer.getVisibility();
+        int newVisibility = side ? View.VISIBLE : View.GONE;
+        suggestionsContainer.setVisibility(newVisibility);
         configureSuggestionFocus();
         if (suggestionFocused) {
             binding.getRoot().post(this::focusInitialTarget);
@@ -780,6 +810,24 @@ public final class TvKeyboardDialog extends AppCompatDialog {
         if (oldVisibility != newVisibility) {
             binding.getRoot().post(this::fitKeyboardToScreen);
         }
+    }
+
+    private void addSuggestionHeader() {
+        TextView header = new TextView(getContext());
+        header.setText(R.string.keyboard_history_title);
+        header.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
+        header.setTextColor(getContext().getColor(R.color.text_secondary));
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setMinHeight(Math.round(22 * getContext().getResources().getDisplayMetrics().density));
+        int padding = Math.round(9 * getContext().getResources().getDisplayMetrics().density);
+        header.setPadding(padding, 0, padding, 0);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.setMargins(0, 0, 0,
+                Math.round(2 * getContext().getResources().getDisplayMetrics().density));
+        header.setLayoutParams(params);
+        suggestionsContainer.addView(header);
     }
 
     private void configureFocusGraph() {
@@ -810,14 +858,35 @@ public final class TvKeyboardDialog extends AppCompatDialog {
     }
 
     private void configureSuggestionFocus() {
-        if (suggestionViews.isEmpty() || characterKeys[0][0] == null) {
+        if (characterKeys[0][0] == null) {
             return;
         }
-        View firstSuggestion = suggestionViews.get(0);
-        for (int column = 0; column < COLUMNS; column++) {
-            characterKeys[0][column].view.setNextFocusUpId(firstSuggestion.getId());
+        for (int row = 0; row < ROWS; row++) {
+            characterKeys[row][0].view.setNextFocusLeftId(
+                    characterKeys[row][COLUMNS - 1].view.getId());
         }
-        firstSuggestion.setNextFocusDownId(characterKeys[0][0].view.getId());
+        for (int column = 0; column < COLUMNS; column++) {
+            characterKeys[0][column].view.setNextFocusUpId(View.NO_ID);
+        }
+        if (suggestionViews.isEmpty()) {
+            return;
+        }
+        int count = suggestionViews.size();
+        for (int row = 0; row < ROWS; row++) {
+            characterKeys[row][0].view.setNextFocusLeftId(
+                    suggestionViews.get(Math.min(row, count - 1)).getId());
+        }
+        for (int index = 0; index < count; index++) {
+            View view = suggestionViews.get(index);
+            view.setNextFocusLeftId(view.getId());
+            view.setNextFocusRightId(
+                    characterKeys[Math.min(index, ROWS - 1)][0].view.getId());
+            view.setNextFocusUpId(index == 0
+                    ? view.getId() : suggestionViews.get(index - 1).getId());
+            view.setNextFocusDownId(index + 1 < count
+                    ? suggestionViews.get(index + 1).getId()
+                    : characterKeys[ROWS - 1][0].view.getId());
+        }
     }
 
     private void rebuildAndRefresh() {

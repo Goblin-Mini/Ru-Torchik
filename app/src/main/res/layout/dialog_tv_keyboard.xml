@@ -27,7 +27,7 @@
             android:paddingBottom="4dp"
             android:singleLine="true"
             android:textColor="@color/text_primary"
-            android:textSize="18sp" />
+            android:textSize="18dp" />
 
         <ImageButton
             android:id="@+id/keyboard_voice"
@@ -44,34 +44,36 @@
             android:src="@drawable/ic_mic" />
     </LinearLayout>
 
-    <HorizontalScrollView
-        android:id="@+id/keyboard_suggestions_scroll"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="3dp"
-        android:overScrollMode="never"
-        android:visibility="gone">
+        android:orientation="horizontal">
 
         <LinearLayout
             android:id="@+id/keyboard_suggestions"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal" />
-    </HorizontalScrollView>
+            android:layout_marginTop="3dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="2"
+            android:orientation="vertical"
+            android:visibility="gone" />
 
-    <ScrollView
-        android:id="@+id/keyboard_scroll"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="3dp"
-        android:overScrollMode="never">
-
-        <GridLayout
-            android:id="@+id/keyboard_grid"
-            android:layout_width="match_parent"
+        <ScrollView
+            android:id="@+id/keyboard_scroll"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:alignmentMode="alignBounds"
-            android:columnCount="11"
-            android:useDefaultMargins="false" />
-    </ScrollView>
+            android:layout_marginTop="3dp"
+            android:layout_weight="3"
+            android:overScrollMode="never">
+
+            <GridLayout
+                android:id="@+id/keyboard_grid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:alignmentMode="alignBounds"
+                android:columnCount="11"
+                android:useDefaultMargins="false" />
+        </ScrollView>
+    </LinearLayout>
 </LinearLayout>

@@ -125,6 +125,7 @@
     <string name="language_system">Sistem</string>
     <string name="keyboard_space">Boşluq</string>
     <string name="keyboard_backspace">Sil</string>
+    <string name="keyboard_history_title">Axtarış tarixçəsi</string>
     <string name="keyboard_clear">Təmizlə</string>
     <string name="keyboard_done">Hazırdır</string>
     <string name="color_scheme_title">Rəng sxemi</string>

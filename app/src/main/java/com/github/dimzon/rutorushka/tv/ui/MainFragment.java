@@ -283,18 +283,32 @@ public final class MainFragment extends Fragment {
         binding.searchInput.setOnEscapeListener(this::handleBackPressed);
         binding.searchInput.setOnSubmitListener(this::submitSearch);
         binding.searchInput.setKeyboardSuggestions(query -> {
-            List<String> matches = new ArrayList<>();
             Locale locale = interfaceLocale();
             String normalized = query.trim().toLowerCase(locale);
+            if (normalized.isEmpty()) {
+                return new ArrayList<>(searchHistoryCache.subList(
+                        0, Math.min(5, searchHistoryCache.size())));
+            }
+            List<String> prefixMatches = new ArrayList<>();
+            List<String> wordMatches = new ArrayList<>();
+            List<String> containsMatches = new ArrayList<>();
             for (String item : searchHistoryCache) {
-                if (normalized.isEmpty()
-                        || item.toLowerCase(locale).startsWith(normalized)) {
-                    matches.add(item);
-                    if (matches.size() == 5) {
-                        break;
-                    }
+                String lower = item.toLowerCase(locale);
+                if (lower.startsWith(normalized)) {
+                    prefixMatches.add(item);
+                } else if (startsWithWord(lower, normalized)) {
+                    wordMatches.add(item);
+                } else if (lower.contains(normalized)) {
+                    containsMatches.add(item);
+                }
+                if (prefixMatches.size() == 5) {
+                    break;
                 }
             }
+            List<String> matches = new ArrayList<>(5);
+            appendMatches(matches, prefixMatches);
+            appendMatches(matches, wordMatches);
+            appendMatches(matches, containsMatches);
             return matches;
         });
         binding.searchInput.setOnKeyboardSuggestionSelectedListener(value -> submitSearch());
@@ -309,6 +323,26 @@ public final class MainFragment extends Fragment {
                 which -> selectSearchSort(SORTS[which], renderSearchSort)));
         binding.searchButton.setOnClickListener(v -> submitSearch());
         binding.voiceSearchButton.setOnClickListener(v -> launchVoiceSearch());
+    }
+
+    private static boolean startsWithWord(String text, String query) {
+        int index = text.indexOf(query);
+        while (index >= 0) {
+            if (index == 0 || !Character.isLetterOrDigit(text.charAt(index - 1))) {
+                return true;
+            }
+            index = text.indexOf(query, index + 1);
+        }
+        return false;
+    }
+
+    private static void appendMatches(List<String> target, List<String> source) {
+        for (String value : source) {
+            if (target.size() == 5) {
+                return;
+            }
+            target.add(value);
+        }
     }
 
     private void refreshSearchHistorySuggestions() {
