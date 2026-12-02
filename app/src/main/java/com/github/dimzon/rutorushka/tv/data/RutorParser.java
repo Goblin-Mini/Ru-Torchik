@@ -22,6 +22,7 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -36,9 +37,10 @@ public class RutorParser {
     private static final String FALLBACK_BASE_URL = Constants.DEFAULT_BASE_URL;
     private static final Object DIRECT_SOURCE_LOCK = new Object();
     private static final Set<String> UNAVAILABLE_DIRECT_BASE_URLS =
-            new LinkedHashSet<String>();
-    private static String selectedDirectBaseUrl;
-    private static boolean directSourceResolved;
+            Collections.synchronizedSet(new LinkedHashSet<String>());
+    private static volatile String selectedDirectBaseUrl;
+    private static volatile boolean directSourceResolved;
+    private static volatile int sourceGeneration;
 
     private static final Pattern DETAIL_ID_PATTERN = Pattern.compile("/torrent/(\\d+)");
     private static final Pattern RATING_PATTERN = Pattern.compile(
@@ -455,12 +457,12 @@ public class RutorParser {
         throw unavailable(lastError, errorKind);
     }
 
+    /** Non-blocking: in-flight probes see the generation change and do not commit stale state. */
     public static void resetSourceSelection() {
-        synchronized (DIRECT_SOURCE_LOCK) {
-            UNAVAILABLE_DIRECT_BASE_URLS.clear();
-            selectedDirectBaseUrl = null;
-            directSourceResolved = false;
-        }
+        sourceGeneration++;
+        selectedDirectBaseUrl = null;
+        directSourceResolved = false;
+        UNAVAILABLE_DIRECT_BASE_URLS.clear();
     }
 
     private static String resolveDirectBaseUrl() {
@@ -474,6 +476,8 @@ public class RutorParser {
                 directSourceResolved = false;
             }
             selectedDirectBaseUrl = null;
+            int generation = sourceGeneration;
+            String resolved = null;
             NetworkClient networkClient = NetworkClient.getInstance();
             List<String> bases = NetworkSettings.directBases(networkClient.appContext());
             for (String baseUrl : orderedDirectBases(networkClient.currentConfig(), bases)) {
@@ -481,14 +485,17 @@ public class RutorParser {
                     continue;
                 }
                 if (isDirectSourceAvailable(baseUrl)) {
-                    selectedDirectBaseUrl = baseUrl;
+                    resolved = baseUrl;
                     Log.i(TAG, "Selected public Rutor source: " + baseUrl);
                     break;
                 }
                 UNAVAILABLE_DIRECT_BASE_URLS.add(baseUrl);
             }
-            directSourceResolved = true;
-            return selectedDirectBaseUrl;
+            if (generation == sourceGeneration) {
+                selectedDirectBaseUrl = resolved;
+                directSourceResolved = true;
+            }
+            return resolved;
         }
     }
 
@@ -508,11 +515,10 @@ public class RutorParser {
         return ordered;
     }
 
+    /** Non-blocking snapshot for UI and storage code; falls back until a probe completes. */
     public static String getSelectedBaseUrl() {
-        synchronized (DIRECT_SOURCE_LOCK) {
-            return selectedDirectBaseUrl != null
-                    ? selectedDirectBaseUrl : FALLBACK_BASE_URL;
-        }
+        String selected = selectedDirectBaseUrl;
+        return selected != null ? selected : FALLBACK_BASE_URL;
     }
 
     private static boolean isDirectSourceAvailable(String baseUrl) {

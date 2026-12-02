@@ -219,6 +219,23 @@ public class RutorParserTest {
     }
 
     @Test
+    public void selectedBaseUrlDoesNotBlockOnSourceProbe() throws Exception {
+        java.lang.reflect.Field lockField = RutorParser.class
+                .getDeclaredField("DIRECT_SOURCE_LOCK");
+        lockField.setAccessible(true);
+        Object lock = lockField.get(null);
+        final String[] result = new String[1];
+        synchronized (lock) {
+            Thread reader = new Thread(() -> result[0] = RutorParser.getSelectedBaseUrl());
+            reader.start();
+            reader.join(1000);
+            assertFalse("getSelectedBaseUrl must not wait for the probe lock",
+                    reader.isAlive());
+        }
+        assertTrue(result[0] != null);
+    }
+
+    @Test
     public void catalogProbeSelectorRequiresTorrentRows() {
         assertTrue(RutorParser.isRutorCatalogDocument(Jsoup.parse(
                 "<table><tr class='tum'><td><a href='/torrent/1'>Item</a></td></tr></table>")));
