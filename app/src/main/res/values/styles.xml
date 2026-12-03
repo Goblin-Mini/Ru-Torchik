@@ -77,6 +77,35 @@
         <item name="uiFocusStroke">@color/palette_violet_focus_stroke</item>
         <item name="uiSelectedStroke">@color/palette_violet_selected_stroke</item>
     </style>
+
+    <style name="ThemeOverlay.Rutorushka.Red" parent="">
+        <item name="uiAccent">@color/palette_red_accent</item>
+        <item name="uiAccentFocus">@color/palette_red_focus</item>
+        <item name="uiAccentPressed">@color/palette_red_pressed</item>
+        <item name="uiAccentSelected">@color/palette_red_selected</item>
+        <item name="uiFocusStroke">@color/palette_red_focus_stroke</item>
+        <item name="uiSelectedStroke">@color/palette_red_selected_stroke</item>
+    </style>
+
+    <!-- Золото на атласе: палитра эмблемы + тёплый тёмный фон. -->
+    <style name="ThemeOverlay.Rutorushka.Gold" parent="">
+        <item name="uiBackground">#1D1113</item>
+        <item name="uiSurface">#271619</item>
+        <item name="uiSurfaceAlt">#2D1A1D</item>
+        <item name="uiControl">#3F2327</item>
+        <item name="uiControlBorder">#68393F</item>
+        <item name="uiDivider">#4E2B30</item>
+        <item name="uiDialogBackground">#F0201215</item>
+        <item name="uiDialogBorder">#4E2B30</item>
+        <item name="uiPosterSurface">#221316</item>
+        <item name="uiPosterBorder">#633A40</item>
+        <item name="uiAccent">@color/palette_gold_accent</item>
+        <item name="uiAccentFocus">@color/palette_gold_focus</item>
+        <item name="uiAccentPressed">@color/palette_gold_pressed</item>
+        <item name="uiAccentSelected">@color/palette_gold_selected</item>
+        <item name="uiFocusStroke">@color/palette_gold_focus_stroke</item>
+        <item name="uiSelectedStroke">@color/palette_gold_selected_stroke</item>
+    </style>
     <style name="Theme.Rutorushka.Details" parent="Theme.Rutorushka">
         <item name="android:windowBackground">?attr/uiBackground</item>
     </style>

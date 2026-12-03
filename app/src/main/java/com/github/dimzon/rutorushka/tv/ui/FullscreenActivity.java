@@ -26,11 +26,12 @@ public abstract class FullscreenActivity extends AppCompatActivity {
 
     private void applyColorScheme() {
         AppearanceState.ColorScheme scheme = AppearanceState.INSTANCE.getColorScheme();
-        if (scheme.isOled()) {
-            getTheme().applyStyle(R.style.ThemeOverlay_Rutorushka_Oled, true);
-        }
         if (scheme.getAccentOverlayRes() != 0) {
             getTheme().applyStyle(scheme.getAccentOverlayRes(), true);
+        }
+        // OLED применяет фон последним: его чёрный должен победить фоны схемы.
+        if (scheme.isOled()) {
+            getTheme().applyStyle(R.style.ThemeOverlay_Rutorushka_Oled, true);
         }
     }
 

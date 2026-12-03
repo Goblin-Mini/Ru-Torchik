@@ -48,14 +48,18 @@ public final class AppearanceState {
     }
 
     public enum ColorScheme {
+        GOLD(R.string.color_scheme_gold, R.style.ThemeOverlay_Rutorushka_Gold, false),
+        GOLD_OLED(R.string.color_scheme_gold_oled, R.style.ThemeOverlay_Rutorushka_Gold, true),
+        RED(R.string.color_scheme_red, R.style.ThemeOverlay_Rutorushka_Red, false),
+        RED_OLED(R.string.color_scheme_red_oled, R.style.ThemeOverlay_Rutorushka_Red, true),
+        VIOLET(R.string.color_scheme_violet, R.style.ThemeOverlay_Rutorushka_Violet, false),
+        VIOLET_OLED(R.string.color_scheme_violet_oled, R.style.ThemeOverlay_Rutorushka_Violet, true),
         GREEN(R.string.color_scheme_green, 0, false),
         GREEN_OLED(R.string.color_scheme_green_oled, 0, true),
         BLUE(R.string.color_scheme_blue, R.style.ThemeOverlay_Rutorushka_Blue, false),
         BLUE_OLED(R.string.color_scheme_blue_oled, R.style.ThemeOverlay_Rutorushka_Blue, true),
         AMBER(R.string.color_scheme_amber, R.style.ThemeOverlay_Rutorushka_Amber, false),
-        AMBER_OLED(R.string.color_scheme_amber_oled, R.style.ThemeOverlay_Rutorushka_Amber, true),
-        VIOLET(R.string.color_scheme_violet, R.style.ThemeOverlay_Rutorushka_Violet, false),
-        VIOLET_OLED(R.string.color_scheme_violet_oled, R.style.ThemeOverlay_Rutorushka_Violet, true);
+        AMBER_OLED(R.string.color_scheme_amber_oled, R.style.ThemeOverlay_Rutorushka_Amber, true);
 
         private final int labelRes;
         private final int accentOverlayRes;
@@ -87,7 +91,7 @@ public final class AppearanceState {
                     }
                 }
             }
-            return GREEN;
+            return GOLD;
         }
     }
 
@@ -102,7 +106,7 @@ public final class AppearanceState {
     private Handler mainHandler;
     private volatile UiScale scale = UiScale.DEFAULT;
     private volatile FontType fontType = FontType.SYSTEM;
-    private volatile ColorScheme colorScheme = ColorScheme.GREEN;
+    private volatile ColorScheme colorScheme = ColorScheme.GOLD;
     private volatile boolean initialized;
 
     private AppearanceState() {

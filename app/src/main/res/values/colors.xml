@@ -37,6 +37,20 @@
     <color name="palette_violet_selected">#4A148C</color>
     <color name="palette_violet_focus_stroke">#F3E5F5</color>
     <color name="palette_violet_selected_stroke">#CE93D8</color>
+
+    <color name="palette_red_accent">#F44336</color>
+    <color name="palette_red_focus">#E53935</color>
+    <color name="palette_red_pressed">#C62828</color>
+    <color name="palette_red_selected">#B71C1C</color>
+    <color name="palette_red_focus_stroke">#FFEBEE</color>
+    <color name="palette_red_selected_stroke">#EF9A9A</color>
+
+    <color name="palette_gold_accent">#EAAF2D</color>
+    <color name="palette_gold_focus">#D9A11F</color>
+    <color name="palette_gold_pressed">#B1660D</color>
+    <color name="palette_gold_selected">#6E4009</color>
+    <color name="palette_gold_focus_stroke">#FFF3D0</color>
+    <color name="palette_gold_selected_stroke">#FEDD6E</color>
     <dimen name="settings_dialog_width">900dp</dimen>
     <dimen name="choice_dialog_width">1200dp</dimen>
     <dimen name="tv_keyboard_width">600dp</dimen>
