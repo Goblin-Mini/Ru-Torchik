@@ -93,6 +93,11 @@
     <string name="rutor_rating">Ацэнка: %1$s</string>
     <string name="related_torrents">Звязаныя торэнты</string>
     <string name="details_show_description">Апісанне</string>
+    <string name="related_short">Звязаныя</string>
+    <string name="comments">Каментарыі</string>
+    <string name="comments_with_count">Каментарыі (%1$d)</string>
+    <string name="comments_missing">Каментарыяў пакуль няма</string>
+    <string name="comment_separator">·</string>
     <string name="seed_count">%1$s▲</string>
     <string name="leech_count">%1$s▼</string>
     <string name="error_load_list">Памылка загрузкі</string>

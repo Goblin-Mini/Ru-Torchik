@@ -119,6 +119,36 @@ public class RutorParserTest {
                 details.getRelatedTorrents().get(0).getDetailUrl());
         assertEquals(SELECTED_BASE + "/torrent/1005?related=2",
                 details.getRelatedTorrents().get(1).getDetailUrl());
+
+        assertEquals(2, details.getComments().size());
+        TorrentComment first = details.getComments().get(0);
+        assertEquals("FixtureAuthor", first.getAuthor());
+        assertEquals("04.12.2026 00:56", first.getDate());
+        assertEquals("Оценил на: 2", first.getRating());
+        assertTrue(first.getText().contains("Первый комментарий <b>с разметкой</b>."));
+        assertTrue(first.getText().contains("<br>"));
+        assertTrue(first.getText().contains("Вторая строка."));
+        TorrentComment second = details.getComments().get(1);
+        assertEquals("SecondAuthor", second.getAuthor());
+        assertEquals("29.11.2026 14:02", second.getDate());
+        assertEquals("", second.getRating());
+        assertFalse(second.getText().contains("<font"));
+        assertFalse(second.getText().contains("color"));
+        assertTrue(second.getText().contains("Крашеный комментарий без оценки."));
+    }
+
+    @Test
+    public void pageWithoutCommentsYieldsEmptyCommentList() throws Exception {
+        Document document = Jsoup.parse(readFixture("details_page_minimal.html"),
+                OLD_BASE + "/torrent/1000");
+        TorrentDetails details = RutorParser.parseDetails(document, SELECTED_BASE,
+                SELECTED_BASE + "/torrent/1000");
+        assertTrue(details.getComments().isEmpty());
+
+        Document noComments = Jsoup.parse("<h1>Title</h1>", SELECTED_BASE);
+        TorrentDetails noCommentDetails = RutorParser.parseDetails(noComments,
+                SELECTED_BASE, SELECTED_BASE + "/torrent/55");
+        assertTrue(noCommentDetails.getComments().isEmpty());
     }
 
     @Test

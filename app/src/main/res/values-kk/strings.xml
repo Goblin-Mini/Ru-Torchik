@@ -93,6 +93,11 @@
     <string name="rutor_rating">Баға: %1$s</string>
     <string name="related_torrents">Байланысты раздачалар</string>
     <string name="details_show_description">Сипаттама</string>
+    <string name="related_short">Байланысты</string>
+    <string name="comments">Пікірлер</string>
+    <string name="comments_with_count">Пікірлер (%1$d)</string>
+    <string name="comments_missing">Әзірге пікір жоқ</string>
+    <string name="comment_separator">·</string>
     <string name="seed_count">%1$s▲</string>
     <string name="leech_count">%1$s▼</string>
     <string name="error_load_list">Жүктеу қатесі</string>

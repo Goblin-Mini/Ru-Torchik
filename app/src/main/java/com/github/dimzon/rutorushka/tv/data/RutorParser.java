@@ -9,6 +9,7 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Attribute;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
+import org.jsoup.select.Elements;
 
 import okhttp3.Call;
 import okhttp3.MediaType;
@@ -259,6 +260,7 @@ public class RutorParser {
             }
         }
         details.setRelatedTorrents(related);
+        details.setComments(parseComments(workingDocument));
 
         Element badge = firstBySelector(contentCell,
                 "img[src*=kinopoisk.ru/rating/], a[href*=kinopoisk.ru] img[src*=rating]");
@@ -280,6 +282,32 @@ public class RutorParser {
         }
         details.setKinopoiskPosterUrl(kinopoiskPosterUrl);
         return details;
+    }
+
+    /**
+     * Comment posts of the detail page: each comment is a `tr.c_h` header row
+     * (author, date, optional "Оценил на" rating) followed by a row whose `td.c_t`
+     * holds the body; rows are separated by filler cells.
+     */
+    private static List<TorrentComment> parseComments(Document document) {
+        List<TorrentComment> comments = new ArrayList<TorrentComment>();
+        for (Element header : document.select("tr.c_h")) {
+            Elements cells = header.select("td");
+            if (cells.size() < 2) {
+                continue;
+            }
+            String author = cells.get(0).text().trim();
+            String date = compactAdded(cells.get(1).text());
+            String rating = cells.size() > 2 ? cells.get(2).text().trim() : "";
+            Element bodyRow = header.nextElementSibling();
+            Element body = bodyRow == null ? null : bodyRow.selectFirst("td.c_t");
+            String text = body == null ? "" : sanitizeDescriptionHtml(body.html()).trim();
+            if (author.isEmpty() || text.isEmpty()) {
+                continue;
+            }
+            comments.add(new TorrentComment(author, date, rating, text));
+        }
+        return comments;
     }
 
     /**

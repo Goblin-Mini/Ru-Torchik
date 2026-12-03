@@ -93,6 +93,11 @@
     <string name="rutor_rating">შეფასება: %1$s</string>
     <string name="related_torrents">დაკავშირებული ტორენტები</string>
     <string name="details_show_description">აღწერა</string>
+    <string name="related_short">დაკავშირებული</string>
+    <string name="comments">კომენტარები</string>
+    <string name="comments_with_count">კომენტარები (%1$d)</string>
+    <string name="comments_missing">კომენტარები ჯერ არ არის</string>
+    <string name="comment_separator">·</string>
     <string name="seed_count">%1$s▲</string>
     <string name="leech_count">%1$s▼</string>
     <string name="error_load_list">ჩატვირთვის შეცდომა</string>

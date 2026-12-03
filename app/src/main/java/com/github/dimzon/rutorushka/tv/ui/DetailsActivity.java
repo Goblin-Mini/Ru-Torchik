@@ -7,8 +7,11 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Toast;
 
@@ -30,11 +33,13 @@ import com.github.dimzon.rutorushka.tv.data.NetworkClient;
 import com.github.dimzon.rutorushka.tv.data.PlaybackSettings;
 import com.github.dimzon.rutorushka.tv.tv.HomeChannelsManager;
 import com.github.dimzon.rutorushka.tv.data.RutorParser;
+import com.github.dimzon.rutorushka.tv.data.TorrentComment;
 import com.github.dimzon.rutorushka.tv.data.TorrentDetails;
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
 import com.github.dimzon.rutorushka.tv.data.TorrentStoreRepository;
 import com.github.dimzon.rutorushka.tv.data.WatchHistoryStore;
 import com.github.dimzon.rutorushka.tv.databinding.ActivityDetailsBinding;
+import com.github.dimzon.rutorushka.tv.databinding.ItemCommentBinding;
 import com.github.dimzon.rutorushka.tv.utils.Constants;
 
 import okhttp3.Request;
@@ -73,7 +78,11 @@ public final class DetailsActivity extends FullscreenActivity {
         }
     };
     private int loadGeneration;
-    private boolean showingRelated;
+    private int detailsSection = SECTION_DESCRIPTION;
+
+    private static final int SECTION_DESCRIPTION = 0;
+    private static final int SECTION_RELATED = 1;
+    private static final int SECTION_COMMENTS = 2;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -92,8 +101,14 @@ public final class DetailsActivity extends FullscreenActivity {
 
         binding.favoriteButton.setOnClickListener(v -> toggleFavorite());
         binding.watchButton.setOnClickListener(v -> openInTorrServeFromCurrentItem());
-        binding.detailsContentToggle.setOnClickListener(v -> toggleDetailsContent());
+        binding.tabDescription.setOnClickListener(v -> showDetailsSection(SECTION_DESCRIPTION));
+        binding.tabRelated.setOnClickListener(v -> showDetailsSection(SECTION_RELATED));
+        binding.tabComments.setOnClickListener(v -> showDetailsSection(SECTION_COMMENTS));
         configureWatchButtonReading();
+        // ScrollView re-enables focusability in its own constructor, clobbering the XML
+        // value; an invisible focused scroll swallowed D-pad navigation on the details card.
+        binding.detailsScroll.setFocusable(false);
+        binding.detailsScroll.setFocusableInTouchMode(false);
 
         String detailUrl = valueOrEmpty(getIntent().getStringExtra(DETAIL_URL));
         if (detailUrl.trim().isEmpty()) {
@@ -140,7 +155,8 @@ public final class DetailsActivity extends FullscreenActivity {
         }
         binding.favoriteButton.setEnabled(false);
         binding.watchButton.setEnabled(false);
-        showDescription();
+        binding.tabComments.setText(R.string.comments);
+        showDetailsSection(SECTION_DESCRIPTION);
         Glide.with(this).clear(binding.detailsPoster);
         Glide.with(this).clear(binding.kinopoiskBadge);
         binding.detailsPoster.setImageDrawable(null);
@@ -207,6 +223,7 @@ public final class DetailsActivity extends FullscreenActivity {
         UiApplier.INSTANCE.bind(binding.detailsDescription);
         renderRatings(details.getKinopoiskBadgeUrl(), details.getRating(), url);
         renderRelatedTorrents(details.getRelatedTorrents());
+        renderComments(details.getComments());
         loadPoster(details.getPosterUrl(), details.getKinopoiskPosterUrl(), url, generation);
 
         boolean hasMagnet = !TextUtils.isEmpty(details.getMagnetUrl());
@@ -277,20 +294,18 @@ public final class DetailsActivity extends FullscreenActivity {
         return generation == loadGeneration && !isFinishing() && !isDestroyed();
     }
 
-    private void showDescription() {
-        showingRelated = false;
-        binding.detailsDescriptionSection.setVisibility(View.VISIBLE);
-        binding.detailsRelatedSection.setVisibility(View.GONE);
-        binding.detailsContentToggle.setText(R.string.related_torrents);
-        binding.detailsScroll.scrollTo(0, 0);
-    }
-
-    private void toggleDetailsContent() {
-        showingRelated = !showingRelated;
-        binding.detailsDescriptionSection.setVisibility(showingRelated ? View.GONE : View.VISIBLE);
-        binding.detailsRelatedSection.setVisibility(showingRelated ? View.VISIBLE : View.GONE);
-        binding.detailsContentToggle.setText(showingRelated
-                ? R.string.details_show_description : R.string.related_torrents);
+    /** Swaps the description/related/comments sections and highlights the active tab. */
+    private void showDetailsSection(int section) {
+        detailsSection = section;
+        binding.detailsDescriptionSection.setVisibility(
+                section == SECTION_DESCRIPTION ? View.VISIBLE : View.GONE);
+        binding.detailsRelatedSection.setVisibility(
+                section == SECTION_RELATED ? View.VISIBLE : View.GONE);
+        binding.detailsCommentsSection.setVisibility(
+                section == SECTION_COMMENTS ? View.VISIBLE : View.GONE);
+        binding.tabDescription.setActivated(section == SECTION_DESCRIPTION);
+        binding.tabRelated.setActivated(section == SECTION_RELATED);
+        binding.tabComments.setActivated(section == SECTION_COMMENTS);
         binding.detailsScroll.scrollTo(0, 0);
     }
 
@@ -307,6 +322,53 @@ public final class DetailsActivity extends FullscreenActivity {
                     v -> loadDetails(item.getDetailUrl(), item), null);
             binding.relatedContainer.addView(row);
         }
+    }
+
+    private void renderComments(@Nullable List<TorrentComment> comments) {
+        binding.commentsContainer.removeAllViews();
+        int count = comments == null ? 0 : comments.size();
+        binding.tabComments.setText(count == 0
+                ? getString(R.string.comments) : getString(R.string.comments_with_count, count));
+        if (count == 0) {
+            binding.commentsMissing.setVisibility(View.VISIBLE);
+            return;
+        }
+        binding.commentsMissing.setVisibility(View.GONE);
+        for (int index = 0; index < count; index++) {
+            if (index > 0) {
+                binding.commentsContainer.addView(makeCommentDivider());
+            }
+            TorrentComment comment = comments.get(index);
+            ItemCommentBinding row = ItemCommentBinding.inflate(
+                    getLayoutInflater(), binding.commentsContainer, false);
+            row.commentAuthor.setText(comment.getAuthor());
+            row.commentDate.setText(comment.getDate());
+            boolean hasRating = !TextUtils.isEmpty(comment.getRating());
+            row.commentRating.setText(comment.getRating());
+            row.commentSepRating.setVisibility(hasRating ? View.VISIBLE : View.GONE);
+            row.commentText.setText(HtmlCompat.fromHtml(
+                    RutorParser.sanitizeDescriptionHtml(comment.getText()),
+                    HtmlCompat.FROM_HTML_MODE_COMPACT));
+            UiApplier.INSTANCE.bind(row.getRoot());
+            binding.commentsContainer.addView(row.getRoot());
+        }
+    }
+
+    /** Thin themed line separating neighboring comments. */
+    private View makeCommentDivider() {
+        View divider = new View(this);
+        TypedValue color = new TypedValue();
+        boolean resolved = getTheme().resolveAttribute(R.attr.uiDivider, color, true);
+        divider.setBackgroundColor(resolved ? color.data : 0x33FFFFFF);
+        float density = getResources().getDisplayMetrics().density;
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, Math.round(density)));
+        int gap = Math.round(12 * density);
+        params.topMargin = gap;
+        params.bottomMargin = gap;
+        divider.setLayoutParams(params);
+        UiApplier.INSTANCE.bind(divider);
+        return divider;
     }
 
     private void configureWatchButtonReading() {

@@ -93,6 +93,11 @@
     <string name="rutor_rating">Գնահատական՝ %1$s</string>
     <string name="related_torrents">Կապակցված տորենտներ</string>
     <string name="details_show_description">Նկարագրություն</string>
+    <string name="related_short">Կապված</string>
+    <string name="comments">Մեկնաբանություններ</string>
+    <string name="comments_with_count">Մեկնաբանություններ (%1$d)</string>
+    <string name="comments_missing">Մեկնաբանություններ դեռ չկան</string>
+    <string name="comment_separator">·</string>
     <string name="seed_count">%1$s▲</string>
     <string name="leech_count">%1$s▼</string>
     <string name="error_load_list">Բեռնման սխալ</string>

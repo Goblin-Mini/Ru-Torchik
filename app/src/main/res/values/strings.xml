@@ -93,6 +93,11 @@
     <string name="rutor_rating">Оценка: %1$s</string>
     <string name="related_torrents">Связанные раздачи</string>
     <string name="details_show_description">Описание</string>
+    <string name="related_short">Связанные</string>
+    <string name="comments">Комментарии</string>
+    <string name="comments_with_count">Комментарии (%1$d)</string>
+    <string name="comments_missing">Комментариев пока нет</string>
+    <string name="comment_separator">·</string>
     <string name="seed_count">%1$s▲</string>
     <string name="leech_count">%1$s▼</string>
     <string name="error_load_list">Ошибка загрузки</string>

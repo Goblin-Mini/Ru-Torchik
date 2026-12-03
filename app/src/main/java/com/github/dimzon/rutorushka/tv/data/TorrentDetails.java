@@ -14,6 +14,7 @@ public class TorrentDetails implements Serializable {
     private String posterUrl;
     private String magnetUrl;
     private List<TorrentItem> relatedTorrents;
+    private List<TorrentComment> comments = new ArrayList<TorrentComment>();
     private String rating;
     private String kinopoiskBadgeUrl;
     private String kinopoiskPosterUrl;
@@ -88,6 +89,14 @@ public class TorrentDetails implements Serializable {
         this.relatedTorrents = copy(relatedTorrents);
     }
 
+    public List<TorrentComment> getComments() {
+        return comments;
+    }
+
+    public void setComments(List<TorrentComment> comments) {
+        this.comments = copyComments(comments);
+    }
+
     public String getRating() {
         return rating;
     }
@@ -158,6 +167,7 @@ public class TorrentDetails implements Serializable {
                 && Objects.equals(posterUrl, details.posterUrl)
                 && Objects.equals(magnetUrl, details.magnetUrl)
                 && Objects.equals(relatedTorrents, details.relatedTorrents)
+                && Objects.equals(comments, details.comments)
                 && Objects.equals(rating, details.rating)
                 && Objects.equals(kinopoiskBadgeUrl, details.kinopoiskBadgeUrl)
                 && Objects.equals(kinopoiskPosterUrl, details.kinopoiskPosterUrl)
@@ -170,7 +180,8 @@ public class TorrentDetails implements Serializable {
     @Override
     public int hashCode() {
         return Objects.hash(title, description, posterUrl, magnetUrl, relatedTorrents,
-                rating, kinopoiskBadgeUrl, kinopoiskPosterUrl, size, added, seeds, leechers);
+                comments, rating, kinopoiskBadgeUrl, kinopoiskPosterUrl,
+                size, added, seeds, leechers);
     }
 
     @Override
@@ -181,6 +192,7 @@ public class TorrentDetails implements Serializable {
                 + "posterUrl='" + posterUrl + "', "
                 + "magnetUrl='" + magnetUrl + "', "
                 + "relatedTorrents=" + relatedTorrents + ", "
+                + "comments=" + comments + ", "
                 + "rating='" + rating + "', "
                 + "kinopoiskBadgeUrl='" + kinopoiskBadgeUrl + "', "
                 + "kinopoiskPosterUrl='" + kinopoiskPosterUrl + "', "
@@ -194,6 +206,11 @@ public class TorrentDetails implements Serializable {
     private static List<TorrentItem> copy(List<TorrentItem> items) {
         return items == null ? new ArrayList<TorrentItem>()
                 : new ArrayList<TorrentItem>(items);
+    }
+
+    private static List<TorrentComment> copyComments(List<TorrentComment> comments) {
+        return comments == null ? new ArrayList<TorrentComment>()
+                : new ArrayList<TorrentComment>(comments);
     }
 
     private static String nonNull(String value) {

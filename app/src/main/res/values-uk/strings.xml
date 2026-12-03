@@ -93,6 +93,11 @@
     <string name="rutor_rating">Оцінка: %1$s</string>
     <string name="related_torrents">Пов’язані торенти</string>
     <string name="details_show_description">Опис</string>
+    <string name="related_short">Пов’язані</string>
+    <string name="comments">Коментарі</string>
+    <string name="comments_with_count">Коментарі (%1$d)</string>
+    <string name="comments_missing">Коментарів поки немає</string>
+    <string name="comment_separator">·</string>
     <string name="seed_count">%1$s▲</string>
     <string name="leech_count">%1$s▼</string>
     <string name="error_load_list">Помилка завантаження</string>

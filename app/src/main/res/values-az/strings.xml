@@ -93,6 +93,11 @@
     <string name="rutor_rating">Qiymət: %1$s</string>
     <string name="related_torrents">Əlaqəli torrentlər</string>
     <string name="details_show_description">Təsvir</string>
+    <string name="related_short">Əlaqəli</string>
+    <string name="comments">Şərhlər</string>
+    <string name="comments_with_count">Şərhlər (%1$d)</string>
+    <string name="comments_missing">Şərh hələ yoxdur</string>
+    <string name="comment_separator">·</string>
     <string name="seed_count">%1$s▲</string>
     <string name="leech_count">%1$s▼</string>
     <string name="error_load_list">Yükləmə xətası</string>

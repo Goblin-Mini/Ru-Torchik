@@ -71,7 +71,7 @@
                     android:layout_marginStart="3dp"
                     android:backgroundTint="@null"/>
                 <Button
-                    android:id="@+id/details_content_toggle"
+                    android:id="@+id/tab_description"
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:layout_marginStart="3dp"
@@ -81,7 +81,35 @@
                     android:background="@drawable/bg_action_button"
                     android:backgroundTint="@null"
                     android:focusable="true"
-                    android:text="@string/related_torrents"
+                    android:text="@string/details_show_description"
+                    android:textColor="?attr/uiTextPrimary"
+                    android:textSize="14sp" />
+                <Button
+                    android:id="@+id/tab_related"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="3dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
+                    android:background="@drawable/bg_action_button"
+                    android:backgroundTint="@null"
+                    android:focusable="true"
+                    android:text="@string/related_short"
+                    android:textColor="?attr/uiTextPrimary"
+                    android:textSize="14sp" />
+                <Button
+                    android:id="@+id/tab_comments"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="3dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="9dp"
+                    android:paddingEnd="9dp"
+                    android:background="@drawable/bg_action_button"
+                    android:backgroundTint="@null"
+                    android:focusable="true"
+                    android:text="@string/comments"
                     android:textColor="?attr/uiTextPrimary"
                     android:textSize="14sp" />
             </LinearLayout>
@@ -126,6 +154,8 @@
             </LinearLayout>
             <ScrollView
                 android:id="@+id/details_scroll"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_marginTop="16dp"
@@ -193,6 +223,27 @@
                     <LinearLayout
                         android:orientation="vertical"
                         android:id="@+id/related_container"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"/>
+                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/details_comments_section"
+                    android:orientation="vertical"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone">
+                    <TextView
+                        android:textSize="16sp"
+                        android:textColor="?attr/uiTextMuted"
+                        android:id="@+id/comments_missing"
+                        android:visibility="gone"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="24dp"
+                        android:text="@string/comments_missing"/>
+                    <LinearLayout
+                        android:orientation="vertical"
+                        android:id="@+id/comments_container"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"/>
                 </LinearLayout>
