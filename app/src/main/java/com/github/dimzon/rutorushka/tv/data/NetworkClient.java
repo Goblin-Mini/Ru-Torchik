@@ -4,6 +4,9 @@ import android.content.Context;
 import android.util.Log;
 
 import com.github.dimzon.rutorushka.tv.R;
+import com.github.dimzon.rutorushka.tv.kvn.DohDns;
+import com.github.dimzon.rutorushka.tv.kvn.FragmentingSocketFactory;
+import com.github.dimzon.rutorushka.tv.kvn.TargetIps;
 import com.github.dimzon.rutorushka.tv.utils.Constants;
 
 import org.jsoup.Jsoup;
@@ -31,6 +34,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -81,6 +85,8 @@ public final class NetworkClient implements Call.Factory {
 
     private final Context appContext;
     private volatile OkHttpClient currentClient;
+    private volatile OkHttpClient kvnClient;
+    private volatile TargetIps kvnTargets;
     private volatile NetworkSettings.Config currentConfig;
     private final Call.Factory callFactory = request -> currentClient.newCall(request);
     private final ConcurrentHashMap<String, List<InetAddress>> pinnedAddresses =
@@ -124,17 +130,49 @@ public final class NetworkClient implements Call.Factory {
         pinnedAddresses.clear();
         synchronized (SOCKS_AUTH_LOCK) {
             updateSocksAuthentication(config);
-            currentConfig = config;
-            currentClient = replacement;
-        }
+        currentConfig = config;
+        currentClient = replacement;
+        kvnClient = null;
+    }
         if (previous != replacement) {
             retireClient(previous);
         }
         RutorParser.resetSourceSelection();
+        RutorRequestFactory.reset();
     }
 
     public OkHttpClient getCurrentClient() {
         return currentClient;
+    }
+
+    /**
+     * Client with KVN forced on, used as a fallback when a direct request fails.
+     * When a proxy is configured, the current client is returned since that path
+     * already avoids the direct-route failure.
+     */
+    public synchronized OkHttpClient kvnClient() {
+        OkHttpClient cached = kvnClient;
+        if (cached != null) {
+            return cached;
+        }
+        NetworkSettings.Config config = currentConfig;
+        if (config.proxyType != NetworkSettings.ProxyType.OFF) {
+            cached = currentClient;
+        } else {
+            cached = buildClient(config, true, true);
+        }
+        kvnClient = cached;
+        TargetIps targets = kvnTargets;
+        if (targets != null && targets.isEmpty()) {
+            for (String host : kvnHosts(appContext)) {
+                try {
+                    cached.dns().lookup(host);
+                } catch (Exception ignored) {
+                    // The per-request path still resolves the host when it is used.
+                }
+            }
+        }
+        return cached;
     }
 
     public NetworkSettings.Config currentConfig() {
@@ -164,17 +202,23 @@ public final class NetworkClient implements Call.Factory {
     /** Same as above, but forces one host to a specific address for this request only. */
     public Call newCall(Request request, int timeoutMs, String pinnedHost,
                         InetAddress address) {
+        return newCall(currentClient, request, timeoutMs, pinnedHost, address);
+    }
+
+    /** Builds a timeout/pin-aware call for any client, including fallback clients. */
+    public static Call newCall(OkHttpClient client, Request request, int timeoutMs,
+                               String pinnedHost, InetAddress address) {
         if (timeoutMs <= 0) {
             throw new IllegalArgumentException("timeoutMs must be positive");
         }
-        OkHttpClient.Builder builder = currentClient.newBuilder()
+        OkHttpClient.Builder builder = client.newBuilder()
                 .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                 .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                 .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                 .writeTimeout(timeoutMs, TimeUnit.MILLISECONDS);
         if (pinnedHost != null && address != null) {
             final String host = pinnedHost.toLowerCase(Locale.US);
-            final Dns delegate = currentClient.dns();
+            final Dns delegate = client.dns();
             builder.dns(hostname -> host.equalsIgnoreCase(hostname)
                     ? Collections.singletonList(address) : delegate.lookup(hostname));
         }
@@ -263,7 +307,7 @@ public final class NetworkClient implements Call.Factory {
         return host == null || host.isEmpty() ? baseUrl : host;
     }
 
-    /** Hosts explicitly listed with an http:// scheme in res/raw/mirrors.json. */
+    /** Hosts explicitly listed with an http:// scheme in mirrors.json on the classpath. */
     static Set<String> cleartextHosts(List<String> bases) {
         Set<String> hosts = new HashSet<String>();
         for (String baseUrl : bases) {
@@ -344,12 +388,23 @@ public final class NetworkClient implements Call.Factory {
     }
 
     private OkHttpClient buildClient(NetworkSettings.Config config) {
-        return buildClient(config, true);
+        return buildClient(config, true, false);
     }
 
     private OkHttpClient buildClient(NetworkSettings.Config config, boolean usePins) {
+        return buildClient(config, usePins, false);
+    }
+
+    private OkHttpClient buildClient(NetworkSettings.Config config, boolean usePins,
+                                     boolean forceKvn) {
         Set<String> allowedCleartextHosts =
                 cleartextHosts(NetworkSettings.directBases(appContext));
+        boolean kvnEnabled = forceKvn && config.proxyType == NetworkSettings.ProxyType.OFF;
+        TargetIps kvnTargets = new TargetIps();
+        if (kvnEnabled) {
+            this.kvnTargets = kvnTargets;
+        }
+        Dns configuredDns = dnsWithKvn(config, usePins, kvnEnabled, kvnTargets);
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
                 .callTimeout(20, TimeUnit.SECONDS)
                 .connectTimeout(15, TimeUnit.SECONDS)
@@ -357,8 +412,7 @@ public final class NetworkClient implements Call.Factory {
                 .writeTimeout(15, TimeUnit.SECONDS)
                 .followRedirects(true)
                 .followSslRedirects(true)
-                .dns(withPins(dnsFor(config), usePins
-                        ? pinnedAddresses : Collections.<String, List<InetAddress>>emptyMap()))
+                .dns(configuredDns)
                 .proxy(proxyFor(config))
                 // NSC permits cleartext app-wide; the mirror list stays the single source.
                 .addNetworkInterceptor(chain -> {
@@ -370,6 +424,10 @@ public final class NetworkClient implements Call.Factory {
                     }
                     return chain.proceed(request);
                 });
+
+        // KVN fragmentation happens in KvnProxy, which owns raw stream bytes.
+        // A socket factory cannot do this on Android (Conscrypt writes straight
+        // to the file descriptor), and it breaks the TLS handshake there.
 
         if (config.proxyType == NetworkSettings.ProxyType.HTTP
                 && hasProxyCredentials(config)) {
@@ -387,8 +445,62 @@ public final class NetworkClient implements Call.Factory {
         }
         if (config.trustAllTls) {
             installTrustAllTls(builder);
+        } else {
+            installMirrorTrust(builder);
         }
         return builder.build();
+    }
+
+    /**
+     * Accepts certificates issued to any configured mirror host. The CA chain is
+     * still verified; only the binding to the requested hostname is widened.
+     */
+    private static void installMirrorTrust(OkHttpClient.Builder builder) {
+        ProbeConfig config = ProbeConfig.get();
+        MirrorTrustManager trustManager = new MirrorTrustManager(
+                config.certSanWhitelist(), config.trustNonRutor());
+        try {
+            SSLContext sslContext = SSLContext.getInstance("TLS");
+            sslContext.init(null, new TrustManager[]{trustManager}, new SecureRandom());
+            SSLSocketFactory socketFactory = sslContext.getSocketFactory();
+            builder.sslSocketFactory(socketFactory, trustManager);
+            builder.hostnameVerifier((hostname, session) -> {
+                if (!trustManager.isMirrorHost(hostname)) {
+                    return true;
+                }
+                try {
+                    java.security.cert.Certificate[] certificates =
+                            session.getPeerCertificates();
+                    if (certificates.length == 0
+                            || !(certificates[0] instanceof X509Certificate)) {
+                        return false;
+                    }
+                    Collection<List<?>> names = ((X509Certificate) certificates[0])
+                            .getSubjectAlternativeNames();
+                    if (names == null) {
+                        return false;
+                    }
+                    for (List<?> entry : names) {
+                        if (entry != null && entry.size() > 1
+                                && entry.get(0) instanceof Integer
+                                && (Integer) entry.get(0) == 2) {
+                            String name = String.valueOf(entry.get(1)).toLowerCase(Locale.US);
+                            for (String allowed : ProbeConfig.get().certSanWhitelist()) {
+                                if (name.contains(allowed.toLowerCase(Locale.US))) {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                    return false;
+                } catch (Exception ignored) {
+                    return false;
+                }
+            });
+        } catch (NoSuchAlgorithmException | KeyManagementException exception) {
+            // Keep the platform defaults if the whitelist manager cannot be installed.
+            Log.w("RutorushkaNetwork", "Mirror TLS trust unavailable", exception);
+        }
     }
 
     private static Proxy proxyFor(NetworkSettings.Config config) {
@@ -419,6 +531,39 @@ public final class NetworkClient implements Call.Factory {
             }
             return result;
         };
+    }
+
+    /** Keeps pins and the configured DNS provider for every non-KVN host. */
+    private Dns dnsWithKvn(NetworkSettings.Config config, boolean usePins,
+                           boolean kvnEnabled, TargetIps targets) {
+        Dns delegate = dnsFor(config);
+        Set<String> hosts = kvnEnabled ? kvnHosts(appContext) : null;
+        if (kvnEnabled) {
+            delegate = new DohDns(targets, hosts, delegate, appContext);
+        }
+        delegate = KnownIps.wrap(delegate, appContext,
+                kvnEnabled ? targets : null, hosts);
+        return withPins(delegate, usePins
+                ? pinnedAddresses : Collections.<String, List<InetAddress>>emptyMap());
+    }
+
+    /** Only HTTPS mirrors need the KVN path; cleartext mirrors are left alone. */
+    private static Set<String> kvnHosts(Context context) {
+        Set<String> hosts = new HashSet<String>();
+        String defaultHost = hostOf(Constants.DEFAULT_BASE_URL);
+        if (defaultHost != null && !defaultHost.isEmpty()) {
+            hosts.add(defaultHost.toLowerCase(Locale.US));
+        }
+        for (String base : NetworkSettings.directBases(context)) {
+            if (!base.regionMatches(true, 0, "https://", 0, 8)) {
+                continue;
+            }
+            String host = hostOf(base);
+            if (host != null && !host.isEmpty()) {
+                hosts.add(host.toLowerCase(Locale.US));
+            }
+        }
+        return hosts;
     }
 
     private static Dns dnsFor(NetworkSettings.Config config) {

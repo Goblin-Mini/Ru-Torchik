@@ -61,6 +61,7 @@
     <string name="network_diagnose">Праверыць доступ</string>
     <string name="network_diagnostics_running">Праверка люстэркаў…</string>
     <string name="network_diagnostics_result">Вынік дыягностыкі</string>
+    <string name="network_no_mirror">Працуючае люстра не знойдзена</string>
     <string name="network_settings_saved">Сеткавыя налады ўжыты</string>
     <string name="msg_press_again_to_exit">Націсніце яшчэ раз, каб выйсці</string>
     <string name="sort_title">Сартыроўка</string>
@@ -119,7 +120,7 @@
     <string name="watch">ГЛЯДЗЕЦЬ</string>
     <string name="torrserve_missing">Усталюйце TorrServe для прагляду!</string>
     <string name="network_error">Не ўдалося загрузіць даныя. Праверце падключэнне да інтэрнэту.</string>
-    <string name="sources_unavailable">Арыгінальны сайт і люстэркі недаступныя. Праверце інтэрнэт, уключыце VPN або наладзьце проксі ў раздзеле «Налады» → «Сетка».</string>
+    <string name="sources_unavailable">Арыгінальны сайт і люстэркі недаступныя. Праверце інтэрнэт і наладзьце проксі ў раздзеле «Налады» → «Сетка».</string>
     <string name="prefer_torrserve">Аддаваць перавагу TorrServe</string>
     <string name="local_store_error">Не ўдалося прачытаць захаваныя даныя. Перазапусціце праграму.</string>
     <string name="settings_db_check">Праверыць і паправіць базу даных</string>

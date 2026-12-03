@@ -61,6 +61,7 @@
     <string name="network_diagnose">Ստուգել հասանելիությունը</string>
     <string name="network_diagnostics_running">Հայելիների ստուգում…</string>
     <string name="network_diagnostics_result">Ախտորոշման արդյունք</string>
+    <string name="network_no_mirror">Աշխատող հայելի չի գտնվել</string>
     <string name="network_settings_saved">Ցանցի կարգավորումները կիրառվեցին</string>
     <string name="msg_press_again_to_exit">Սեղմեք ևս մեկ անգամ ելքի համար</string>
     <string name="sort_title">Դասավորություն</string>
@@ -119,7 +120,7 @@
     <string name="watch">ԴԻՏԵԼ</string>
     <string name="torrserve_missing">Դիտելու համար տեղադրեք TorrServe:</string>
     <string name="network_error">Տվյալները բեռնել չհաջողվեց: Ստուգեք ինտերնետ կապը:</string>
-    <string name="sources_unavailable">Սկզբնական կայքը և հայելիները հասանելի չեն։ Ստուգեք ինտերնետը, միացրեք VPN կամ կարգավորեք պրոքսի «Կարգավորումներ» → «Ցանց» բաժնում։</string>
+    <string name="sources_unavailable">Սկզբնական կայքը և հայելիները հասանելի չեն։ Ստուգեք ինտերնետը կամ կարգավորեք պրոքսի «Կարգավորումներ» → «Ցանց» բաժնում։</string>
     <string name="prefer_torrserve">Առաջնահերթություն տալ TorrServe-ին</string>
     <string name="local_store_error">Պահպանված տվյալները կարդալ չհաջողվեց: Վերագործարկեք հավելվածը:</string>
     <string name="settings_db_check">Ստուգել և վերանորոգել տվյալների բազան</string>

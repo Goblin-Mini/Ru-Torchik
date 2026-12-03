@@ -61,6 +61,7 @@
     <string name="network_diagnose">ხელმისაწვდომობის შემოწმება</string>
     <string name="network_diagnostics_running">სარკეების შემოწმება…</string>
     <string name="network_diagnostics_result">დიაგნოსტიკის შედეგი</string>
+    <string name="network_no_mirror">მომუშავე სარკე არ იპოვება</string>
     <string name="network_settings_saved">ქსელის პარამეტრები გამოყენებულია</string>
     <string name="msg_press_again_to_exit">გასასვლელად კიდევ ერთხელ დააჭირეთ</string>
     <string name="sort_title">დალაგება</string>
@@ -119,7 +120,7 @@
     <string name="watch">ნახვა</string>
     <string name="torrserve_missing">სანახავად დააყენეთ TorrServe!</string>
     <string name="network_error">მონაცემების ჩატვირთვა ვერ მოხერხდა. შეამოწმეთ ინტერნეტ-კავშირი.</string>
-    <string name="sources_unavailable">მთავარი საიტი და სარკეები მიუწვდომელია. შეამოწმეთ ინტერნეტი, ჩართეთ VPN ან დააყენეთ პროქსი „პარამეტრები“ → „ქსელი“ განყოფილებაში.</string>
+    <string name="sources_unavailable">მთავარი საიტი და სარკეები მიუწვდომელია. შეამოწმეთ ინტერნეტი ან დააყენეთ პროქსი „პარამეტრები“ → „ქსელი“ განყოფილებაში.</string>
     <string name="prefer_torrserve">უპირატესობა მიანიჭეთ TorrServe-ს</string>
     <string name="local_store_error">შენახული მონაცემების წაკითხვა ვერ მოხერხდა. გადაატვირთეთ აპი.</string>
     <string name="settings_db_check">მონაცემთა ბაზის შემოწმება და აღდგენა</string>

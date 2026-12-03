@@ -61,6 +61,7 @@
     <string name="network_diagnose">Əlçatanlığı yoxla</string>
     <string name="network_diagnostics_running">Güzgülər yoxlanılır…</string>
     <string name="network_diagnostics_result">Diaqnostika nəticəsi</string>
+    <string name="network_no_mirror">İşləyən güzgü tapılmadı</string>
     <string name="network_settings_saved">Şəbəkə parametrləri tətbiq edildi</string>
     <string name="msg_press_again_to_exit">Çıxmaq üçün yenidən basın</string>
     <string name="sort_title">Sıralama</string>
@@ -119,7 +120,7 @@
     <string name="watch">BAX</string>
     <string name="torrserve_missing">Baxmaq üçün TorrServe quraşdırın!</string>
     <string name="network_error">Məlumatları yükləmək mümkün olmadı. İnternet bağlantısını yoxlayın.</string>
-    <string name="sources_unavailable">Orijinal sayt və güzgülər əlçatan deyil. İnterneti yoxlayın, VPN yandırın və ya «Parametrlər» → «Şəbəkə» bölməsində proksi qurun.</string>
+    <string name="sources_unavailable">Orijinal sayt və güzgülər əlçatan deyil. İnterneti yoxlayın və ya «Parametrlər» → «Şəbəkə» bölməsində proksi qurun.</string>
     <string name="prefer_torrserve">TorrServe-ə üstünlük ver</string>
     <string name="local_store_error">Saxlanılmış məlumatlar oxunamadı. Tətbiqi yenidən başladın.</string>
     <string name="settings_db_check">Veritabanını yoxla və təmir et</string>

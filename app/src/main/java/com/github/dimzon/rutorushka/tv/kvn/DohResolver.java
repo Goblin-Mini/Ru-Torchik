@@ -1,0 +1,223 @@
+package com.github.dimzon.rutorushka.tv.kvn;
+
+import android.content.Context;
+
+import com.github.dimzon.rutorushka.tv.data.KnownIps;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.concurrent.TimeUnit;
+import okhttp3.Dns;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+
+/**
+ * DNS-over-HTTPS resolver (RFC 8484 POST).
+ *
+ * The DoH connection itself is HTTPS, so it is sent through the very same
+ * fragmenting SocketFactory as the target traffic. To avoid recursion, this
+ * client has its own tiny bootstrap Dns that uses the shared known-IP list
+ * with built-in addresses as a fallback: it never calls back into DohDns.
+ * OkHttp still uses the URL hostname for SNI and certificate verification,
+ * so connecting to a literal resolver IP with a hostname URL is safe.
+ */
+public final class DohResolver {
+
+    private static final String[] SERVERS = {
+            "https://cloudflare-dns.com/dns-query",
+            "https://dns.google/dns-query"
+    };
+    private static final int TIMEOUT_MS = 5000;
+
+    private final OkHttpClient client;
+
+    private static final MediaType DNS_MESSAGE = MediaType.parse("application/dns-message");
+
+    public DohResolver() {
+        this(null);
+    }
+
+    public DohResolver(Context context) {
+        client = new OkHttpClient.Builder()
+                .dns(new BootstrapDns(context))
+                .socketFactory(new FragmentingSocketFactory())
+                .connectTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .readTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .build();
+    }
+
+    public List<InetAddress> resolve(String host) {
+        for (int i = 0; i < SERVERS.length; i++) {
+            try {
+                List<InetAddress> addresses = query(SERVERS[i], host);
+                if (!addresses.isEmpty()) {
+                    return addresses;
+                }
+            } catch (Exception e) {
+                if (Boolean.getBoolean("kvn.debug")) {
+                    System.err.println("DoH " + SERVERS[i] + " failed: " + e);
+                }
+            }
+        }
+        try {
+            return system(host);
+        } catch (UnknownHostException e) {
+            return new ArrayList<InetAddress>();
+        }
+    }
+
+    private List<InetAddress> query(String url, String host) throws IOException {
+        byte[] question = buildQuery(host);
+        RequestBody body = RequestBody.create(DNS_MESSAGE, question);
+        Request request = new Request.Builder()
+                .url(url)
+                .post(body)
+                .header("Accept", "application/dns-message")
+                .build();
+
+        Response response = client.newCall(request).execute();
+        try {
+            if (response.code() != 200) {
+                throw new IOException("DoH HTTP status " + response.code());
+            }
+            return parseA(response.body().bytes());
+        } finally {
+            response.close();
+        }
+    }
+
+    static byte[] buildQuery(String host) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int id = new Random().nextInt(0x10000);
+        out.write(id >> 8);
+        out.write(id & 0xFF);
+        out.write(0x01); // RD
+        out.write(0x00);
+        out.write(0x00);
+        out.write(0x01); // QDCOUNT = 1
+        out.write(0x00);
+        out.write(0x00); // ANCOUNT
+        out.write(0x00);
+        out.write(0x00); // NSCOUNT
+        out.write(0x00);
+        out.write(0x00); // ARCOUNT
+
+        String[] labels = host.toLowerCase().split("\\.");
+        for (int i = 0; i < labels.length; i++) {
+            if (labels[i].length() == 0) {
+                continue;
+            }
+            byte[] label = labels[i].getBytes("US-ASCII");
+            if (label.length > 63) {
+                throw new IOException("DNS label too long");
+            }
+            out.write(label.length);
+            out.write(label, 0, label.length);
+        }
+        out.write(0x00);
+        out.write(0x00);
+        out.write(0x01); // TYPE A
+        out.write(0x00);
+        out.write(0x01); // CLASS IN
+        return out.toByteArray();
+    }
+
+    private static List<InetAddress> parseA(byte[] message) throws UnknownHostException {
+        List<InetAddress> addresses = new ArrayList<InetAddress>();
+        if (message.length < 12) {
+            return addresses;
+        }
+
+        int questions = ((message[4] & 0xFF) << 8) | (message[5] & 0xFF);
+        int answers = ((message[6] & 0xFF) << 8) | (message[7] & 0xFF);
+        int pos = 12;
+        for (int i = 0; i < questions; i++) {
+            pos = skipName(message, pos) + 4;
+        }
+
+        for (int i = 0; i < answers && pos + 10 <= message.length; i++) {
+            pos = skipName(message, pos);
+            if (pos + 10 > message.length) {
+                break;
+            }
+            int type = ((message[pos] & 0xFF) << 8) | (message[pos + 1] & 0xFF);
+            int recordClass = ((message[pos + 2] & 0xFF) << 8) | (message[pos + 3] & 0xFF);
+            int length = ((message[pos + 8] & 0xFF) << 8) | (message[pos + 9] & 0xFF);
+            pos += 10;
+
+            if (type == 1 && recordClass == 1 && length == 4 && pos + 4 <= message.length) {
+                byte[] ip = new byte[4];
+                System.arraycopy(message, pos, ip, 0, 4);
+                addresses.add(InetAddress.getByAddress(ip));
+            }
+            pos += length;
+        }
+        return addresses;
+    }
+
+    private static int skipName(byte[] message, int pos) {
+        while (pos < message.length) {
+            int length = message[pos] & 0xFF;
+            if (length == 0) {
+                return pos + 1;
+            }
+            if ((length & 0xC0) == 0xC0) {
+                return pos + 2;
+            }
+            pos += length + 1;
+        }
+        return pos;
+    }
+
+    private static List<InetAddress> system(String host) throws UnknownHostException {
+        List<InetAddress> result = new ArrayList<InetAddress>();
+        InetAddress[] found = InetAddress.getAllByName(host);
+        for (int i = 0; i < found.length; i++) {
+            result.add(found[i]);
+        }
+        return result;
+    }
+
+    /** Resolver IPs from the shared list, with built-in addresses as fallback. */
+    private static final class BootstrapDns implements Dns {
+        private final Context context;
+
+        private BootstrapDns(Context context) {
+            this.context = context;
+        }
+
+        @Override
+        public List<InetAddress> lookup(String hostname) throws UnknownHostException {
+            List<InetAddress> result = new ArrayList<InetAddress>();
+            if (context != null) {
+                result.addAll(KnownIps.addressesFor(context, hostname));
+            }
+            if (!result.isEmpty()) {
+                return result;
+            }
+            if ("cloudflare-dns.com".equalsIgnoreCase(hostname)) {
+                result.add(InetAddress.getByName("1.1.1.1"));
+                result.add(InetAddress.getByName("1.0.0.1"));
+                return result;
+            }
+            if ("dns.google".equalsIgnoreCase(hostname)) {
+                result.add(InetAddress.getByName("8.8.8.8"));
+                result.add(InetAddress.getByName("8.8.4.4"));
+                return result;
+            }
+            InetAddress[] found = InetAddress.getAllByName(hostname);
+            for (int i = 0; i < found.length; i++) {
+                result.add(found[i]);
+            }
+            return result;
+        }
+    }
+}

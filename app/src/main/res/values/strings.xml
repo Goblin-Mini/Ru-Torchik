@@ -61,6 +61,7 @@
     <string name="network_diagnose">Проверить доступ</string>
     <string name="network_diagnostics_running">Проверка зеркал…</string>
     <string name="network_diagnostics_result">Результат диагностики</string>
+    <string name="network_no_mirror">Рабочее зеркало не найдено</string>
     <string name="network_settings_saved">Сетевые настройки применены</string>
     <string name="msg_press_again_to_exit">Нажмите ещё раз для выхода</string>
     <string name="sort_title">Сортировка</string>
@@ -119,7 +120,7 @@
     <string name="watch">СМОТРЕТЬ</string>
     <string name="torrserve_missing">Установите TorrServe для просмотра!</string>
     <string name="network_error">Не удалось загрузить данные. Проверьте подключение к интернету.</string>
-    <string name="sources_unavailable">Оригинальный сайт и зеркала недоступны. Проверьте интернет, включите VPN или настройте прокси в разделе «Настройки» → «Сеть».</string>
+    <string name="sources_unavailable">Оригинальный сайт и зеркала недоступны. Проверьте интернет и настройте прокси в разделе «Настройки» → «Сеть».</string>
     <string name="prefer_torrserve">Предпочитать TorrServe</string>
     <string name="local_store_error">Не удалось прочитать сохранённые данные. Перезапустите приложение.</string>
     <string name="settings_db_check">Проверить и починить базу данных</string>

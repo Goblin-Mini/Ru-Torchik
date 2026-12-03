@@ -4,6 +4,7 @@ import android.content.Context;
 import android.view.View;
 
 import com.github.dimzon.rutorushka.tv.R;
+import com.github.dimzon.rutorushka.tv.data.MirrorProber;
 import com.github.dimzon.rutorushka.tv.data.NetworkClient;
 import com.github.dimzon.rutorushka.tv.data.NetworkSettings;
 import com.github.dimzon.rutorushka.tv.databinding.DialogSettingsBinding;
@@ -48,6 +49,7 @@ final class NetworkSettingsUi {
         binding.settingsTlsTrustAll.setChecked(config.trustAllTls);
         renderCustomDns(binding, config.dnsProvider);
         renderProxyFields(binding);
+        renderMirrorField(binding);
 
         binding.settingsMirrorValue.setOnClickListener(v -> showMirrorChoice(fragment, binding));
         binding.settingsDnsValue.setOnClickListener(v -> showDnsChoice(fragment, binding));
@@ -115,6 +117,7 @@ final class NetworkSettingsUi {
             binding.settingsProxyTypeValue.setChoice(R.string.proxy_type, labels.get(which));
             binding.settingsProxyTypeValue.setTag(values[which].name());
             renderProxyFields(binding);
+            renderMirrorField(binding);
         });
     }
 
@@ -162,15 +165,21 @@ final class NetworkSettingsUi {
         binding.settingsNetworkDiagnose.setAlpha(0.6f);
         binding.settingsNetworkStatus.setText(R.string.network_diagnostics_running);
         EXECUTOR.execute(() -> {
-            List<NetworkClient.DiagnosticResult> results;
-            try {
-                results = NetworkClient.getInstance(context).diagnose(candidate);
-            } catch (Throwable throwable) {
-                results = java.util.Collections.singletonList(new NetworkClient.DiagnosticResult(
-                        context.getString(R.string.network_diagnostics_result),
-                        false, throwable.getClass().getSimpleName()));
+            final List<NetworkClient.DiagnosticResult> finalResults;
+            if (candidate.proxyType == NetworkSettings.ProxyType.OFF) {
+                finalResults = autoProbeResult(context);
+            } else {
+                List<NetworkClient.DiagnosticResult> results;
+                try {
+                    results = NetworkClient.getInstance(context).diagnose(candidate);
+                } catch (Throwable throwable) {
+                    results = java.util.Collections.singletonList(
+                            new NetworkClient.DiagnosticResult(
+                                    context.getString(R.string.network_diagnostics_result),
+                                    false, throwable.getClass().getSimpleName()));
+                }
+                finalResults = results;
             }
-            final List<NetworkClient.DiagnosticResult> finalResults = results;
             android.app.Activity activity = fragment.getActivity();
             if (activity == null) {
                 DIAGNOSING.set(false);
@@ -196,6 +205,27 @@ final class NetworkSettingsUi {
         });
     }
 
+    private static List<NetworkClient.DiagnosticResult> autoProbeResult(Context context) {
+        NetworkClient client = NetworkClient.getInstance(context);
+        com.github.dimzon.rutorushka.tv.data.RutorParser.resetSourceSelection();
+        try {
+            MirrorProber.Choice choice = new MirrorProber(client).probe();
+            String label = context.getString(R.string.network_diagnostics_result);
+            if (choice == null) {
+                return java.util.Collections.singletonList(
+                        new NetworkClient.DiagnosticResult(label, false,
+                                context.getString(R.string.network_no_mirror)));
+            }
+            return java.util.Collections.singletonList(
+                    new NetworkClient.DiagnosticResult(label, true, choice.toString()));
+        } catch (Throwable throwable) {
+            return java.util.Collections.singletonList(
+                    new NetworkClient.DiagnosticResult(
+                            context.getString(R.string.network_diagnostics_result),
+                            false, throwable.getClass().getSimpleName()));
+        }
+    }
+
     private static void renderCustomDns(DialogSettingsBinding binding,
                                         NetworkSettings.DnsProvider provider) {
         boolean custom = provider == NetworkSettings.DnsProvider.CUSTOM;
@@ -216,6 +246,14 @@ final class NetworkSettingsUi {
                 ? R.id.settings_proxy_host : R.id.settings_tls_trust_all);
         binding.settingsTlsTrustAll.setNextFocusUpId(enabled
                 ? R.id.settings_proxy_password : R.id.settings_proxy_type_value);
+    }
+
+    /** The mirror selector only makes sense when the user controls the route via a proxy. */
+    private static void renderMirrorField(DialogSettingsBinding binding) {
+        NetworkSettings.ProxyType type = NetworkSettings.ProxyType.valueOf(
+                binding.settingsProxyTypeValue.getTag().toString());
+        int visible = type == NetworkSettings.ProxyType.OFF ? View.GONE : View.VISIBLE;
+        binding.settingsMirrorValue.setVisibility(visible);
     }
 
     private static String mirrorLabel(Context context, String mirror) {

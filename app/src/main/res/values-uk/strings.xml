@@ -61,6 +61,7 @@
     <string name="network_diagnose">Перевірити доступ</string>
     <string name="network_diagnostics_running">Перевірка дзеркал…</string>
     <string name="network_diagnostics_result">Результат діагностики</string>
+    <string name="network_no_mirror">Робоче дзеркало не знайдено</string>
     <string name="network_settings_saved">Мережеві налаштування застосовано</string>
     <string name="msg_press_again_to_exit">Натисніть ще раз для виходу</string>
     <string name="sort_title">Сортування</string>
@@ -119,7 +120,7 @@
     <string name="watch">ДИВИТИСЯ</string>
     <string name="torrserve_missing">Установіть TorrServe для перегляду!</string>
     <string name="network_error">Не вдалося завантажити дані. Перевірте підключення до інтернету.</string>
-    <string name="sources_unavailable">Оригінальний сайт і дзеркала недоступні. Перевірте інтернет, увімкніть VPN або налаштуйте проксі в розділі «Налаштування» → «Мережа».</string>
+    <string name="sources_unavailable">Оригінальний сайт і дзеркала недоступні. Перевірте інтернет та налаштуйте проксі в розділі «Налаштування» → «Мережа».</string>
     <string name="prefer_torrserve">Надавати перевагу TorrServe</string>
     <string name="local_store_error">Не вдалося прочитати збережені дані. Перезапустіть застосунок.</string>
     <string name="settings_db_check">Перевірити та полагодити базу даних</string>

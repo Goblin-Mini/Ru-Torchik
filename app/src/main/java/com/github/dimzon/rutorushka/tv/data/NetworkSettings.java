@@ -326,7 +326,8 @@ public final class NetworkSettings {
         synchronized (NetworkSettings.class) {
             if (mirrorCache == null) {
                 List<String> loaded = new ArrayList<>();
-                try (InputStream input = context.getResources().openRawResource(R.raw.mirrors);
+                try (InputStream input = NetworkSettings.class.getResourceAsStream(
+                                "/mirrors.json");
                      BufferedReader reader = new BufferedReader(
                              new InputStreamReader(input, StandardCharsets.UTF_8))) {
                     StringBuilder json = new StringBuilder();
@@ -342,6 +343,7 @@ public final class NetworkSettings {
                         }
                     }
                 } catch (Exception exception) {
+                    // A missing or malformed JSON must not disable the app.
                     loaded.clear();
                     loaded.add(AUTO_MIRROR);
                     loaded.add(Constants.DEFAULT_BASE_URL);

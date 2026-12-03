@@ -2,7 +2,7 @@ package com.github.dimzon.rutorushka.tv.utils;
 
 /** Shared application and direct-source constants. */
 public final class Constants {
-    /** Used when the mirror list cannot be read; the real list lives in res/raw/mirrors.json. */
+    /** Used when the mirror list cannot be read; the real list lives in mirrors.json on the classpath. */
     public static final String DEFAULT_BASE_URL = "https://rutor.info";
 
     public static final String USER_AGENT =

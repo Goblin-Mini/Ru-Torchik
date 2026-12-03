@@ -61,6 +61,7 @@
     <string name="network_diagnose">Қол жетімділікті тексеру</string>
     <string name="network_diagnostics_running">Айналар тексерілуде…</string>
     <string name="network_diagnostics_result">Диагностика нәтижесі</string>
+    <string name="network_no_mirror">Жұмыс істейтін айна табылмады</string>
     <string name="network_settings_saved">Желі параметрлері қолданылды</string>
     <string name="msg_press_again_to_exit">Шығу үшін тағы бір рет басыңыз</string>
     <string name="sort_title">Сұрыптау</string>
@@ -119,7 +120,7 @@
     <string name="watch">КӨРУ</string>
     <string name="torrserve_missing">Көру үшін TorrServe орнатыңыз!</string>
     <string name="network_error">Деректерді жүктеу мүмкін болмады. Интернет байланысын тексеріңіз.</string>
-    <string name="sources_unavailable">Негізгі сайт пен айналар қолжетімсіз. Интернетті тексеріңіз, VPN қосыңыз немесе «Параметрлер» → «Желі» бөлімінде проксиді реттеңіз.</string>
+    <string name="sources_unavailable">Негізгі сайт пен айналар қолжетімсіз. Интернетті тексеріңіз немесе «Параметрлер» → «Желі» бөлімінде проксиді реттеңіз.</string>
     <string name="prefer_torrserve">TorrServe-ді қалау</string>
     <string name="local_store_error">Сақталған деректерді оқу мүмкін болмады. Қолданбаны қайта іске қосыңыз.</string>
     <string name="settings_db_check">Дерекқорды тексеріп, жөндеу</string>

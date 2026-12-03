@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Cleartext HTTP is restricted at runtime by NetworkClient: only hosts listed
-    with an http:// scheme in res/raw/mirrors.json are allowed. Keeping the list
-    out of this file makes mirrors.json the single source for mirrors.
+    with an http:// scheme in mirrors.json on the classpath are allowed. Keeping
+    the list out of this file makes mirrors.json the single source for mirrors.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">

@@ -445,6 +445,12 @@ public class RutorParser {
 
     private static Call newCall(String url, String referrer, int timeoutMs,
                                 String pinnedHost, InetAddress address) {
+        return newCall(RutorRequestFactory.get(), url, referrer, timeoutMs,
+                pinnedHost, address);
+    }
+
+    private static Call newCall(RutorRequestExecutor executor, String url, String referrer,
+                                int timeoutMs, String pinnedHost, InetAddress address) {
         Request.Builder request = new Request.Builder()
                 .url(url)
                 .header("User-Agent", Constants.USER_AGENT)
@@ -453,11 +459,7 @@ public class RutorParser {
         if (referer != null) {
             request.header("Referer", referer);
         }
-        if (address == null) {
-            return NetworkClient.getInstance().newCall(request.build(), timeoutMs);
-        }
-        return NetworkClient.getInstance().newCall(
-                request.build(), timeoutMs, pinnedHost, address);
+        return executor.newCall(request.build(), timeoutMs, pinnedHost, address);
     }
 
     private static Document parseDocument(Response response) throws IOException {
@@ -522,20 +524,41 @@ public class RutorParser {
                     candidates.add(baseUrl);
                 }
             }
-            MirrorTarget selectedTarget = probeCandidates(mirrorTargets(candidates));
-            String resolved = selectedTarget == null ? null : selectedTarget.baseUrl;
+            String resolved = null;
+            InetAddress chosenAddress = null;
+            if (networkClient.currentConfig().proxyType == NetworkSettings.ProxyType.OFF) {
+                // No proxy: the automatic matrix probe decides everything.
+                MirrorProber.Choice choice = new MirrorProber(networkClient).probe();
+                if (choice != null) {
+                    resolved = choice.baseUrl;
+                    chosenAddress = choice.address;
+                    if ("kvn_tls".equals(choice.stage)) {
+                        RutorRequestFactory.get().promoteToFallback();
+                    }
+                }
+            } else {
+                // With a proxy the user controls the route: just walk the mirrors,
+                // HTTPS first, then HTTP.
+                MirrorTarget selectedTarget =
+                        probeCandidates(mirrorTargets(candidates), RutorRequestFactory.get());
+                if (selectedTarget != null) {
+                    resolved = selectedTarget.baseUrl;
+                    chosenAddress = selectedTarget.address;
+                }
+            }
             if (resolved != null) {
+                UNAVAILABLE_DIRECT_BASE_URLS.remove(resolved);
                 Log.i(TAG, "Selected public Rutor source: " + resolved
-                        + (selectedTarget.address == null ? ""
-                        : " [" + selectedTarget.address.getHostAddress() + "]"));
+                        + (chosenAddress == null ? ""
+                        : " [" + chosenAddress.getHostAddress() + "]"));
             }
             if (generation == sourceGeneration) {
                 selectedDirectBaseUrl = resolved;
                 directSourceResolved = true;
-                if (selectedTarget != null && selectedTarget.address != null) {
-                    String host = hostOfBaseUrl(selectedTarget.baseUrl);
+                if (chosenAddress != null) {
+                    String host = hostOfBaseUrl(resolved);
                     if (host != null) {
-                        networkClient.pinAddress(host, selectedTarget.address);
+                        networkClient.pinAddress(host, chosenAddress);
                     }
                 }
             }
@@ -603,7 +626,8 @@ public class RutorParser {
      * Probes all mirror/IP targets in parallel and returns the highest-priority success.
      * The overall wait is bounded by the per-probe timeout plus a small backstop.
      */
-    private static MirrorTarget probeCandidates(List<MirrorTarget> targets) {
+    private static MirrorTarget probeCandidates(List<MirrorTarget> targets,
+                                                RutorRequestExecutor executor) {
         int size = targets.size();
         if (size == 0) {
             return null;
@@ -613,7 +637,7 @@ public class RutorParser {
         List<MirrorProbe> probes = new ArrayList<MirrorProbe>(size);
         Boolean[] results = new Boolean[size];
         for (int index = 0; index < size; index++) {
-            MirrorProbe probe = new MirrorProbe(targets.get(index), index);
+            MirrorProbe probe = new MirrorProbe(targets.get(index), index, executor);
             probes.add(probe);
             completion.submit(probe);
         }
@@ -709,12 +733,14 @@ public class RutorParser {
     private static final class MirrorProbe implements Callable<ProbeResult> {
         private final MirrorTarget target;
         private final int index;
+        private final RutorRequestExecutor executor;
         private volatile Call call;
         private volatile boolean cancelled;
 
-        MirrorProbe(MirrorTarget target, int index) {
+        MirrorProbe(MirrorTarget target, int index, RutorRequestExecutor executor) {
             this.target = target;
             this.index = index;
+            this.executor = executor;
         }
 
         @Override
@@ -723,8 +749,8 @@ public class RutorParser {
                 return new ProbeResult(index, false);
             }
             String probeUrl = browseProbeUrl(target.baseUrl);
-            Call current = newCall(probeUrl, target.baseUrl, Constants.PROBE_TIMEOUT_MS,
-                    hostOfBaseUrl(target.baseUrl), target.address);
+            Call current = newCall(executor, probeUrl, target.baseUrl,
+                    Constants.PROBE_TIMEOUT_MS, hostOfBaseUrl(target.baseUrl), target.address);
             call = current;
             try (Response response = current.execute()) {
                 Document document = parseDocument(response);
