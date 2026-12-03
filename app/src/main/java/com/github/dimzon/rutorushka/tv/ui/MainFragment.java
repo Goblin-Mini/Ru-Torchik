@@ -113,6 +113,16 @@ public final class MainFragment extends Fragment {
     private int pendingEmptyStateMessage = -1;
     @Nullable
     private DialogSettingsBinding settingsBinding;
+    @Nullable
+    private Runnable renderSettingsFont;
+    @Nullable
+    private Runnable renderSettingsColorScheme;
+    @Nullable
+    private Runnable renderSettingsLanguage;
+    @Nullable
+    private Runnable updateSettingsHistoryButton;
+    @Nullable
+    private Runnable updateSettingsRestoreSectionsButton;
     private boolean categoryPanelCollapsed;
     private boolean categoryFocusEnabled;
     private boolean reloadCurrentSectionOnEnter;
@@ -136,6 +146,15 @@ public final class MainFragment extends Fragment {
     private RutorSection pendingHideSection;
     private FavoritesStore favoritesStore;
     private WatchHistoryStore watchHistoryStore;
+    /** Rail focus settle time before the focused section starts loading. */
+    private static final long SECTION_FOCUS_SETTLE_DELAY_MS = 200;
+    @Nullable
+    private Runnable pendingFocusLoad;
+    /** Decoded store snapshots; dropped whenever the underlying data may have changed. */
+    @Nullable
+    private volatile List<TorrentItem> favoritesCache;
+    @Nullable
+    private volatile List<TorrentItem> historyCache;
     private RecentlyOpenedStore recentlyOpenedStore;
     private SearchHistoryStore searchHistoryStore;
     private final List<String> searchHistoryCache = new ArrayList<>();
@@ -421,6 +440,7 @@ public final class MainFragment extends Fragment {
     }
 
     private void selectSection(RutorSection section) {
+        cancelPendingFocusLoad();
         boolean reload = reloadCurrentSectionOnEnter && section == currentSection;
         reloadCurrentSectionOnEnter = false;
         if (section == RutorSection.SETTINGS) {
@@ -440,7 +460,12 @@ public final class MainFragment extends Fragment {
         }
     }
 
-    /** Header focus changes the section immediately, but must not pull focus into content. */
+    /**
+     * Rail focus schedules the section load after a short settle delay: loading on every
+     * crossed section (list clears, layouts, the history commit) stalled fast rail
+     * navigation. Skipping through the rail moves only the highlight; the content follows
+     * once the focus stops. Enter still loads immediately via {@link #selectSection}.
+     */
     private void selectSectionFromFocus(RutorSection section) {
         if (!categoryFocusEnabled || sectionMoveMode) {
             return;
@@ -449,15 +474,44 @@ public final class MainFragment extends Fragment {
             reloadCurrentSectionOnEnter = false;
         }
         if (section == RutorSection.SETTINGS) {
-            showSettingsPanel(false);
+            scheduleFocusLoad(section);
             return;
         }
         hideSettingsPanel(false);
         if (section != currentSection) {
-            loadSection(section, false);
+            scheduleFocusLoad(section);
         } else {
+            cancelPendingFocusLoad();
             categoryAdapter.select(section);
         }
+    }
+
+    private void scheduleFocusLoad(RutorSection section) {
+        if (binding == null) {
+            return;
+        }
+        cancelPendingFocusLoad();
+        pendingFocusLoad = () -> {
+            pendingFocusLoad = null;
+            if (!viewReady || binding == null || sectionMoveMode) {
+                return;
+            }
+            if (section == RutorSection.SETTINGS) {
+                showSettingsPanel(false);
+            } else if (section != currentSection) {
+                loadSection(section, false);
+            } else {
+                categoryAdapter.select(section);
+            }
+        };
+        binding.categoryList.postDelayed(pendingFocusLoad, SECTION_FOCUS_SETTLE_DELAY_MS);
+    }
+
+    private void cancelPendingFocusLoad() {
+        if (pendingFocusLoad != null && binding != null) {
+            binding.categoryList.removeCallbacks(pendingFocusLoad);
+        }
+        pendingFocusLoad = null;
     }
 
     private void showSectionMenu(RutorSection section) {
@@ -824,12 +878,23 @@ public final class MainFragment extends Fragment {
         }
     }
 
-    /** Reads SQLite-backed favorites/history off the UI thread, then commits on the main thread. */
+    /**
+     * Commits favorites/history from the in-memory snapshot when present and otherwise
+     * reads the store off the UI thread. Decoding up to MAX_ITEMS JSON payloads on every
+     * rail focus stalled the history tab by hundreds of milliseconds.
+     */
     private void loadLocalSection(RutorSection section, int generation,
                                   boolean focusFirstTorrent) {
         final boolean favorites = section.isFavorites();
         final android.app.Activity activity = getActivity();
         if (activity == null) {
+            return;
+        }
+        final List<TorrentItem> cached = favorites ? favoritesCache : historyCache;
+        if (cached != null) {
+            if (isCurrentLoad(generation)) {
+                commitLocalList(section, cached, -1, focusFirstTorrent);
+            }
             return;
         }
         try {
@@ -842,6 +907,14 @@ public final class MainFragment extends Fragment {
                     return;
                 }
                 final List<TorrentItem> results = new ArrayList<>(items);
+                // Only seed a still-empty cache: a newer snapshot may have landed meanwhile.
+                if (favorites ? favoritesCache == null : historyCache == null) {
+                    if (favorites) {
+                        favoritesCache = results;
+                    } else {
+                        historyCache = results;
+                    }
+                }
                 activity.runOnUiThread(() -> {
                     if (!isCurrentLoad(generation)) {
                         return;
@@ -852,6 +925,12 @@ public final class MainFragment extends Fragment {
         } catch (RejectedExecutionException ignored) {
             // The fragment is already being destroyed.
         }
+    }
+
+    /** Drops decoded store snapshots so the next local focus re-reads the stores. */
+    private void invalidateLocalCaches() {
+        favoritesCache = null;
+        historyCache = null;
     }
 
     private List<TorrentItem> fetchPage(RutorSection section, String query, int page,
@@ -917,6 +996,7 @@ public final class MainFragment extends Fragment {
         List<TorrentItem> results = loaded == null
                 ? new ArrayList<>() : new ArrayList<>(loaded);
         if (torrentStoreRepository.updateIfPresentInAllCollections(results) > 0) {
+            invalidateLocalCaches();
             homeChannelsManager.syncAsync();
         }
         activity.runOnUiThread(() -> {
@@ -990,6 +1070,7 @@ public final class MainFragment extends Fragment {
                 ? new ArrayList<>() : new ArrayList<>(loaded);
         int refreshed = torrentStoreRepository.updateIfPresentInAllCollections(results);
         if (refreshed > 0) {
+            invalidateLocalCaches();
             homeChannelsManager.syncAsync();
         }
         activity.runOnUiThread(() -> {
@@ -1119,6 +1200,7 @@ public final class MainFragment extends Fragment {
             handleLocalStoreFailure(exception);
             return;
         }
+        favoritesCache = null;
         if (currentSection.isFavorites()) {
             final List<TorrentItem> favorites;
             try {
@@ -1127,6 +1209,7 @@ public final class MainFragment extends Fragment {
                 handleLocalStoreFailure(exception);
                 return;
             }
+            favoritesCache = new ArrayList<>(favorites);
             commitLocalList(RutorSection.FAVORITES, favorites, position, false);
             if (favorites.isEmpty()) {
                 binding.categoryList.post(() -> focusCategory(RutorSection.FAVORITES));
@@ -1160,6 +1243,7 @@ public final class MainFragment extends Fragment {
             handleLocalStoreFailure(exception);
             return;
         }
+        historyCache = new ArrayList<>(remaining);
         commitLocalList(RutorSection.HISTORY, remaining, position, false);
         if (remaining.isEmpty()) {
             binding.categoryList.post(() -> focusCategory(RutorSection.HISTORY));
@@ -1458,13 +1542,10 @@ public final class MainFragment extends Fragment {
             }
             return;
         }
-        binding.settingsPanel.removeAllViews();
-        final DialogSettingsBinding dialogBinding = DialogSettingsBinding.inflate(
-                getLayoutInflater(), binding.settingsPanel, true);
-        settingsBinding = dialogBinding;
-        UiApplier.INSTANCE.bind(binding.settingsPanel);
-        configureSettingsFocus(dialogBinding);
-        installUpdateBlockOverlay();
+        if (settingsBinding == null) {
+            buildSettingsPanel();
+        }
+        refreshSettingsPanel();
 
         settingsVisible = true;
         torrentVisibilityBeforeSettings = binding.torrentList.getVisibility();
@@ -1479,11 +1560,27 @@ public final class MainFragment extends Fragment {
         binding.emptyState.setVisibility(View.GONE);
         binding.pageContainer.setVisibility(View.GONE);
         binding.settingsPanel.setVisibility(View.VISIBLE);
+        if (focusContent) {
+            binding.settingsPanel.post(() -> focusSettingsPanel(settingsBinding));
+        }
+    }
+
+    /**
+     * Inflates and wires the settings panel once per fragment view. Rebuilding the whole
+     * hierarchy on every rail focus of the Настройки item blocked the UI thread for
+     * hundreds of milliseconds during fast section navigation.
+     */
+    private void buildSettingsPanel() {
+        binding.settingsPanel.removeAllViews();
+        final DialogSettingsBinding dialogBinding = DialogSettingsBinding.inflate(
+                getLayoutInflater(), binding.settingsPanel, true);
+        settingsBinding = dialogBinding;
+        UiApplier.INSTANCE.bind(binding.settingsPanel);
+        configureSettingsFocus(dialogBinding);
+        installUpdateBlockOverlay();
 
         final SeekBar scaleSeekBar = dialogBinding.settingsUiScale;
         final TextView scaleValue = dialogBinding.settingsUiScaleValue;
-        scaleSeekBar.setProgress(AppearanceState.INSTANCE.getScalePercent() - UiScale.MIN_PERCENT);
-        scaleValue.setText(AppearanceState.INSTANCE.getScalePercent() + "%");
         scaleSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
@@ -1510,16 +1607,15 @@ public final class MainFragment extends Fragment {
                 getString(R.string.font_system), getString(R.string.font_play),
                 getString(R.string.font_pt_sans_narrow));
         final ChoiceFieldView fontValue = dialogBinding.settingsFontValue;
-        final Runnable renderFontSelection = () -> fontValue.setChoice(R.string.font_type_title,
+        renderSettingsFont = () -> fontValue.setChoice(R.string.font_type_title,
                 fontLabels.get(Arrays.asList(fontTypes).indexOf(
                         AppearanceState.INSTANCE.getFontType())));
-        renderFontSelection.run();
         fontValue.setOnClickListener(v -> NetworkSettingsUi.showChoice(this,
                 R.string.font_type_title, fontLabels,
                 Arrays.asList(fontTypes).indexOf(AppearanceState.INSTANCE.getFontType()),
                 which -> {
                     AppearanceState.INSTANCE.setFont(fontTypes[which]);
-                    renderFontSelection.run();
+                    renderSettingsFont.run();
                 }));
 
         final AppearanceState.ColorScheme[] colorSchemes =
@@ -1529,10 +1625,9 @@ public final class MainFragment extends Fragment {
             colorSchemeLabels.add(getString(scheme.getLabelRes()));
         }
         final ChoiceFieldView colorSchemeValue = dialogBinding.settingsColorSchemeValue;
-        final Runnable renderColorScheme = () -> colorSchemeValue.setChoice(
+        renderSettingsColorScheme = () -> colorSchemeValue.setChoice(
                 R.string.color_scheme_title,
                 getString(AppearanceState.INSTANCE.getColorScheme().getLabelRes()));
-        renderColorScheme.run();
         colorSchemeValue.setOnClickListener(v -> NetworkSettingsUi.showChoice(this,
                 R.string.color_scheme_title, colorSchemeLabels,
                 Arrays.asList(colorSchemes).indexOf(AppearanceState.INSTANCE.getColorScheme()),
@@ -1544,8 +1639,6 @@ public final class MainFragment extends Fragment {
                     requireActivity().recreate();
                 }));
 
-        dialogBinding.settingsPreferTorrserve.setChecked(
-                PlaybackSettings.preferTorrServe(requireContext()));
         dialogBinding.settingsPreferTorrserve.setOnCheckedChangeListener((button, checked) ->
                 PlaybackSettings.setPreferTorrServe(requireContext(), checked));
 
@@ -1562,7 +1655,7 @@ public final class MainFragment extends Fragment {
                 "Русский", "Беларуская", "Українська", "Қазақша",
                 "ქართული", "Հայերեն", "Azərbaycanca");
         final ChoiceFieldView languageValue = dialogBinding.settingsLanguageValue;
-        final Runnable renderLanguageValue = () -> {
+        renderSettingsLanguage = () -> {
             LocaleListCompat current = AppCompatDelegate.getApplicationLocales();
             String tag = current.isEmpty() ? "" : current.get(0).getLanguage();
             for (int index = 0; index < languageTags.length; index++) {
@@ -1581,9 +1674,8 @@ public final class MainFragment extends Fragment {
                         languageTags[which].isEmpty()
                                 ? systemLocales
                                 : LocaleListCompat.forLanguageTags(languageTags[which]))));
-        renderLanguageValue.run();
 
-        final Runnable updateHistoryButton = () -> {
+        updateSettingsHistoryButton = () -> {
             boolean hasHistory = false;
             try {
                 hasHistory = watchHistoryStore != null && watchHistoryStore.hasAny();
@@ -1594,33 +1686,58 @@ public final class MainFragment extends Fragment {
             dialogBinding.settingsHistoryClear.setAlpha(hasHistory ? 1.0f : 0.45f);
             updateSettingsFocusTargets(dialogBinding);
         };
-        updateHistoryButton.run();
-        dialogBinding.settingsHistoryClear.setOnClickListener(v -> confirmClearHistory(updateHistoryButton));
+        dialogBinding.settingsHistoryClear.setOnClickListener(
+                v -> confirmClearHistory(updateSettingsHistoryButton));
 
-        final Runnable updateRestoreSectionsButton = () -> {
+        updateSettingsRestoreSectionsButton = () -> {
             boolean hasHidden = sectionState != null && sectionState.hasHiddenSections();
             dialogBinding.settingsRestoreSections.setEnabled(hasHidden);
             dialogBinding.settingsRestoreSections.setAlpha(hasHidden ? 1.0f : 0.45f);
             updateSettingsFocusTargets(dialogBinding);
         };
-        updateRestoreSectionsButton.run();
         dialogBinding.settingsRestoreSections.setOnClickListener(v -> {
             restoreHiddenSections();
-            updateRestoreSectionsButton.run();
+            updateSettingsRestoreSectionsButton.run();
             dialogBinding.settingsDbCheck.requestFocus();
         });
         dialogBinding.settingsDbCheck.setOnClickListener(v -> checkDatabase());
 
         dialogBinding.settingsUpdateCheck.setOnClickListener(v -> checkForUpdates());
         dialogBinding.settingsUpdateInstall.setOnClickListener(v -> startUpdate());
-        renderUpdateState();
 
         dialogBinding.settingsVersion.setText(
                 getString(R.string.settings_version, BuildConfig.VERSION_NAME));
         dialogBinding.settingsClose.setOnClickListener(v -> hideSettingsPanel(true));
-        if (focusContent) {
-            binding.settingsPanel.post(() -> focusSettingsPanel(dialogBinding));
+    }
+
+    /** Re-reads current values into the cached settings panel on every show. */
+    private void refreshSettingsPanel() {
+        DialogSettingsBinding dialogBinding = settingsBinding;
+        if (dialogBinding == null) {
+            return;
         }
+
+        final SeekBar scaleSeekBar = dialogBinding.settingsUiScale;
+        final TextView scaleValue = dialogBinding.settingsUiScaleValue;
+        scaleSeekBar.setProgress(AppearanceState.INSTANCE.getScalePercent() - UiScale.MIN_PERCENT);
+        scaleValue.setText(AppearanceState.INSTANCE.getScalePercent() + "%");
+
+        renderSettingsFont.run();
+        renderSettingsColorScheme.run();
+
+        dialogBinding.settingsPreferTorrserve.setOnCheckedChangeListener(null);
+        dialogBinding.settingsPreferTorrserve.setChecked(
+                PlaybackSettings.preferTorrServe(requireContext()));
+        dialogBinding.settingsPreferTorrserve.setOnCheckedChangeListener((button, checked) ->
+                PlaybackSettings.setPreferTorrServe(requireContext(), checked));
+
+        NetworkSettingsUi.bind(this, dialogBinding, () -> {
+        });
+
+        renderSettingsLanguage.run();
+        updateSettingsHistoryButton.run();
+        updateSettingsRestoreSectionsButton.run();
+        renderUpdateState();
     }
 
     private void renderUpdateState() {
@@ -2047,9 +2164,8 @@ public final class MainFragment extends Fragment {
             return;
         }
         settingsVisible = false;
-        settingsBinding = null;
-        updateBlockOverlay = null;
-        updateBlockMessage = null;
+        // settingsBinding/overlay stay: the panel is cached and rebuilt views would
+        // reintroduce the rail-lag inflate cost on every settings focus.
         expandCategoryPanel();
         binding.torrentList.setVisibility(torrentVisibilityBeforeSettings);
         binding.emptyState.setVisibility(emptyVisibilityBeforeSettings);
@@ -2197,6 +2313,7 @@ public final class MainFragment extends Fragment {
                     return;
                 }
                 if (cleared) {
+                    historyCache = new ArrayList<>();
                     if (currentSection.isHistory()) {
                             commitLocalList(RutorSection.HISTORY,
                                     new ArrayList<>(), -1, false);
@@ -2256,6 +2373,8 @@ public final class MainFragment extends Fragment {
         }
         torrentAdapter.notifyItemRangeChanged(0, torrentAdapter.getItemCount());
         refreshSearchHistorySuggestions();
+        // Details screens and background enrichment may have written the stores.
+        invalidateLocalCaches();
         if (!firstResume) {
             if (currentSection.isFavorites() || currentSection.isHistory()) {
                 loadLocalSection(currentSection, loadGeneration, false);
@@ -2282,6 +2401,7 @@ public final class MainFragment extends Fragment {
     @Override
     public void onDestroyView() {
         destroySpeechRecognizer();
+        cancelPendingFocusLoad();
         loadGeneration++;
         viewReady = false;
         firstResume = true;
