@@ -1,6 +1,7 @@
 package com.github.dimzon.rutorushka.tv.data;
 
 import android.content.Context;
+import android.util.Log;
 
 import com.github.dimzon.rutorushka.tv.R;
 import com.github.dimzon.rutorushka.tv.utils.Constants;
@@ -38,6 +39,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -81,6 +83,8 @@ public final class NetworkClient implements Call.Factory {
     private volatile OkHttpClient currentClient;
     private volatile NetworkSettings.Config currentConfig;
     private final Call.Factory callFactory = request -> currentClient.newCall(request);
+    private final ConcurrentHashMap<String, List<InetAddress>> pinnedAddresses =
+            new ConcurrentHashMap<String, List<InetAddress>>();
 
     private NetworkClient(Context context) {
         appContext = context.getApplicationContext();
@@ -117,6 +121,7 @@ public final class NetworkClient implements Call.Factory {
         NetworkSettings.Config config = validConfig(NetworkSettings.load(appContext));
         OkHttpClient replacement = buildClient(config);
         OkHttpClient previous = currentClient;
+        pinnedAddresses.clear();
         synchronized (SOCKS_AUTH_LOCK) {
             updateSocksAuthentication(config);
             currentConfig = config;
@@ -153,16 +158,50 @@ public final class NetworkClient implements Call.Factory {
 
     /** Applies legacy per-request timeouts while retaining the current DNS/proxy/TLS setup. */
     public Call newCall(Request request, int timeoutMs) {
+        return newCall(request, timeoutMs, null, null);
+    }
+
+    /** Same as above, but forces one host to a specific address for this request only. */
+    public Call newCall(Request request, int timeoutMs, String pinnedHost,
+                        InetAddress address) {
         if (timeoutMs <= 0) {
             throw new IllegalArgumentException("timeoutMs must be positive");
         }
-        OkHttpClient client = currentClient.newBuilder()
+        OkHttpClient.Builder builder = currentClient.newBuilder()
                 .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                 .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                 .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-                .writeTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-                .build();
-        return client.newCall(request);
+                .writeTimeout(timeoutMs, TimeUnit.MILLISECONDS);
+        if (pinnedHost != null && address != null) {
+            final String host = pinnedHost.toLowerCase(Locale.US);
+            final Dns delegate = currentClient.dns();
+            builder.dns(hostname -> host.equalsIgnoreCase(hostname)
+                    ? Collections.singletonList(address) : delegate.lookup(hostname));
+        }
+        return builder.build().newCall(request);
+    }
+
+    /** Pins a mirror host to a known-good address for subsequent requests. */
+    void pinAddress(String host, InetAddress address) {
+        if (host == null || address == null) {
+            return;
+        }
+        String key = host.toLowerCase(Locale.US);
+        List<InetAddress> pinned = Collections.singletonList(address);
+        if (pinned.equals(pinnedAddresses.get(key))) {
+            return;
+        }
+        pinnedAddresses.put(key, pinned);
+        OkHttpClient client = currentClient;
+        if (client != null) {
+            client.connectionPool().evictAll();
+        }
+        Log.i("RutorushkaNetwork", "Pinned " + host + " to " + address.getHostAddress());
+    }
+
+    /** Resolves all addresses of a host using the active DNS configuration. */
+    List<InetAddress> resolveHost(String host) throws UnknownHostException {
+        return currentClient.dns().lookup(host);
     }
 
     /** Tests a candidate snapshot without saving it or changing the active client. */
@@ -177,7 +216,7 @@ public final class NetworkClient implements Call.Factory {
             return results;
         }
 
-        OkHttpClient diagnosticClient = buildClient(candidate);
+        OkHttpClient diagnosticClient = buildClient(candidate, false);
         try {
             if (candidate.proxyType == NetworkSettings.ProxyType.SOCKS) {
                 synchronized (SOCKS_AUTH_LOCK) {
@@ -305,6 +344,10 @@ public final class NetworkClient implements Call.Factory {
     }
 
     private OkHttpClient buildClient(NetworkSettings.Config config) {
+        return buildClient(config, true);
+    }
+
+    private OkHttpClient buildClient(NetworkSettings.Config config, boolean usePins) {
         Set<String> allowedCleartextHosts =
                 cleartextHosts(NetworkSettings.directBases(appContext));
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
@@ -314,7 +357,8 @@ public final class NetworkClient implements Call.Factory {
                 .writeTimeout(15, TimeUnit.SECONDS)
                 .followRedirects(true)
                 .followSslRedirects(true)
-                .dns(dnsFor(config))
+                .dns(withPins(dnsFor(config), usePins
+                        ? pinnedAddresses : Collections.<String, List<InetAddress>>emptyMap()))
                 .proxy(proxyFor(config))
                 // NSC permits cleartext app-wide; the mirror list stays the single source.
                 .addNetworkInterceptor(chain -> {
@@ -354,6 +398,27 @@ public final class NetworkClient implements Call.Factory {
         return new Proxy(config.proxyType == NetworkSettings.ProxyType.HTTP
                         ? Proxy.Type.HTTP : Proxy.Type.SOCKS,
                 InetSocketAddress.createUnresolved(config.proxyHost.trim(), config.proxyPort));
+    }
+
+    /** Pinned addresses go first; the normal resolver still supplies fallbacks. */
+    static Dns withPins(Dns delegate, Map<String, List<InetAddress>> pins) {
+        return hostname -> {
+            List<InetAddress> pinned = pins.get(hostname.toLowerCase(Locale.US));
+            if (pinned == null) {
+                return delegate.lookup(hostname);
+            }
+            List<InetAddress> result = new ArrayList<InetAddress>(pinned);
+            try {
+                for (InetAddress address : delegate.lookup(hostname)) {
+                    if (!result.contains(address)) {
+                        result.add(address);
+                    }
+                }
+            } catch (UnknownHostException ignored) {
+                // The pinned address is still usable when the resolver is unavailable.
+            }
+            return result;
+        };
     }
 
     private static Dns dnsFor(NetworkSettings.Config config) {

@@ -19,11 +19,17 @@ import okhttp3.ResponseBody;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -43,6 +49,7 @@ import java.util.regex.Pattern;
 public class RutorParser {
     private static final String TAG = "RutorushkaParser";
     private static final String FALLBACK_BASE_URL = Constants.DEFAULT_BASE_URL;
+    private static final int MAX_IPS_PER_MIRROR = 4;
     private static final Object DIRECT_SOURCE_LOCK = new Object();
     private static final Set<String> UNAVAILABLE_DIRECT_BASE_URLS =
             Collections.synchronizedSet(new LinkedHashSet<String>());
@@ -433,6 +440,11 @@ public class RutorParser {
     }
 
     private static Call newCall(String url, String referrer, int timeoutMs) {
+        return newCall(url, referrer, timeoutMs, null, null);
+    }
+
+    private static Call newCall(String url, String referrer, int timeoutMs,
+                                String pinnedHost, InetAddress address) {
         Request.Builder request = new Request.Builder()
                 .url(url)
                 .header("User-Agent", Constants.USER_AGENT)
@@ -441,7 +453,11 @@ public class RutorParser {
         if (referer != null) {
             request.header("Referer", referer);
         }
-        return NetworkClient.getInstance().newCall(request.build(), timeoutMs);
+        if (address == null) {
+            return NetworkClient.getInstance().newCall(request.build(), timeoutMs);
+        }
+        return NetworkClient.getInstance().newCall(
+                request.build(), timeoutMs, pinnedHost, address);
     }
 
     private static Document parseDocument(Response response) throws IOException {
@@ -506,34 +522,98 @@ public class RutorParser {
                     candidates.add(baseUrl);
                 }
             }
-            int selectedIndex = probeCandidates(candidates);
-            String resolved = selectedIndex >= 0 ? candidates.get(selectedIndex) : null;
+            MirrorTarget selectedTarget = probeCandidates(mirrorTargets(candidates));
+            String resolved = selectedTarget == null ? null : selectedTarget.baseUrl;
             if (resolved != null) {
-                Log.i(TAG, "Selected public Rutor source: " + resolved);
+                Log.i(TAG, "Selected public Rutor source: " + resolved
+                        + (selectedTarget.address == null ? ""
+                        : " [" + selectedTarget.address.getHostAddress() + "]"));
             }
             if (generation == sourceGeneration) {
                 selectedDirectBaseUrl = resolved;
                 directSourceResolved = true;
+                if (selectedTarget != null && selectedTarget.address != null) {
+                    String host = hostOfBaseUrl(selectedTarget.baseUrl);
+                    if (host != null) {
+                        networkClient.pinAddress(host, selectedTarget.address);
+                    }
+                }
             }
             return resolved;
         }
     }
 
     /**
-     * Probes all candidates in parallel and returns the highest-priority successful index.
+     * Expands each mirror into its DNS addresses so a working IP is chosen, not just a host.
+     * A proxy performs DNS itself, so per-IP probing is skipped when a proxy is active.
+     */
+    private static List<MirrorTarget> mirrorTargets(List<String> candidates) {
+        List<MirrorTarget> targets = new ArrayList<MirrorTarget>();
+        boolean proxyActive = NetworkClient.getInstance().currentConfig().proxyType
+                != NetworkSettings.ProxyType.OFF;
+        for (int index = 0; index < candidates.size(); index++) {
+            String baseUrl = candidates.get(index);
+            List<InetAddress> addresses = proxyActive
+                    ? Collections.<InetAddress>emptyList() : addressesFor(baseUrl);
+            if (addresses.isEmpty()) {
+                targets.add(new MirrorTarget(baseUrl, null));
+            } else {
+                for (InetAddress address : addresses) {
+                    targets.add(new MirrorTarget(baseUrl, address));
+                }
+            }
+        }
+        return targets;
+    }
+
+    private static List<InetAddress> addressesFor(String baseUrl) {
+        List<InetAddress> result = new ArrayList<InetAddress>();
+        String host = hostOfBaseUrl(baseUrl);
+        if (host == null) {
+            return result;
+        }
+        try {
+            List<InetAddress> ipv4 = new ArrayList<InetAddress>();
+            List<InetAddress> other = new ArrayList<InetAddress>();
+            for (InetAddress address : NetworkClient.getInstance().resolveHost(host)) {
+                (address instanceof Inet4Address ? ipv4 : other).add(address);
+            }
+            ipv4.addAll(other);
+            for (InetAddress address : ipv4) {
+                result.add(address);
+                if (result.size() >= MAX_IPS_PER_MIRROR) {
+                    break;
+                }
+            }
+        } catch (UnknownHostException ignored) {
+            // A normal, delegate-resolved probe is still attempted.
+        }
+        return result;
+    }
+
+    private static String hostOfBaseUrl(String baseUrl) {
+        try {
+            return new URI(baseUrl).getHost();
+        } catch (URISyntaxException exception) {
+            return null;
+        }
+    }
+
+    /**
+     * Probes all mirror/IP targets in parallel and returns the highest-priority success.
      * The overall wait is bounded by the per-probe timeout plus a small backstop.
      */
-    private static int probeCandidates(List<String> candidates) {
-        int size = candidates.size();
+    private static MirrorTarget probeCandidates(List<MirrorTarget> targets) {
+        int size = targets.size();
         if (size == 0) {
-            return -1;
+            return null;
         }
         ExecutorCompletionService<ProbeResult> completion =
                 new ExecutorCompletionService<ProbeResult>(PROBE_EXECUTOR);
         List<MirrorProbe> probes = new ArrayList<MirrorProbe>(size);
         Boolean[] results = new Boolean[size];
         for (int index = 0; index < size; index++) {
-            MirrorProbe probe = new MirrorProbe(candidates.get(index), index);
+            MirrorProbe probe = new MirrorProbe(targets.get(index), index);
             probes.add(probe);
             completion.submit(probe);
         }
@@ -567,13 +647,21 @@ public class RutorParser {
             for (MirrorProbe probe : probes) {
                 probe.cancel();
             }
+            Set<String> successfulBases = new HashSet<String>();
             for (int index = 0; index < size; index++) {
-                if (Boolean.FALSE.equals(results[index])) {
-                    UNAVAILABLE_DIRECT_BASE_URLS.add(candidates.get(index));
+                if (Boolean.TRUE.equals(results[index])) {
+                    successfulBases.add(targets.get(index).baseUrl);
+                }
+            }
+            for (int index = 0; index < size; index++) {
+                if (Boolean.FALSE.equals(results[index])
+                        && !successfulBases.contains(targets.get(index).baseUrl)) {
+                    UNAVAILABLE_DIRECT_BASE_URLS.add(targets.get(index).baseUrl);
                 }
             }
         }
-        return selected >= 0 ? selected : firstAnySuccess(results);
+        int chosen = selected >= 0 ? selected : firstAnySuccess(results);
+        return chosen >= 0 ? targets.get(chosen) : null;
     }
 
     static int firstConfirmedSuccess(Boolean[] results) {
@@ -597,6 +685,17 @@ public class RutorParser {
         return -1;
     }
 
+    /** One mirror base URL paired with a specific DNS address to probe. */
+    private static final class MirrorTarget {
+        final String baseUrl;
+        final InetAddress address;
+
+        MirrorTarget(String baseUrl, InetAddress address) {
+            this.baseUrl = baseUrl;
+            this.address = address;
+        }
+    }
+
     private static final class ProbeResult {
         final int index;
         final boolean available;
@@ -608,13 +707,13 @@ public class RutorParser {
     }
 
     private static final class MirrorProbe implements Callable<ProbeResult> {
-        private final String baseUrl;
+        private final MirrorTarget target;
         private final int index;
         private volatile Call call;
         private volatile boolean cancelled;
 
-        MirrorProbe(String baseUrl, int index) {
-            this.baseUrl = baseUrl;
+        MirrorProbe(MirrorTarget target, int index) {
+            this.target = target;
             this.index = index;
         }
 
@@ -623,8 +722,9 @@ public class RutorParser {
             if (cancelled) {
                 return new ProbeResult(index, false);
             }
-            String probeUrl = browseProbeUrl(baseUrl);
-            Call current = newCall(probeUrl, baseUrl, Constants.PROBE_TIMEOUT_MS);
+            String probeUrl = browseProbeUrl(target.baseUrl);
+            Call current = newCall(probeUrl, target.baseUrl, Constants.PROBE_TIMEOUT_MS,
+                    hostOfBaseUrl(target.baseUrl), target.address);
             call = current;
             try (Response response = current.execute()) {
                 Document document = parseDocument(response);
