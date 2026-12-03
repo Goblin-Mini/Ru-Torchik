@@ -569,16 +569,34 @@ public final class DetailsActivity extends FullscreenActivity {
     }
 
     private void launchTorrServe(String magnetUrl, String title, @Nullable String posterUrl) {
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(magnetUrl));
-        intent.setPackage(Constants.TORRSERVE_PACKAGE);
-        intent.putExtra("title", getString(R.string.app_name) + " — " + title);
-        intent.putExtra("poster", posterUrl == null ? "" : posterUrl);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        String displayTitle = getString(R.string.app_name) + " — " + title;
+        String poster = posterUrl == null ? "" : posterUrl;
         try {
-            startActivity(intent);
+            startActivity(viewIntent(magnetUrl, displayTitle, poster,
+                    Constants.TORRSERVE_PACKAGE));
+            return;
         } catch (Exception exception) {
+            android.util.Log.w("RutorushkaPlayback", "TorrServe launch failed", exception);
+        }
+        // Same fallback as the original APK: let any magnet handler respond.
+        try {
+            startActivity(viewIntent(magnetUrl, displayTitle, poster, null));
+        } catch (Exception exception) {
+            android.util.Log.w("RutorushkaPlayback", "Magnet handler launch failed", exception);
             UiToast.show(this, getString(R.string.torrserve_missing), Toast.LENGTH_LONG);
         }
+    }
+
+    private static Intent viewIntent(String magnetUrl, String title, String poster,
+                                     String packageName) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(magnetUrl));
+        if (packageName != null) {
+            intent.setPackage(packageName);
+        }
+        intent.putExtra("title", title);
+        intent.putExtra("poster", poster);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return intent;
     }
 
     @Override

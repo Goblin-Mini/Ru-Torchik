@@ -22,8 +22,13 @@
         android:required="false" />
 
     <queries>
+        <package android:name="ru.yourok.torrserve" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="magnet" />
         </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
