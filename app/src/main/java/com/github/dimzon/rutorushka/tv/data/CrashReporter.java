@@ -30,7 +30,8 @@ import java.util.Locale;
 /** Stores the last uncaught exception and sends it through FormSubmit on the next launch. */
 public final class CrashReporter {
     private static final String TAG = "RutorushkaCrashReporter";
-    private static final String ENDPOINT = "https://formsubmit.co/ajax/44e36d25fc0b0a147876d92d6807267f";
+    // rot13-scrambled so a plain strings dump of the APK does not reveal the form-to-mail URL
+    private static final String ENDPOINT = rot13("uggcf://sbezfhozvg.pb/nwnk/44r36q25sp0o0n147876q92q6807267s");
     private static final String DIR = "crash";
     private static final String FILE = "last_crash.txt";
     private static final int MAX_REPORT_CHARS = 14_000;
@@ -146,6 +147,21 @@ public final class CrashReporter {
 
     static String subject(String appName, String versionName, int versionCode, String signature) {
         return appName + " " + versionName + " (" + versionCode + ") crash " + signature;
+    }
+
+    /** rot13: shifts letters by 13 and back; digits and separators pass through. */
+    private static String rot13(String value) {
+        char[] chars = value.toCharArray();
+        for (int i = 0; i < chars.length; i++) {
+            char c = chars[i];
+            if (c >= 'a' && c <= 'z') {
+                c = (char) ('a' + (c - 'a' + 13) % 26);
+            } else if (c >= 'A' && c <= 'Z') {
+                c = (char) ('A' + (c - 'A' + 13) % 26);
+            }
+            chars[i] = c;
+        }
+        return new String(chars);
     }
 
     /** SHA-256 of the root exception class and its first 8 frames, shortened to 8 hex digits. */
