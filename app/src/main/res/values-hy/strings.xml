@@ -120,6 +120,7 @@
     <string name="torrserve_missing">Դիտելու համար տեղադրեք TorrServe:</string>
     <string name="network_error">Տվյալները բեռնել չհաջողվեց: Ստուգեք ինտերնետ կապը:</string>
     <string name="sources_unavailable">Սկզբնական կայքը և հայելիները հասանելի չեն։ Ստուգեք ինտերնետը, միացրեք VPN կամ կարգավորեք պրոքսի «Կարգավորումներ» → «Ցանց» բաժնում։</string>
+    <string name="prefer_torrserve">Առաջնահերթություն տալ TorrServe-ին</string>
     <string name="local_store_error">Պահպանված տվյալները կարդալ չհաջողվեց: Վերագործարկեք հավելվածը:</string>
     <string name="settings_db_check">Ստուգել և վերանորոգել տվյալների բազան</string>
     <string name="db_check_running">Տվյալների բազայի ստուգում…</string>

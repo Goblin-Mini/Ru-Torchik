@@ -120,6 +120,7 @@
     <string name="torrserve_missing">Усталюйце TorrServe для прагляду!</string>
     <string name="network_error">Не ўдалося загрузіць даныя. Праверце падключэнне да інтэрнэту.</string>
     <string name="sources_unavailable">Арыгінальны сайт і люстэркі недаступныя. Праверце інтэрнэт, уключыце VPN або наладзьце проксі ў раздзеле «Налады» → «Сетка».</string>
+    <string name="prefer_torrserve">Аддаваць перавагу TorrServe</string>
     <string name="local_store_error">Не ўдалося прачытаць захаваныя даныя. Перазапусціце праграму.</string>
     <string name="settings_db_check">Праверыць і паправіць базу даных</string>
     <string name="db_check_running">Праверка базы даных…</string>

@@ -243,6 +243,28 @@
                 android:textColor="@color/warning"
                 android:textSize="13sp" />
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/prefer_torrserve"
+                    android:textColor="?attr/uiTextSecondary"
+                    android:textSize="16sp" />
+
+                <Switch
+                    android:id="@+id/settings_prefer_torrserve"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:focusable="true" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/settings_network_status"
                 android:layout_width="match_parent"

@@ -47,6 +47,7 @@ import com.github.dimzon.rutorushka.tv.R;
 import com.github.dimzon.rutorushka.tv.data.FavoritesStore;
 import com.github.dimzon.rutorushka.tv.tv.HomeChannelsManager;
 import com.github.dimzon.rutorushka.tv.data.RecentlyOpenedStore;
+import com.github.dimzon.rutorushka.tv.data.PlaybackSettings;
 import com.github.dimzon.rutorushka.tv.data.RutorParser;
 import com.github.dimzon.rutorushka.tv.data.SearchHistoryStore;
 import com.github.dimzon.rutorushka.tv.data.TorrentDatabaseHelper;
@@ -1537,6 +1538,11 @@ public final class MainFragment extends Fragment {
                     requireActivity().recreate();
                 }));
 
+        dialogBinding.settingsPreferTorrserve.setChecked(
+                PlaybackSettings.preferTorrServe(requireContext()));
+        dialogBinding.settingsPreferTorrserve.setOnCheckedChangeListener((button, checked) ->
+                PlaybackSettings.setPreferTorrServe(requireContext(), checked));
+
         NetworkSettingsUi.bind(this, dialogBinding, () -> {
         });
 
@@ -1909,9 +1915,13 @@ public final class MainFragment extends Fragment {
         b.settingsProxyPassword.setNextFocusDownId(R.id.settings_tls_trust_all);
 
         b.settingsTlsTrustAll.setNextFocusUpId(R.id.settings_proxy_password);
-        b.settingsTlsTrustAll.setNextFocusDownId(R.id.settings_network_diagnose);
+        b.settingsTlsTrustAll.setNextFocusDownId(R.id.settings_prefer_torrserve);
 
-        b.settingsNetworkDiagnose.setNextFocusUpId(R.id.settings_tls_trust_all);
+        b.settingsPreferTorrserve.setNextFocusUpId(R.id.settings_tls_trust_all);
+        b.settingsPreferTorrserve.setNextFocusDownId(R.id.settings_network_diagnose);
+        blockHorizontalKeys(b.settingsPreferTorrserve);
+
+        b.settingsNetworkDiagnose.setNextFocusUpId(R.id.settings_prefer_torrserve);
         b.settingsNetworkDiagnose.setNextFocusDownId(R.id.settings_history_clear);
         b.settingsNetworkDiagnose.setNextFocusRightId(R.id.settings_network_apply);
         blockKeys(b.settingsNetworkDiagnose, KeyEvent.KEYCODE_DPAD_LEFT);

@@ -120,6 +120,7 @@
     <string name="torrserve_missing">Установите TorrServe для просмотра!</string>
     <string name="network_error">Не удалось загрузить данные. Проверьте подключение к интернету.</string>
     <string name="sources_unavailable">Оригинальный сайт и зеркала недоступны. Проверьте интернет, включите VPN или настройте прокси в разделе «Настройки» → «Сеть».</string>
+    <string name="prefer_torrserve">Предпочитать TorrServe</string>
     <string name="local_store_error">Не удалось прочитать сохранённые данные. Перезапустите приложение.</string>
     <string name="settings_db_check">Проверить и починить базу данных</string>
     <string name="db_check_running">Проверка базы данных…</string>

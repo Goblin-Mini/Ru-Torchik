@@ -120,6 +120,7 @@
     <string name="torrserve_missing">Көру үшін TorrServe орнатыңыз!</string>
     <string name="network_error">Деректерді жүктеу мүмкін болмады. Интернет байланысын тексеріңіз.</string>
     <string name="sources_unavailable">Негізгі сайт пен айналар қолжетімсіз. Интернетті тексеріңіз, VPN қосыңыз немесе «Параметрлер» → «Желі» бөлімінде проксиді реттеңіз.</string>
+    <string name="prefer_torrserve">TorrServe-ді қалау</string>
     <string name="local_store_error">Сақталған деректерді оқу мүмкін болмады. Қолданбаны қайта іске қосыңыз.</string>
     <string name="settings_db_check">Дерекқорды тексеріп, жөндеу</string>
     <string name="db_check_running">Дерекқор тексерілуде…</string>

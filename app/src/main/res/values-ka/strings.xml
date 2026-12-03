@@ -120,6 +120,7 @@
     <string name="torrserve_missing">სანახავად დააყენეთ TorrServe!</string>
     <string name="network_error">მონაცემების ჩატვირთვა ვერ მოხერხდა. შეამოწმეთ ინტერნეტ-კავშირი.</string>
     <string name="sources_unavailable">მთავარი საიტი და სარკეები მიუწვდომელია. შეამოწმეთ ინტერნეტი, ჩართეთ VPN ან დააყენეთ პროქსი „პარამეტრები“ → „ქსელი“ განყოფილებაში.</string>
+    <string name="prefer_torrserve">უპირატესობა მიანიჭეთ TorrServe-ს</string>
     <string name="local_store_error">შენახული მონაცემების წაკითხვა ვერ მოხერხდა. გადაატვირთეთ აპი.</string>
     <string name="settings_db_check">მონაცემთა ბაზის შემოწმება და აღდგენა</string>
     <string name="db_check_running">მონაცემთა ბაზის შემოწმება…</string>

@@ -27,6 +27,7 @@ import com.bumptech.glide.request.target.Target;
 import com.github.dimzon.rutorushka.tv.R;
 import com.github.dimzon.rutorushka.tv.data.FavoritesStore;
 import com.github.dimzon.rutorushka.tv.data.NetworkClient;
+import com.github.dimzon.rutorushka.tv.data.PlaybackSettings;
 import com.github.dimzon.rutorushka.tv.tv.HomeChannelsManager;
 import com.github.dimzon.rutorushka.tv.data.RutorParser;
 import com.github.dimzon.rutorushka.tv.data.TorrentDetails;
@@ -571,14 +572,16 @@ public final class DetailsActivity extends FullscreenActivity {
     private void launchTorrServe(String magnetUrl, String title, @Nullable String posterUrl) {
         String displayTitle = getString(R.string.app_name) + " — " + title;
         String poster = posterUrl == null ? "" : posterUrl;
-        try {
-            startActivity(viewIntent(magnetUrl, displayTitle, poster,
-                    Constants.TORRSERVE_PACKAGE));
-            return;
-        } catch (Exception exception) {
-            android.util.Log.w("RutorushkaPlayback", "TorrServe launch failed", exception);
+        if (PlaybackSettings.preferTorrServe(this)) {
+            try {
+                startActivity(viewIntent(magnetUrl, displayTitle, poster,
+                        Constants.TORRSERVE_PACKAGE));
+                return;
+            } catch (Exception exception) {
+                android.util.Log.w("RutorushkaPlayback", "TorrServe launch failed", exception);
+            }
         }
-        // Same fallback as the original APK: let any magnet handler respond.
+        // No preference for TorrServe (or it failed): let any magnet handler respond.
         try {
             startActivity(viewIntent(magnetUrl, displayTitle, poster, null));
         } catch (Exception exception) {
