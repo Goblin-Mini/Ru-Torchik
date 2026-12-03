@@ -261,10 +261,16 @@ public final class MainFragment extends Fragment {
         firstResume = true;
         categoryFocusEnabled = false;
         binding.categoryList.post(() -> {
+            if (binding == null) {
+                return;
+            }
             if (savedInstanceState == null && !currentSection.isSearch()) {
                 focusCategory(currentSection);
             }
             binding.categoryList.post(() -> {
+                if (binding == null) {
+                    return;
+                }
                 categoryFocusEnabled = true;
                 if (categoryAdapter != null) {
                     categoryAdapter.setFocusSelectionEnabled(true);
@@ -1837,6 +1843,9 @@ public final class MainFragment extends Fragment {
             return;
         }
         activity.runOnUiThread(() -> {
+            if (!isAdded()) {
+                return;
+            }
             downloadedUpdateFile = file;
             updateState = UpdateState.READY;
             renderUpdateState();
@@ -1850,6 +1859,9 @@ public final class MainFragment extends Fragment {
             return;
         }
         activity.runOnUiThread(() -> {
+            if (!isAdded()) {
+                return;
+            }
             String message = exception.getMessage();
             if (TextUtils.isEmpty(message)) {
                 message = exception.getClass().getSimpleName();
@@ -2146,11 +2158,17 @@ public final class MainFragment extends Fragment {
                 } catch (RuntimeException exception) {
                     String detail = exception.getMessage() == null
                             ? "" : exception.getMessage();
-                    activity.runOnUiThread(() -> showToast(
-                            getString(R.string.db_check_failed, detail)));
+                    activity.runOnUiThread(() -> {
+                        if (isAdded()) {
+                            showToast(getString(R.string.db_check_failed, detail));
+                        }
+                    });
                     return;
                 }
                 activity.runOnUiThread(() -> {
+                    if (!isAdded()) {
+                        return;
+                    }
                     if (result.ok) {
                         showToast(result.repaired
                                 ? R.string.db_check_repaired : R.string.db_check_ok);
