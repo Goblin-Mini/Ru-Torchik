@@ -121,6 +121,11 @@
     <string name="network_error">Տվյալները բեռնել չհաջողվեց: Ստուգեք ինտերնետ կապը:</string>
     <string name="sources_unavailable">Սկզբնական կայքը և հայելիները հասանելի չեն։ Ստուգեք ինտերնետը, միացրեք VPN կամ կարգավորեք պրոքսի «Կարգավորումներ» → «Ցանց» բաժնում։</string>
     <string name="local_store_error">Պահպանված տվյալները կարդալ չհաջողվեց: Վերագործարկեք հավելվածը:</string>
+    <string name="settings_db_check">Ստուգել և վերանորոգել տվյալների բազան</string>
+    <string name="db_check_running">Տվյալների բազայի ստուգում…</string>
+    <string name="db_check_ok">Տվյալների բազան կարգին է</string>
+    <string name="db_check_repaired">Տվյալների բազան վերականգնված է</string>
+    <string name="db_check_failed">Չհաջողվեց վերականգնել տվյալների բազան: %1$s</string>
     <string name="source_unavailable">Հանրային աղբյուրը ժամանակավորապես անհասանելի է: Փորձեք ավելի ուշ:</string>
     <string name="home_recommendation_category">Առաջարկություններ</string>
     <string name="language_title">Ինտերֆեյսի լեզու</string>

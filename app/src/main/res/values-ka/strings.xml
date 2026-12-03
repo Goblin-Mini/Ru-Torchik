@@ -121,6 +121,11 @@
     <string name="network_error">მონაცემების ჩატვირთვა ვერ მოხერხდა. შეამოწმეთ ინტერნეტ-კავშირი.</string>
     <string name="sources_unavailable">მთავარი საიტი და სარკეები მიუწვდომელია. შეამოწმეთ ინტერნეტი, ჩართეთ VPN ან დააყენეთ პროქსი „პარამეტრები“ → „ქსელი“ განყოფილებაში.</string>
     <string name="local_store_error">შენახული მონაცემების წაკითხვა ვერ მოხერხდა. გადაატვირთეთ აპი.</string>
+    <string name="settings_db_check">მონაცემთა ბაზის შემოწმება და აღდგენა</string>
+    <string name="db_check_running">მონაცემთა ბაზის შემოწმება…</string>
+    <string name="db_check_ok">მონაცემთა ბაზა გამართულია</string>
+    <string name="db_check_repaired">მონაცემთა ბაზა აღდგენილია</string>
+    <string name="db_check_failed">მონაცემთა ბაზის აღდგენა ვერ მოხერხდა: %1$s</string>
     <string name="source_unavailable">საჯარო წყარო დროებით მიუწვდომელია. სცადეთ მოგვიანებით.</string>
     <string name="home_recommendation_category">რეკომენდაციები</string>
     <string name="language_title">ინტერფეისის ენა</string>

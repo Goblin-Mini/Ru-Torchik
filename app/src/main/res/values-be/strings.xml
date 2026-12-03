@@ -121,6 +121,11 @@
     <string name="network_error">Не ўдалося загрузіць даныя. Праверце падключэнне да інтэрнэту.</string>
     <string name="sources_unavailable">Арыгінальны сайт і люстэркі недаступныя. Праверце інтэрнэт, уключыце VPN або наладзьце проксі ў раздзеле «Налады» → «Сетка».</string>
     <string name="local_store_error">Не ўдалося прачытаць захаваныя даныя. Перазапусціце праграму.</string>
+    <string name="settings_db_check">Праверыць і паправіць базу даных</string>
+    <string name="db_check_running">Праверка базы даных…</string>
+    <string name="db_check_ok">База даных у парадку</string>
+    <string name="db_check_repaired">База даных адноўлена</string>
+    <string name="db_check_failed">Не ўдалося аднавіць базу даных: %1$s</string>
     <string name="source_unavailable">Публічнае крыніца часова недаступная. Паспрабуйце пазней.</string>
     <string name="home_recommendation_category">Рэкамендацыі</string>
     <string name="language_title">Мова інтэрфейсу</string>

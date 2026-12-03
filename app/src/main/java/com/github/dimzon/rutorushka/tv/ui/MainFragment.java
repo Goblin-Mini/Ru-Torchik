@@ -49,6 +49,7 @@ import com.github.dimzon.rutorushka.tv.tv.HomeChannelsManager;
 import com.github.dimzon.rutorushka.tv.data.RecentlyOpenedStore;
 import com.github.dimzon.rutorushka.tv.data.RutorParser;
 import com.github.dimzon.rutorushka.tv.data.SearchHistoryStore;
+import com.github.dimzon.rutorushka.tv.data.TorrentDatabaseHelper;
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
 import com.github.dimzon.rutorushka.tv.data.TorrentSort;
 import com.github.dimzon.rutorushka.tv.data.TorrentStoreRepository;
@@ -1554,8 +1555,9 @@ public final class MainFragment extends Fragment {
         dialogBinding.settingsRestoreSections.setOnClickListener(v -> {
             restoreHiddenSections();
             updateRestoreSectionsButton.run();
-            dialogBinding.settingsLanguageValue.requestFocus();
+            dialogBinding.settingsDbCheck.requestFocus();
         });
+        dialogBinding.settingsDbCheck.setOnClickListener(v -> checkDatabase());
 
         dialogBinding.settingsUpdateCheck.setOnClickListener(v -> checkForUpdates());
         dialogBinding.settingsUpdateInstall.setOnClickListener(v -> startUpdate());
@@ -1884,10 +1886,14 @@ public final class MainFragment extends Fragment {
         blockHorizontalKeys(b.settingsHistoryClear);
 
         b.settingsRestoreSections.setNextFocusUpId(R.id.settings_history_clear);
-        b.settingsRestoreSections.setNextFocusDownId(R.id.settings_language_value);
+        b.settingsRestoreSections.setNextFocusDownId(R.id.settings_db_check);
         blockHorizontalKeys(b.settingsRestoreSections);
 
-        b.settingsLanguageValue.setNextFocusUpId(R.id.settings_restore_sections);
+        b.settingsDbCheck.setNextFocusUpId(R.id.settings_restore_sections);
+        b.settingsDbCheck.setNextFocusDownId(R.id.settings_language_value);
+        blockHorizontalKeys(b.settingsDbCheck);
+
+        b.settingsLanguageValue.setNextFocusUpId(R.id.settings_db_check);
         b.settingsLanguageValue.setNextFocusDownId(R.id.settings_update_check);
         blockHorizontalKeys(b.settingsLanguageValue);
 
@@ -1919,7 +1925,7 @@ public final class MainFragment extends Fragment {
         boolean hasHistory = watchHistoryStore != null && watchHistoryStore.hasAny();
         boolean hasHidden = sectionState != null && sectionState.hasHiddenSections();
 
-        int networkDown = R.id.settings_language_value;
+        int networkDown = R.id.settings_db_check;
         if (hasHistory) {
             networkDown = R.id.settings_history_clear;
         } else if (hasHidden) {
@@ -1930,17 +1936,14 @@ public final class MainFragment extends Fragment {
 
         b.settingsRestoreSections.setNextFocusUpId(hasHistory
                 ? R.id.settings_history_clear : R.id.settings_network_apply);
+        b.settingsRestoreSections.setNextFocusDownId(R.id.settings_db_check);
         b.settingsHistoryClear.setNextFocusDownId(hasHidden
-                ? R.id.settings_restore_sections : R.id.settings_language_value);
+                ? R.id.settings_restore_sections : R.id.settings_db_check);
 
-        int languageUp = R.id.settings_network_apply;
-        if (hasHistory) {
-            languageUp = R.id.settings_history_clear;
-        }
-        if (hasHidden) {
-            languageUp = R.id.settings_restore_sections;
-        }
-        b.settingsLanguageValue.setNextFocusUpId(languageUp);
+        b.settingsDbCheck.setNextFocusUpId(hasHidden
+                ? R.id.settings_restore_sections
+                : (hasHistory ? R.id.settings_history_clear : R.id.settings_network_apply));
+        b.settingsLanguageValue.setNextFocusUpId(R.id.settings_db_check);
     }
 
     private static void blockHorizontalKeys(View view) {
@@ -2070,6 +2073,41 @@ public final class MainFragment extends Fragment {
 
     private void selectScale(UiScale scale) {
         AppearanceState.INSTANCE.setScale(scale);
+    }
+
+    /** Runs SQLite integrity check off the UI thread and reports the outcome. */
+    private void checkDatabase() {
+        final android.app.Activity activity = getActivity();
+        if (activity == null) {
+            return;
+        }
+        final android.content.Context context = activity.getApplicationContext();
+        showToast(R.string.db_check_running);
+        try {
+            localExecutor.execute(() -> {
+                final TorrentDatabaseHelper.CheckResult result;
+                try {
+                    result = TorrentDatabaseHelper.getInstance(context).checkAndRepair();
+                } catch (RuntimeException exception) {
+                    String detail = exception.getMessage() == null
+                            ? "" : exception.getMessage();
+                    activity.runOnUiThread(() -> showToast(
+                            getString(R.string.db_check_failed, detail)));
+                    return;
+                }
+                activity.runOnUiThread(() -> {
+                    if (result.ok) {
+                        showToast(result.repaired
+                                ? R.string.db_check_repaired : R.string.db_check_ok);
+                    } else {
+                        String detail = result.detail.split("\\n", 2)[0];
+                        showToast(getString(R.string.db_check_failed, detail));
+                    }
+                });
+            });
+        } catch (RejectedExecutionException ignored) {
+            // The fragment is already being destroyed.
+        }
     }
 
     private void confirmClearHistory(Runnable updateHistoryButton) {

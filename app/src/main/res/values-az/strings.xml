@@ -121,6 +121,11 @@
     <string name="network_error">Məlumatları yükləmək mümkün olmadı. İnternet bağlantısını yoxlayın.</string>
     <string name="sources_unavailable">Orijinal sayt və güzgülər əlçatan deyil. İnterneti yoxlayın, VPN yandırın və ya «Parametrlər» → «Şəbəkə» bölməsində proksi qurun.</string>
     <string name="local_store_error">Saxlanılmış məlumatlar oxunamadı. Tətbiqi yenidən başladın.</string>
+    <string name="settings_db_check">Veritabanını yoxla və təmir et</string>
+    <string name="db_check_running">Veritabanı yoxlanılır…</string>
+    <string name="db_check_ok">Veritabanı normaldır</string>
+    <string name="db_check_repaired">Veritabanı bərpa edildi</string>
+    <string name="db_check_failed">Veritabanı bərpa edilə bilmədi: %1$s</string>
     <string name="source_unavailable">Açıq mənbə müvəqqəti əlçatmazdır. Sonra cəhd edin.</string>
     <string name="home_recommendation_category">Tövsiyələr</string>
     <string name="language_title">İnterfeys dili</string>

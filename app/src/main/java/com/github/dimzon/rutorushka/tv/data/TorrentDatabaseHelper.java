@@ -1,6 +1,8 @@
 package com.github.dimzon.rutorushka.tv.data;
 
 import android.content.Context;
+import android.database.Cursor;
+import android.database.SQLException;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
@@ -33,6 +35,60 @@ public final class TorrentDatabaseHelper extends SQLiteOpenHelper {
 
     static TorrentDatabaseHelper createForTest(Context context, String databaseName) {
         return new TorrentDatabaseHelper(context, databaseName);
+    }
+
+    /** Outcome of {@link #checkAndRepair()}; detail is empty when the check passed. */
+    public static final class CheckResult {
+        public final boolean ok;
+        public final boolean repaired;
+        public final String detail;
+
+        CheckResult(boolean ok, boolean repaired, String detail) {
+            this.ok = ok;
+            this.repaired = repaired;
+            this.detail = detail == null ? "" : detail;
+        }
+    }
+
+    /** Runs SQLite's integrity check and tries to rebuild indexes/the file when it fails. */
+    public CheckResult checkAndRepair() {
+        SQLiteDatabase db = getWritableDatabase();
+        String before = integrityStatus(db);
+        if ("ok".equalsIgnoreCase(before)) {
+            return new CheckResult(true, false, "");
+        }
+        try {
+            db.execSQL("REINDEX");
+            db.execSQL("VACUUM");
+        } catch (SQLException exception) {
+            return new CheckResult(false, false, exception.getMessage());
+        }
+        String after = integrityStatus(db);
+        boolean ok = "ok".equalsIgnoreCase(after);
+        return new CheckResult(ok, true, ok ? "" : after);
+    }
+
+    private static String integrityStatus(SQLiteDatabase db) {
+        StringBuilder detail = new StringBuilder();
+        try (Cursor cursor = db.rawQuery("PRAGMA integrity_check", null)) {
+            while (cursor.moveToNext()) {
+                String line = cursor.getString(0);
+                if (line == null) {
+                    continue;
+                }
+                if (detail.length() > 0) {
+                    detail.append('\n');
+                }
+                detail.append(line);
+                if (detail.length() > 200) {
+                    break;
+                }
+            }
+        } catch (SQLException exception) {
+            return exception.getMessage() == null
+                    ? "unknown error" : exception.getMessage();
+        }
+        return detail.length() == 0 ? "unknown error" : detail.toString();
     }
 
     @Override

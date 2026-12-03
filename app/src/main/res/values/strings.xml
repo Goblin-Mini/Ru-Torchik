@@ -121,6 +121,11 @@
     <string name="network_error">Не удалось загрузить данные. Проверьте подключение к интернету.</string>
     <string name="sources_unavailable">Оригинальный сайт и зеркала недоступны. Проверьте интернет, включите VPN или настройте прокси в разделе «Настройки» → «Сеть».</string>
     <string name="local_store_error">Не удалось прочитать сохранённые данные. Перезапустите приложение.</string>
+    <string name="settings_db_check">Проверить и починить базу данных</string>
+    <string name="db_check_running">Проверка базы данных…</string>
+    <string name="db_check_ok">База данных в порядке</string>
+    <string name="db_check_repaired">База данных восстановлена</string>
+    <string name="db_check_failed">Не удалось восстановить базу данных: %1$s</string>
     <string name="source_unavailable">Публичный источник временно недоступен. Попробуйте позже.</string>
     <string name="home_recommendation_category">Рекомендации</string>
     <string name="language_title">Язык интерфейса</string>

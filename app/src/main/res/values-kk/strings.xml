@@ -121,6 +121,11 @@
     <string name="network_error">Деректерді жүктеу мүмкін болмады. Интернет байланысын тексеріңіз.</string>
     <string name="sources_unavailable">Негізгі сайт пен айналар қолжетімсіз. Интернетті тексеріңіз, VPN қосыңыз немесе «Параметрлер» → «Желі» бөлімінде проксиді реттеңіз.</string>
     <string name="local_store_error">Сақталған деректерді оқу мүмкін болмады. Қолданбаны қайта іске қосыңыз.</string>
+    <string name="settings_db_check">Дерекқорды тексеріп, жөндеу</string>
+    <string name="db_check_running">Дерекқор тексерілуде…</string>
+    <string name="db_check_ok">Дерекқор дұрыс</string>
+    <string name="db_check_repaired">Дерекқор қалпына келтірілді</string>
+    <string name="db_check_failed">Дерекқорды қалпына келтіру мүмкін болмады: %1$s</string>
     <string name="source_unavailable">Ашық дереккөз уақытша қолжетімсіз. Кейінірек көріңіз.</string>
     <string name="home_recommendation_category">Ұсыныстар</string>
     <string name="language_title">Интерфейс тілі</string>
