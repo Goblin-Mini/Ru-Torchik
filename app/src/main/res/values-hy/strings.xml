@@ -78,7 +78,7 @@
     <string name="watch_history_clear_message">Բոլոր պահպանված տորենտները կհեռացվեն «Պատմություն» բաժնից:</string>
     <string name="watch_history_clear_title">Մաքրե՞լ դիտման պատմությունը:</string>
     <string name="watch_history_cleared">Պատմությունը մաքրվեց</string>
-    <string name="watch_history_empty">Պատմությունը դեռ դատարկ է: Այստեղ տորենտները կհայտնվեն «Դիտել» կոճակը սեղմելուց հետո:</string>
+    <string name="watch_history_empty">Դուք դեռ ոչինչ չեք դիտել: Այստեղ տորենտները կհայտնվեն «Դիտել» կոճակը սեղմելուց հետո:</string>
     <string name="watch_history_removed">Հեռացվեց պատմությունից</string>
     <string name="favorites_empty">Ընտրյալները դեռ դատարկ են: Ավելացնելու համար սեղմեք → տորենտի տողում:</string>
     <string name="favorite_added">Ավելացվեց ընտրյալներում</string>
@@ -120,6 +120,7 @@
     <string name="torrserve_missing">Դիտելու համար տեղադրեք TorrServe:</string>
     <string name="network_error">Տվյալները բեռնել չհաջողվեց: Ստուգեք ինտերնետ կապը:</string>
     <string name="sources_unavailable">Սկզբնական կայքը և հայելիները հասանելի չեն։ Ստուգեք ինտերնետը, միացրեք VPN կամ կարգավորեք պրոքսի «Կարգավորումներ» → «Ցանց» բաժնում։</string>
+    <string name="local_store_error">Պահպանված տվյալները կարդալ չհաջողվեց: Վերագործարկեք հավելվածը:</string>
     <string name="source_unavailable">Հանրային աղբյուրը ժամանակավորապես անհասանելի է: Փորձեք ավելի ուշ:</string>
     <string name="home_recommendation_category">Առաջարկություններ</string>
     <string name="language_title">Ինտերֆեյսի լեզու</string>

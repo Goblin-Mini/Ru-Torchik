@@ -78,7 +78,7 @@
     <string name="watch_history_clear_message">Барлық сақталған раздачалар «Тарих» бөлімінен өшіріледі.</string>
     <string name="watch_history_clear_title">Көру тарихын тазалау керек пе?</string>
     <string name="watch_history_cleared">Тарих тазаланды</string>
-    <string name="watch_history_empty">Тарих әзірге бос. «КӨРУ» түймесін басқаннан кейін раздачалар осында пайда болады.</string>
+    <string name="watch_history_empty">Сіз әлі ештеңе көрген жоқсыз. «КӨРУ» түймесін басқаннан кейін раздачалар осында пайда болады.</string>
     <string name="watch_history_removed">Тарихтан өшірілді</string>
     <string name="favorites_empty">Таңдаулы әзірге бос. Қосу үшін раздача жолындағы → түймесін басыңыз.</string>
     <string name="favorite_added">Таңдаулыға қосылды</string>
@@ -120,6 +120,7 @@
     <string name="torrserve_missing">Көру үшін TorrServe орнатыңыз!</string>
     <string name="network_error">Деректерді жүктеу мүмкін болмады. Интернет байланысын тексеріңіз.</string>
     <string name="sources_unavailable">Негізгі сайт пен айналар қолжетімсіз. Интернетті тексеріңіз, VPN қосыңыз немесе «Параметрлер» → «Желі» бөлімінде проксиді реттеңіз.</string>
+    <string name="local_store_error">Сақталған деректерді оқу мүмкін болмады. Қолданбаны қайта іске қосыңыз.</string>
     <string name="source_unavailable">Ашық дереккөз уақытша қолжетімсіз. Кейінірек көріңіз.</string>
     <string name="home_recommendation_category">Ұсыныстар</string>
     <string name="language_title">Интерфейс тілі</string>

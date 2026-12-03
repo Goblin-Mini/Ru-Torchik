@@ -78,7 +78,7 @@
     <string name="watch_history_clear_message">Усі збережені торенти буде видалено з розділу «Історія».</string>
     <string name="watch_history_clear_title">Очистити історію перегляду?</string>
     <string name="watch_history_cleared">Історію очищено</string>
-    <string name="watch_history_empty">Історія поки порожня. Тут з’являться торенти після натискання «Дивитися».</string>
+    <string name="watch_history_empty">Ви ще нічого не дивилися. Тут з’являться торенти після натискання «Дивитися».</string>
     <string name="watch_history_removed">Видалено з історії</string>
     <string name="favorites_empty">Обране поки порожнє. Натисніть → у рядку торента, щоб додати його.</string>
     <string name="favorite_added">Додано до обраного</string>
@@ -120,6 +120,7 @@
     <string name="torrserve_missing">Установіть TorrServe для перегляду!</string>
     <string name="network_error">Не вдалося завантажити дані. Перевірте підключення до інтернету.</string>
     <string name="sources_unavailable">Оригінальний сайт і дзеркала недоступні. Перевірте інтернет, увімкніть VPN або налаштуйте проксі в розділі «Налаштування» → «Мережа».</string>
+    <string name="local_store_error">Не вдалося прочитати збережені дані. Перезапустіть застосунок.</string>
     <string name="source_unavailable">Публічне джерело тимчасово недоступне. Спробуйте пізніше.</string>
     <string name="home_recommendation_category">Рекомендації</string>
     <string name="language_title">Мова інтерфейсу</string>

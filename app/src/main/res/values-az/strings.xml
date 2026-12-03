@@ -78,7 +78,7 @@
     <string name="watch_history_clear_message">Bütün saxlanılmış torrentlər «Tarixçə» bölməsindən silinəcək.</string>
     <string name="watch_history_clear_title">Baxış tarixçəsi təmizlənsin?</string>
     <string name="watch_history_cleared">Tarixçə təmizləndi</string>
-    <string name="watch_history_empty">Tarixçə hələ boşdur. «BAX» düyməsinə basdıqdan sonra torrentlər burada görünəcək.</string>
+    <string name="watch_history_empty">Hələ heç nə baxmamısınız. «BAX» düyməsinə basdıqdan sonra torrentlər burada görünəcək.</string>
     <string name="watch_history_removed">Tarixçədən silindi</string>
     <string name="favorites_empty">Seçilmişlər hələ boşdur. Əlavə etmək üçün torrent sətrindəki → düyməsinə basın.</string>
     <string name="favorite_added">Seçilmişlərə əlavə edildi</string>
@@ -120,6 +120,7 @@
     <string name="torrserve_missing">Baxmaq üçün TorrServe quraşdırın!</string>
     <string name="network_error">Məlumatları yükləmək mümkün olmadı. İnternet bağlantısını yoxlayın.</string>
     <string name="sources_unavailable">Orijinal sayt və güzgülər əlçatan deyil. İnterneti yoxlayın, VPN yandırın və ya «Parametrlər» → «Şəbəkə» bölməsində proksi qurun.</string>
+    <string name="local_store_error">Saxlanılmış məlumatlar oxunamadı. Tətbiqi yenidən başladın.</string>
     <string name="source_unavailable">Açıq mənbə müvəqqəti əlçatmazdır. Sonra cəhd edin.</string>
     <string name="home_recommendation_category">Tövsiyələr</string>
     <string name="language_title">İnterfeys dili</string>

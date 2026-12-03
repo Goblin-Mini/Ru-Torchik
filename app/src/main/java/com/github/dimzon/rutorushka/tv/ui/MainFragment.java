@@ -806,7 +806,7 @@ public final class MainFragment extends Fragment {
                 try {
                     result = fetchPage(section, requestedQuery, 0, requestedSort);
                 } catch (Exception exception) {
-                    postLoadError(generation, exception);
+                    postLoadError(generation, exception, false);
                     return;
                 }
                 postRemoteResult(generation, section, result, focusFirstTorrent);
@@ -830,7 +830,7 @@ public final class MainFragment extends Fragment {
                 try {
                     items = favorites ? favoritesStore.items() : watchHistoryStore.items();
                 } catch (RuntimeException exception) {
-                    postLoadError(generation, exception);
+                    postLoadError(generation, exception, true);
                     return;
                 }
                 final List<TorrentItem> results = new ArrayList<>(items);
@@ -1009,7 +1009,8 @@ public final class MainFragment extends Fragment {
         });
     }
 
-    private void postLoadError(int generation, Exception exception) {
+    private void postLoadError(int generation, Exception exception,
+                               boolean localStoreError) {
         android.util.Log.e("RutorushkaLoad", "Catalog load failed", exception);
         android.app.Activity activity = getActivity();
         if (activity == null) {
@@ -1021,12 +1022,14 @@ public final class MainFragment extends Fragment {
             }
             pendingContentFocus = false;
             contentReadyForSection = true;
-            if (exception instanceof IOException) {
-                // All configured sources failed: give a persistent, actionable explanation
-                // instead of leaving an empty list after a short-lived toast disappears.
+            if (localStoreError) {
+                // Reading favorites/history failed; this is not a network problem.
+                showEmptyState(R.string.local_store_error);
+                showToast(R.string.local_store_error);
+            } else {
                 showEmptyState(R.string.sources_unavailable);
+                showToast(userMessage(requireContext(), exception));
             }
-            showToast(userMessage(requireContext(), exception));
         });
     }
 

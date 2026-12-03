@@ -78,7 +78,7 @@
     <string name="watch_history_clear_message">Усе захаваныя торэнты будуць выдаленыя з раздзела «Гісторыя».</string>
     <string name="watch_history_clear_title">Ачысціць гісторыю прагляду?</string>
     <string name="watch_history_cleared">Гісторыя ачышчана</string>
-    <string name="watch_history_empty">Гісторыя пакуль пустая. Тут з’явяцца торэнты пасля націскання «Глядзець».</string>
+    <string name="watch_history_empty">Вы яшчэ нічога не глядзелі. Тут з’явяцца торэнты пасля націскання «Глядзець».</string>
     <string name="watch_history_removed">Выдалена з гісторыі</string>
     <string name="favorites_empty">Выбранае пакуль пустое. Націсніце → у радку торэнта, каб дадаць яго.</string>
     <string name="favorite_added">Дададзена ў выбраннае</string>
@@ -120,6 +120,7 @@
     <string name="torrserve_missing">Усталюйце TorrServe для прагляду!</string>
     <string name="network_error">Не ўдалося загрузіць даныя. Праверце падключэнне да інтэрнэту.</string>
     <string name="sources_unavailable">Арыгінальны сайт і люстэркі недаступныя. Праверце інтэрнэт, уключыце VPN або наладзьце проксі ў раздзеле «Налады» → «Сетка».</string>
+    <string name="local_store_error">Не ўдалося прачытаць захаваныя даныя. Перазапусціце праграму.</string>
     <string name="source_unavailable">Публічнае крыніца часова недаступная. Паспрабуйце пазней.</string>
     <string name="home_recommendation_category">Рэкамендацыі</string>
     <string name="language_title">Мова інтэрфейсу</string>

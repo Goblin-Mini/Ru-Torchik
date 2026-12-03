@@ -78,7 +78,7 @@
     <string name="watch_history_clear_message">Все сохранённые раздачи будут удалены из раздела «История».</string>
     <string name="watch_history_clear_title">Очистить историю просмотра?</string>
     <string name="watch_history_cleared">История очищена</string>
-    <string name="watch_history_empty">История пока пуста. Здесь появятся раздачи после нажатия «Смотреть».</string>
+    <string name="watch_history_empty">Вы ещё ничего не смотрели. Здесь появятся раздачи после нажатия «Смотреть».</string>
     <string name="watch_history_removed">Удалено из истории</string>
     <string name="favorites_empty">Избранное пока пусто. Нажмите → на строке раздачи, чтобы добавить её.</string>
     <string name="favorite_added">Добавлено в избранное</string>
@@ -120,6 +120,7 @@
     <string name="torrserve_missing">Установите TorrServe для просмотра!</string>
     <string name="network_error">Не удалось загрузить данные. Проверьте подключение к интернету.</string>
     <string name="sources_unavailable">Оригинальный сайт и зеркала недоступны. Проверьте интернет, включите VPN или настройте прокси в разделе «Настройки» → «Сеть».</string>
+    <string name="local_store_error">Не удалось прочитать сохранённые данные. Перезапустите приложение.</string>
     <string name="source_unavailable">Публичный источник временно недоступен. Попробуйте позже.</string>
     <string name="home_recommendation_category">Рекомендации</string>
     <string name="language_title">Язык интерфейса</string>
