@@ -1090,14 +1090,36 @@ public final class MainFragment extends Fragment {
                 : 0);
     }
 
+    /** Keeps a broken local database from crashing UI actions on the favorites/history tabs. */
+    private void handleLocalStoreFailure(RuntimeException exception) {
+        android.util.Log.e("RutorushkaStore", "Local store operation failed", exception);
+        if (currentSection != null
+                && (currentSection.isFavorites() || currentSection.isHistory())) {
+            showEmptyState(R.string.local_store_error);
+        }
+        showToast(R.string.local_store_error);
+    }
+
     void toggleFavorite(TorrentItem item) {
         if (favoritesStore == null || torrentAdapter == null) {
             return;
         }
         int position = findPosition(item);
-        boolean added = favoritesStore.toggle(item);
+        final boolean added;
+        try {
+            added = favoritesStore.toggle(item);
+        } catch (RuntimeException exception) {
+            handleLocalStoreFailure(exception);
+            return;
+        }
         if (currentSection.isFavorites()) {
-            List<TorrentItem> favorites = favoritesStore.items();
+            final List<TorrentItem> favorites;
+            try {
+                favorites = favoritesStore.items();
+            } catch (RuntimeException exception) {
+                handleLocalStoreFailure(exception);
+                return;
+            }
             commitLocalList(RutorSection.FAVORITES, favorites, position, false);
             if (favorites.isEmpty()) {
                 binding.categoryList.post(() -> focusCategory(RutorSection.FAVORITES));
@@ -1114,10 +1136,23 @@ public final class MainFragment extends Fragment {
             return;
         }
         int position = findPosition(item);
-        if (!watchHistoryStore.remove(item.getDetailUrl())) {
+        final boolean removed;
+        try {
+            removed = watchHistoryStore.remove(item.getDetailUrl());
+        } catch (RuntimeException exception) {
+            handleLocalStoreFailure(exception);
             return;
         }
-        List<TorrentItem> remaining = watchHistoryStore.items();
+        if (!removed) {
+            return;
+        }
+        final List<TorrentItem> remaining;
+        try {
+            remaining = watchHistoryStore.items();
+        } catch (RuntimeException exception) {
+            handleLocalStoreFailure(exception);
+            return;
+        }
         commitLocalList(RutorSection.HISTORY, remaining, position, false);
         if (remaining.isEmpty()) {
             binding.categoryList.post(() -> focusCategory(RutorSection.HISTORY));
@@ -1537,7 +1572,12 @@ public final class MainFragment extends Fragment {
         renderLanguageValue.run();
 
         final Runnable updateHistoryButton = () -> {
-            boolean hasHistory = watchHistoryStore != null && watchHistoryStore.hasAny();
+            boolean hasHistory = false;
+            try {
+                hasHistory = watchHistoryStore != null && watchHistoryStore.hasAny();
+            } catch (RuntimeException exception) {
+                handleLocalStoreFailure(exception);
+            }
             dialogBinding.settingsHistoryClear.setEnabled(hasHistory);
             dialogBinding.settingsHistoryClear.setAlpha(hasHistory ? 1.0f : 0.45f);
             updateSettingsFocusTargets(dialogBinding);
@@ -1922,7 +1962,12 @@ public final class MainFragment extends Fragment {
         if (b == null) {
             return;
         }
-        boolean hasHistory = watchHistoryStore != null && watchHistoryStore.hasAny();
+        boolean hasHistory = false;
+        try {
+            hasHistory = watchHistoryStore != null && watchHistoryStore.hasAny();
+        } catch (RuntimeException ignored) {
+            // Opening settings must survive a broken local database.
+        }
         boolean hasHidden = sectionState != null && sectionState.hasHiddenSections();
 
         int networkDown = R.id.settings_db_check;
@@ -2116,8 +2161,15 @@ public final class MainFragment extends Fragment {
                 .setMessage(R.string.watch_history_clear_message)
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.watch_history_clear_confirm, (dialog, which) -> {
-                    if (watchHistoryStore.clear()) {
-                        if (currentSection.isHistory()) {
+                final boolean cleared;
+                try {
+                    cleared = watchHistoryStore.clear();
+                } catch (RuntimeException exception) {
+                    handleLocalStoreFailure(exception);
+                    return;
+                }
+                if (cleared) {
+                    if (currentSection.isHistory()) {
                             commitLocalList(RutorSection.HISTORY,
                                     new ArrayList<>(), -1, false);
                             focusCategory(RutorSection.HISTORY);

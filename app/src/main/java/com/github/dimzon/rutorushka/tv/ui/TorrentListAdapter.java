@@ -73,7 +73,12 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentLi
         }
 
         private boolean isFavorite(TorrentItem item) {
-            return favoriteLookup.isFavorite(torrentIdOf(item));
+            try {
+                return favoriteLookup.isFavorite(torrentIdOf(item));
+            } catch (RuntimeException exception) {
+                // A broken local database must not break list rendering.
+                return false;
+            }
         }
 
         private boolean onRowKey(TorrentItem item, int keyCode, KeyEvent event) {

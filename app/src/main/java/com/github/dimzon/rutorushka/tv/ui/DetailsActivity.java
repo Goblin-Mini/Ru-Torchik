@@ -360,18 +360,34 @@ public final class DetailsActivity extends FullscreenActivity {
         if (currentItem == null) {
             return;
         }
-        boolean added = favoritesStore.toggle(currentItem);
+        final boolean added;
+        try {
+            added = favoritesStore.toggle(currentItem);
+        } catch (RuntimeException exception) {
+            showLocalStoreError(exception);
+            return;
+        }
         updateFavoriteButton();
         UiToast.show(this, getString(added ? R.string.favorite_added : R.string.favorite_removed),
                 Toast.LENGTH_SHORT);
         homeChannelsManager.syncAsync();
     }
 
+    private void showLocalStoreError(RuntimeException exception) {
+        android.util.Log.e("RutorushkaStore", "Local store operation failed", exception);
+        UiToast.show(this, getString(R.string.local_store_error), Toast.LENGTH_SHORT);
+    }
+
     private void updateFavoriteButton() {
         if (currentItem == null) {
             return;
         }
-        boolean favorite = favoritesStore.contains(currentItem);
+        boolean favorite = false;
+        try {
+            favorite = favoritesStore.contains(currentItem);
+        } catch (RuntimeException exception) {
+            android.util.Log.e("RutorushkaStore", "Favorite lookup failed", exception);
+        }
         binding.favoriteButton.setActivated(favorite);
         binding.favoriteButton.setImageResource(favorite
                 ? R.drawable.ic_watch_later_remove : R.drawable.ic_watch_later_add);
@@ -463,7 +479,11 @@ public final class DetailsActivity extends FullscreenActivity {
         final String originalPosterUrl = item.getOriginalPosterUrl();
         final String kinopoiskPosterUrl = item.getKinopoiskPosterUrl();
 
-        watchHistoryStore.add(item);
+        try {
+            watchHistoryStore.add(item);
+        } catch (RuntimeException exception) {
+            showLocalStoreError(exception);
+        }
         homeChannelsManager.syncAsync();
         binding.watchButton.setEnabled(false);
         try {
