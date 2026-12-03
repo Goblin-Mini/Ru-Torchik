@@ -87,6 +87,7 @@
     <string name="add_favorite">Seçilmişlərə əlavə et</string>
     <string name="remove_favorite">Seçilmişlərdən sil</string>
     <string name="no_torrents">Bu səhifədə torrent yoxdur</string>
+    <string name="content_loading">Yüklənir…</string>
     <string name="poster_description">Torrent posteri</string>
     <string name="kinopoisk_rating">Kinopoisk reytinqi</string>
     <string name="rutor_rating">Qiymət: %1$s</string>

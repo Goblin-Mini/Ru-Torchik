@@ -87,6 +87,7 @@
     <string name="add_favorite">Таңдаулыға қосу</string>
     <string name="remove_favorite">Таңдаулыдан өшіру</string>
     <string name="no_torrents">Бұл бетте раздачалар жоқ</string>
+    <string name="content_loading">Жүктелуде…</string>
     <string name="poster_description">Раздача постері</string>
     <string name="kinopoisk_rating">Кинопоиск рейтингі</string>
     <string name="rutor_rating">Баға: %1$s</string>

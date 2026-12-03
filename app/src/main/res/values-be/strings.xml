@@ -87,6 +87,7 @@
     <string name="add_favorite">Дадаць у выбранае</string>
     <string name="remove_favorite">Выдаліць з выбранага</string>
     <string name="no_torrents">На гэтай старонцы няма торэнтаў</string>
+    <string name="content_loading">Загрузка…</string>
     <string name="poster_description">Поштар торэнта</string>
     <string name="kinopoisk_rating">Рэйтынг Kinopoisk</string>
     <string name="rutor_rating">Ацэнка: %1$s</string>

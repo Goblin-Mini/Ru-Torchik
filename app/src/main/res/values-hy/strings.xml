@@ -87,6 +87,7 @@
     <string name="add_favorite">Ավելացնել ընտրյալներում</string>
     <string name="remove_favorite">Հեռացնել ընտրյալներից</string>
     <string name="no_torrents">Այս էջում տորենտներ չկան</string>
+    <string name="content_loading">Բեռնվում է…</string>
     <string name="poster_description">Տորենտի պաստառ</string>
     <string name="kinopoisk_rating">Կինոպոիսկի վարկանիշ</string>
     <string name="rutor_rating">Գնահատական՝ %1$s</string>

@@ -87,6 +87,7 @@
     <string name="add_favorite">Добавить в избранное</string>
     <string name="remove_favorite">Удалить из избранного</string>
     <string name="no_torrents">На этой странице раздач нет</string>
+    <string name="content_loading">Загрузка…</string>
     <string name="poster_description">Постер раздачи</string>
     <string name="kinopoisk_rating">Рейтинг Кинопоиска</string>
     <string name="rutor_rating">Оценка: %1$s</string>

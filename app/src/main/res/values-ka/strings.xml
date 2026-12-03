@@ -87,6 +87,7 @@
     <string name="add_favorite">რჩეულებში დამატება</string>
     <string name="remove_favorite">რჩეულებიდან წაშლა</string>
     <string name="no_torrents">ამ გვერდზე ტორენტები არ არის</string>
+    <string name="content_loading">იტვირთება…</string>
     <string name="poster_description">ტორენტის პოსტერი</string>
     <string name="kinopoisk_rating">კინოპოისკის რეიტინგი</string>
     <string name="rutor_rating">შეფასება: %1$s</string>

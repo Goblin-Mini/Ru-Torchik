@@ -129,6 +129,8 @@ public final class MainFragment extends Fragment {
     private int lastFocusedTorrentPosition;
     private boolean pendingContentFocus;
     private boolean contentReadyForSection;
+    /** True while the settled section is still fetching its first page. */
+    private boolean contentLoadPending;
     private int categoryPanelExpandedWidth;
     private final ViewTreeObserver.OnGlobalFocusChangeListener focusChangeListener =
             this::onGlobalFocusChanged;
@@ -862,6 +864,8 @@ public final class MainFragment extends Fragment {
         final TorrentSort requestedSort = section.isSearch()
                 ? searchSort : TorrentSort.NEWEST_DESC;
         final String requestedQuery = currentQuery;
+        contentLoadPending = true;
+        showContentLoading(true);
         try {
             executor.execute(() -> {
                 List<TorrentItem> result;
@@ -897,6 +901,8 @@ public final class MainFragment extends Fragment {
             }
             return;
         }
+        contentLoadPending = true;
+        showContentLoading(true);
         try {
             localExecutor.execute(() -> {
                 List<TorrentItem> items;
@@ -1077,6 +1083,8 @@ public final class MainFragment extends Fragment {
             if (!isCurrentLoad(generation)) {
                 return;
             }
+            contentLoadPending = false;
+            showContentLoading(false);
             torrentAdapter.submitList(results, () -> {
                 if (!isCurrentLoad(generation)) {
                     return;
@@ -1111,6 +1119,8 @@ public final class MainFragment extends Fragment {
             }
             pendingContentFocus = false;
             contentReadyForSection = true;
+            contentLoadPending = false;
+            showContentLoading(false);
             if (localStoreError) {
                 // Reading favorites/history failed; this is not a network problem.
                 showEmptyState(R.string.local_store_error);
@@ -1155,6 +1165,8 @@ public final class MainFragment extends Fragment {
 
     private void commitLocalList(RutorSection section, List<TorrentItem> items,
                                  int preferredPosition, boolean focusFirst) {
+        contentLoadPending = false;
+        showContentLoading(false);
         List<TorrentItem> results = items == null ? new ArrayList<>() : new ArrayList<>(items);
         contentReadyForSection = true;
         pendingContentFocus = false;
@@ -1559,6 +1571,7 @@ public final class MainFragment extends Fragment {
         binding.torrentList.setVisibility(View.GONE);
         binding.emptyState.setVisibility(View.GONE);
         binding.pageContainer.setVisibility(View.GONE);
+        binding.contentLoading.setVisibility(View.GONE);
         binding.settingsPanel.setVisibility(View.VISIBLE);
         if (focusContent) {
             binding.settingsPanel.post(() -> focusSettingsPanel(settingsBinding));
@@ -2171,6 +2184,8 @@ public final class MainFragment extends Fragment {
         binding.emptyState.setVisibility(emptyVisibilityBeforeSettings);
         binding.pageContainer.setVisibility(pageVisibilityBeforeSettings);
         binding.searchPanel.setVisibility(searchVisibilityBeforeSettings);
+        binding.contentLoading.setVisibility(contentLoadPending
+                ? View.VISIBLE : View.GONE);
         binding.categoryList.setNextFocusRightId(R.id.torrent_list);
         if (pendingEmptyStateMessage >= 0) {
             showEmptyState(pendingEmptyStateMessage);
@@ -2350,6 +2365,23 @@ public final class MainFragment extends Fragment {
         binding.emptyState.setVisibility(show ? View.VISIBLE : View.GONE);
         if (show) {
             binding.emptyState.setText(messageRes);
+        }
+    }
+
+    /** Shows the centered spinner while the settled section fetches its first page. */
+    private void showContentLoading(boolean show) {
+        if (binding == null) {
+            return;
+        }
+        if (show && settingsVisible) {
+            // The settings panel covers the content area; hideSettingsPanel re-shows
+            // the indicator when the load is still pending.
+            return;
+        }
+        binding.contentLoading.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            binding.torrentList.setVisibility(View.GONE);
+            binding.emptyState.setVisibility(View.GONE);
         }
     }
 
