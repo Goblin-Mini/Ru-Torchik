@@ -1021,6 +1021,11 @@ public final class MainFragment extends Fragment {
             }
             pendingContentFocus = false;
             contentReadyForSection = true;
+            if (exception instanceof IOException) {
+                // All configured sources failed: give a persistent, actionable explanation
+                // instead of leaving an empty list after a short-lived toast disappears.
+                showEmptyState(R.string.sources_unavailable);
+            }
             showToast(userMessage(requireContext(), exception));
         });
     }

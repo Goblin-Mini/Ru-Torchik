@@ -119,6 +119,7 @@
     <string name="watch">BAX</string>
     <string name="torrserve_missing">Baxmaq üçün TorrServe quraşdırın!</string>
     <string name="network_error">Məlumatları yükləmək mümkün olmadı. İnternet bağlantısını yoxlayın.</string>
+    <string name="sources_unavailable">Orijinal sayt və güzgülər əlçatan deyil. İnterneti yoxlayın, VPN yandırın və ya «Parametrlər» → «Şəbəkə» bölməsində proksi qurun.</string>
     <string name="source_unavailable">Açıq mənbə müvəqqəti əlçatmazdır. Sonra cəhd edin.</string>
     <string name="home_recommendation_category">Tövsiyələr</string>
     <string name="language_title">İnterfeys dili</string>

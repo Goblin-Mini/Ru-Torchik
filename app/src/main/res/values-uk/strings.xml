@@ -119,6 +119,7 @@
     <string name="watch">ДИВИТИСЯ</string>
     <string name="torrserve_missing">Установіть TorrServe для перегляду!</string>
     <string name="network_error">Не вдалося завантажити дані. Перевірте підключення до інтернету.</string>
+    <string name="sources_unavailable">Оригінальний сайт і дзеркала недоступні. Перевірте інтернет, увімкніть VPN або налаштуйте проксі в розділі «Налаштування» → «Мережа».</string>
     <string name="source_unavailable">Публічне джерело тимчасово недоступне. Спробуйте пізніше.</string>
     <string name="home_recommendation_category">Рекомендації</string>
     <string name="language_title">Мова інтерфейсу</string>

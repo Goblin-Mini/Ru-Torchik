@@ -119,6 +119,7 @@
     <string name="watch">КӨРУ</string>
     <string name="torrserve_missing">Көру үшін TorrServe орнатыңыз!</string>
     <string name="network_error">Деректерді жүктеу мүмкін болмады. Интернет байланысын тексеріңіз.</string>
+    <string name="sources_unavailable">Негізгі сайт пен айналар қолжетімсіз. Интернетті тексеріңіз, VPN қосыңыз немесе «Параметрлер» → «Желі» бөлімінде проксиді реттеңіз.</string>
     <string name="source_unavailable">Ашық дереккөз уақытша қолжетімсіз. Кейінірек көріңіз.</string>
     <string name="home_recommendation_category">Ұсыныстар</string>
     <string name="language_title">Интерфейс тілі</string>

@@ -119,6 +119,7 @@
     <string name="watch">ԴԻՏԵԼ</string>
     <string name="torrserve_missing">Դիտելու համար տեղադրեք TorrServe:</string>
     <string name="network_error">Տվյալները բեռնել չհաջողվեց: Ստուգեք ինտերնետ կապը:</string>
+    <string name="sources_unavailable">Սկզբնական կայքը և հայելիները հասանելի չեն։ Ստուգեք ինտերնետը, միացրեք VPN կամ կարգավորեք պրոքսի «Կարգավորումներ» → «Ցանց» բաժնում։</string>
     <string name="source_unavailable">Հանրային աղբյուրը ժամանակավորապես անհասանելի է: Փորձեք ավելի ուշ:</string>
     <string name="home_recommendation_category">Առաջարկություններ</string>
     <string name="language_title">Ինտերֆեյսի լեզու</string>

@@ -119,6 +119,7 @@
     <string name="watch">ნახვა</string>
     <string name="torrserve_missing">სანახავად დააყენეთ TorrServe!</string>
     <string name="network_error">მონაცემების ჩატვირთვა ვერ მოხერხდა. შეამოწმეთ ინტერნეტ-კავშირი.</string>
+    <string name="sources_unavailable">მთავარი საიტი და სარკეები მიუწვდომელია. შეამოწმეთ ინტერნეტი, ჩართეთ VPN ან დააყენეთ პროქსი „პარამეტრები“ → „ქსელი“ განყოფილებაში.</string>
     <string name="source_unavailable">საჯარო წყარო დროებით მიუწვდომელია. სცადეთ მოგვიანებით.</string>
     <string name="home_recommendation_category">რეკომენდაციები</string>
     <string name="language_title">ინტერფეისის ენა</string>
