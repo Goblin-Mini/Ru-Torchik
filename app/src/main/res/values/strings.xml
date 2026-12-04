@@ -180,4 +180,31 @@
     <string name="settings_repository_url">github.com/dimzon/Ru-Torchik</string>
     <string name="settings_topic_title">Тема на 4PDA</string>
     <string name="settings_topic_url">4pda.to/forum/index.php?showtopic=1130769</string>
+    <string name="settings_web_remote_title">Веб-пульт</string>
+    <string name="settings_web_remote_summary">Сканируйте QR телефоном: каталог, поиск, избранное и история на экране телефона</string>
+    <string name="settings_web_remote_enable">Включить веб-пульт</string>
+    <string name="settings_web_remote_status_off">Выключен</string>
+    <string name="settings_web_remote_status_on">Включён · %1$s</string>
+    <string name="settings_web_remote_status_no_network">Нет сети — ссылка недоступна</string>
+    <string name="settings_web_remote_status_error">Не удалось запустить сервер</string>
+    <string name="settings_web_remote_copy">Скопировать</string>
+    <string name="settings_web_remote_regenerate">Перегенерировать</string>
+    <string name="settings_web_remote_regenerate_message">Текущая ссылка перестанет действовать, и старый QR больше не сработает. Продолжить?</string>
+    <string name="settings_web_remote_regenerate_confirm">ПЕРЕГЕНЕРИРОВАТЬ</string>
+    <string name="settings_web_remote_notices">Уведомления о лицензиях: NanoHTTPD (BSD 3-Clause), qrcodegen (MIT)</string>
+    <string name="settings_web_remote_copied">Ссылка скопирована</string>
+    <string name="web_remote_catalog">Каталог</string>
+    <string name="web_remote_load_more">Загрузить ещё</string>
+    <string name="web_remote_details">О раздаче</string>
+    <string name="web_remote_back">Назад</string>
+    <string name="web_remote_size">Размер: %1$s</string>
+    <string name="web_remote_added">Добавлен: %1$s</string>
+    <string name="web_remote_no_magnet">Нет magnet-ссылки</string>
+    <string name="web_remote_all_categories">Все категории</string>
+    <string name="web_remote_play_started">Запущено на телевизоре</string>
+    <string name="web_remote_sections">Разделы</string>
+    <string name="settings_qr_codes_title">QR-коды</string>
+    <string name="qr_show">Показать QR</string>
+    <string name="settings_web_remote_qr_title">QR-код веб-пульта</string>
+    <string name="settings_about_title">О программе</string>
 </resources>

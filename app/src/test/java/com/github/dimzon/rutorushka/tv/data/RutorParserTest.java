@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -42,6 +43,10 @@ public class RutorParserTest {
                 RutorParser.buildSearchPath(0, "test", TorrentSort.SIZE_DESC));
         assertEquals("/search/0/0/100/9/test",
                 RutorParser.buildSearchPath(0, "test", TorrentSort.SIZE_ASC));
+        assertEquals("/search/1/7/100/2/test",
+                RutorParser.buildSearchPath(1, "test", TorrentSort.SEEDERS, 7));
+        assertEquals("/search/0/0/100/2/test",
+                RutorParser.buildSearchPath(0, "test", TorrentSort.SEEDERS, 0));
     }
 
     @Test
@@ -67,17 +72,17 @@ public class RutorParserTest {
         assertEquals("1.5 GB", first.getSize());
         assertEquals("42", first.getSeeds());
         assertEquals("7", first.getLeechers());
-        assertEquals(SELECTED_BASE + "/torrent/1001?source=list", first.getDetailUrl());
+        assertEquals(1001, first.getTorrentId());
 
         TorrentItem second = items.get(1);
         assertEquals("Fixture Series Two", second.getTitle());
         assertEquals("800 MB", second.getSize());
-        assertEquals(SELECTED_BASE + "/torrent/1002?source=protocol", second.getDetailUrl());
+        assertEquals(1002, second.getTorrentId());
 
         TorrentItem third = items.get(2);
         assertEquals("0", third.getSeeds());
         assertEquals("0", third.getLeechers());
-        assertEquals(SELECTED_BASE + "/torrent/1003?source=absolute", third.getDetailUrl());
+        assertEquals(1003, third.getTorrentId());
     }
 
     @Test
@@ -115,19 +120,15 @@ public class RutorParserTest {
 
         assertEquals(2, details.getRelatedTorrents().size());
         assertEquals("Related Fixture Four", details.getRelatedTorrents().get(0).getTitle());
-        assertEquals(SELECTED_BASE + "/torrent/1004?related=1",
-                details.getRelatedTorrents().get(0).getDetailUrl());
-        assertEquals(SELECTED_BASE + "/torrent/1005?related=2",
-                details.getRelatedTorrents().get(1).getDetailUrl());
+        assertEquals(1004, details.getRelatedTorrents().get(0).getTorrentId());
+        assertEquals(1005, details.getRelatedTorrents().get(1).getTorrentId());
 
         assertEquals(2, details.getComments().size());
         TorrentComment first = details.getComments().get(0);
         assertEquals("FixtureAuthor", first.getAuthor());
         assertEquals("04.12.2026 00:56", first.getDate());
         assertEquals("Оценил на: 2", first.getRating());
-        assertTrue(first.getText().contains("Первый комментарий <b>с разметкой</b>."));
-        assertTrue(first.getText().contains("<br>"));
-        assertTrue(first.getText().contains("Вторая строка."));
+        assertEquals("Первый комментарий с разметкой.\nВторая строка.", first.getText());
         TorrentComment second = details.getComments().get(1);
         assertEquals("SecondAuthor", second.getAuthor());
         assertEquals("29.11.2026 14:02", second.getDate());
@@ -299,9 +300,47 @@ public class RutorParserTest {
         assertFalse(sanitized.contains("<font"));
         assertTrue(sanitized.contains("text-align:center"));
         assertTrue(sanitized.contains("<b>жирный</b>"));
-        assertTrue(sanitized.contains("href=\"https://rutor.info/torrent/1\""));
+        assertFalse(sanitized.contains("<a"));
+        assertFalse(sanitized.contains("href="));
+        assertTrue(sanitized.contains("ссылка"));
         assertTrue(sanitized.contains("Текст"));
         assertTrue(sanitized.contains("ячейка"));
+    }
+
+    @Test
+    public void mergedSearchResultsAreSortedBySelectedCriterion() {
+        TorrentItem small = new TorrentItem("small", "16.82 MB", "1", "2", 1, "");
+        TorrentItem big = new TorrentItem("big", "1.45 GB", "20", "3", 2, "");
+        TorrentItem medium = new TorrentItem("medium", "745.37 MB", "10", "4", 3, "");
+        List<TorrentItem> items = new ArrayList<>();
+        items.add(small);
+        items.add(big);
+        items.add(medium);
+
+        RutorParser.sortItems(items, TorrentSort.SIZE_ASC);
+        assertEquals("small", items.get(0).getTitle());
+        assertEquals("medium", items.get(1).getTitle());
+        assertEquals("big", items.get(2).getTitle());
+
+        RutorParser.sortItems(items, TorrentSort.SEEDERS);
+        assertEquals("big", items.get(0).getTitle());
+        assertEquals("medium", items.get(1).getTitle());
+        assertEquals("small", items.get(2).getTitle());
+
+        RutorParser.sortItems(items, TorrentSort.NEWEST_DESC);
+        assertEquals("medium", items.get(0).getTitle());
+    }
+
+    @Test
+    public void commentsArePlainTextAndDeduplicated() {
+        String row = "<tr class='c_h'><td>user</td><td>01.12.2026 10:00</td>"
+                + "<td>Оценил на: 10</td></tr>"
+                + "<tr><td class='c_t'>первая<br>вторая <b>жирный</b></td></tr>";
+        List<TorrentComment> comments = RutorParser.parseComments(
+                Jsoup.parse("<table>" + row + row + "</table>"));
+
+        assertEquals(1, comments.size());
+        assertEquals("первая\nвторая жирный", comments.get(0).getText());
     }
 
     private static String readFixture(String name) throws IOException {

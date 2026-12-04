@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Set;
 
 /** Persisted sidebar section order and visibility. Settings always stays last. */
-final class SectionState {
+public final class SectionState {
     private static final String PREFS_UI = "main_ui";
     private static final String PREF_ORDER = "section_order";
     private static final String PREF_HIDDEN = "section_hidden";
@@ -22,13 +22,13 @@ final class SectionState {
     @Nullable
     private List<RutorSection> orderBeforeMove;
 
-    SectionState(Context context) {
+    public SectionState(Context context) {
         preferences = context.getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE);
         loadOrder();
         loadHidden();
     }
 
-    List<RutorSection> visibleSections() {
+    public List<RutorSection> visibleSections() {
         List<RutorSection> result = new ArrayList<>();
         for (RutorSection section : order) {
             if (!isHidden(section)) {

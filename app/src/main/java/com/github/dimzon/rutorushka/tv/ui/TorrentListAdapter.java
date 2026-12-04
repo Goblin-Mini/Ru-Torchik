@@ -22,14 +22,9 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentLi
         boolean onLastItemDown();
     }
 
-    public interface FavoriteLookup {
-        boolean isFavorite(long torrentId);
-    }
-
     private final OnItemClickListener clickListener;
     private final OnItemClickListener rightActionListener;
     private final OnLastItemDownListener lastItemDownListener;
-    private FavoriteLookup favoriteLookup = torrentId -> false;
 
     public TorrentListAdapter(OnItemClickListener clickListener,
                               OnItemClickListener rightActionListener,
@@ -38,10 +33,6 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentLi
         this.clickListener = clickListener;
         this.rightActionListener = rightActionListener;
         this.lastItemDownListener = lastItemDownListener;
-    }
-
-    public void setFavoriteLookup(FavoriteLookup lookup) {
-        favoriteLookup = lookup == null ? torrentId -> false : lookup;
     }
 
     @NonNull
@@ -67,18 +58,9 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentLi
         }
 
         void bind(TorrentItem item) {
-            row.bind(item, this::isFavorite,
+            row.bind(item, TorrentItem::isFavorite,
                     v -> clickListener.onItemClick(item),
                     (v, keyCode, event) -> onRowKey(item, keyCode, event));
-        }
-
-        private boolean isFavorite(TorrentItem item) {
-            try {
-                return favoriteLookup.isFavorite(torrentIdOf(item));
-            } catch (RuntimeException exception) {
-                // A broken local database must not break list rendering.
-                return false;
-            }
         }
 
         private boolean onRowKey(TorrentItem item, int keyCode, KeyEvent event) {
@@ -101,19 +83,11 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentLi
         }
     }
 
-    private static long torrentIdOf(TorrentItem item) {
-        try {
-            return TorrentJsonCodec.extractTorrentId(item.getDetailUrl());
-        } catch (IllegalArgumentException exception) {
-            return Long.MIN_VALUE;
-        }
-    }
-
     private static final class DiffCallback extends DiffUtil.ItemCallback<TorrentItem> {
         @Override
         public boolean areItemsTheSame(@NonNull TorrentItem oldItem,
                                        @NonNull TorrentItem newItem) {
-            return torrentIdOf(oldItem) == torrentIdOf(newItem);
+            return oldItem.getTorrentId() == newItem.getTorrentId();
         }
 
         @Override

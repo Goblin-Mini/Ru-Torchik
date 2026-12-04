@@ -116,6 +116,10 @@ adb install -r Rutorushka-debug.apk
 
 Приложение передаст TorrServe magnet-ссылку, название и постер. Если TorrServe не установлен, появится соответствующее сообщение.
 
+## Веб-пульт
+
+Веб-пульт позволяет открыть каталог, поиск, избранное и историю на телефоне по QR-коду из настроек ТВ; запуск просмотра выполняется на телевизоре. Подробная инструкция с скриншотами — в [WEB_REMOTE.md](local-dev-docs/WEB_REMOTE.md).
+
 ## Источники данных
 
 Ру-Торчик получает данные из публичного HTML-каталога Rutor и использует следующие адреса:
@@ -225,3 +229,5 @@ R8-маппинг обязателен для разбора release-стект�
 Ру-Торчик — открытый проект, распространяемый по лицензии **GPL-3.0**. Подробности — в файле [LICENSE](LICENSE).
 
 Шрифты Play и PT Sans Narrow распространяются под **SIL Open Font License 1.1**. Тексты лицензий включены в APK и находятся в `app/src/main/assets/fonts/OFL.txt` и `OFL-PT-Sans-Narrow.txt`.
+
+Библиотеки NanoHTTPD (BSD 3-Clause) и qrcodegen (MIT) используются для веб-пульта. Дословные тексты их лицензий — в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) и внутри APK в `app/src/main/assets/THIRD_PARTY_NOTICES.txt`.

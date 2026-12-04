@@ -30,6 +30,7 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -146,7 +147,55 @@ public class RutorParser {
 
     public List<TorrentItem> searchTorrents(String query, int page, TorrentSort sort)
             throws IOException {
-        return loadList(buildSearchPath(page, query, sort), RutorException.Kind.SEARCH);
+        return searchTorrents(query, page, sort, 0);
+    }
+
+    /** Searches inside one category; categoryId 0 means all categories. */
+    public List<TorrentItem> searchTorrents(String query, int page, TorrentSort sort,
+                                            int categoryId) throws IOException {
+        return loadList(buildSearchPath(page, query, sort, categoryId),
+                RutorException.Kind.SEARCH);
+    }
+
+    /** Searches every requested category and merges the results without duplicates.
+     *  An empty list means no categories are enabled, so search stays unrestricted. */
+    public List<TorrentItem> searchTorrents(String query, int page, TorrentSort sort,
+                                            List<Integer> categoryIds) throws IOException {
+        if (categoryIds == null || categoryIds.isEmpty()) {
+            return searchTorrents(query, page, sort, 0);
+        }
+        List<Future<List<TorrentItem>>> futures = new ArrayList<>();
+        for (final Integer id : categoryIds) {
+            final int categoryId = id == null ? 0 : id;
+            futures.add(PROBE_EXECUTOR.submit(() ->
+                    new RutorParser().searchTorrents(query, page, sort, categoryId)));
+        }
+        List<TorrentItem> merged = new ArrayList<>();
+        Set<Long> seen = new LinkedHashSet<>();
+        IOException firstError = null;
+        for (Future<List<TorrentItem>> future : futures) {
+            try {
+                for (TorrentItem item : future.get()) {
+                    if (item.getTorrentId() > 0 && seen.add(item.getTorrentId())) {
+                        merged.add(item);
+                    }
+                }
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IOException(exception);
+            } catch (ExecutionException exception) {
+                Throwable cause = exception.getCause();
+                if (firstError == null) {
+                    firstError = cause instanceof IOException
+                            ? (IOException) cause : new IOException(cause);
+                }
+            }
+        }
+        if (merged.isEmpty() && firstError != null) {
+            throw firstError;
+        }
+        sortItems(merged, sort);
+        return merged;
     }
 
     public TorrentDetails getDetails(String detailUrl) throws IOException {
@@ -170,6 +219,22 @@ public class RutorParser {
         throw unavailable(lastError, RutorException.Kind.DETAILS);
     }
 
+    public TorrentDetails getDetails(long torrentId) throws IOException {
+        if (torrentId <= 0) {
+            throw new RutorException(RutorException.Kind.INVALID_LINK, "");
+        }
+        return getDetails(TorrentJsonCodec.buildDetailUrl(torrentId, getSelectedBaseUrl()));
+    }
+
+    public String getOriginalPosterForHomeChannel(long torrentId) {
+        try {
+            String poster = getDetails(torrentId).getPosterUrl().trim();
+            return poster.isEmpty() ? null : poster;
+        } catch (Exception exception) {
+            return null;
+        }
+    }
+
     public String getOriginalPosterForHomeChannel(String detailUrl) {
         try {
             String posterUrl = getDetails(detailUrl).getPosterUrl();
@@ -190,9 +255,15 @@ public class RutorParser {
 
     static String buildSearchPath(int page, String query, TorrentSort sort)
             throws UnsupportedEncodingException {
+        return buildSearchPath(page, query, sort, 0);
+    }
+
+    static String buildSearchPath(int page, String query, TorrentSort sort, int categoryId)
+            throws UnsupportedEncodingException {
         String normalizedQuery = query == null ? "" : query.trim();
         String encodedQuery = URLEncoder.encode(normalizedQuery, "UTF-8");
-        return "/search/" + normalizePage(page) + "/0/100/" + routeValue(sort)
+        return "/search/" + normalizePage(page) + "/"
+                + (categoryId > 0 ? categoryId : 0) + "/100/" + routeValue(sort)
                 + "/" + encodedQuery;
     }
 
@@ -289,8 +360,9 @@ public class RutorParser {
      * (author, date, optional "Оценил на" rating) followed by a row whose `td.c_t`
      * holds the body; rows are separated by filler cells.
      */
-    private static List<TorrentComment> parseComments(Document document) {
+    static List<TorrentComment> parseComments(Document document) {
         List<TorrentComment> comments = new ArrayList<TorrentComment>();
+        Set<String> seen = new LinkedHashSet<>();
         for (Element header : document.select("tr.c_h")) {
             Elements cells = header.select("td");
             if (cells.size() < 2) {
@@ -301,13 +373,33 @@ public class RutorParser {
             String rating = cells.size() > 2 ? cells.get(2).text().trim() : "";
             Element bodyRow = header.nextElementSibling();
             Element body = bodyRow == null ? null : bodyRow.selectFirst("td.c_t");
-            String text = body == null ? "" : sanitizeDescriptionHtml(body.html()).trim();
+            String text = body == null ? "" : plainCommentText(body.html());
             if (author.isEmpty() || text.isEmpty()) {
                 continue;
             }
-            comments.add(new TorrentComment(author, date, rating, text));
+            String key = author + '\n' + date + '\n' + rating + '\n' + text;
+            if (seen.add(key)) {
+                comments.add(new TorrentComment(author, date, rating, text));
+            }
         }
         return comments;
+    }
+
+    /** Comment bodies are plain text: <br> becomes a newline, other markup is dropped. */
+    static String plainCommentText(String html) {
+        if (html == null || html.isEmpty()) {
+            return "";
+        }
+        String withBreaks = html.replaceAll("(?i)<br\\s*/?>", "\u0001");
+        String plain = Jsoup.parseBodyFragment(withBreaks).body().html()
+                .replaceAll("<[^>]*>", "");
+        plain = org.jsoup.parser.Parser.unescapeEntities(plain, false)
+                .replace('\u0001', '\n');
+        return plain.replace('\r', ' ')
+                .replaceAll("[ \t]+", " ")
+                .replaceAll("\n[ \t]+", "\n")
+                .replaceAll("\n{3,}", "\n\n")
+                .trim();
     }
 
     /**
@@ -341,6 +433,7 @@ public class RutorParser {
             }
         }
         body.select("font, big, small").unwrap();
+        body.select("a").unwrap();
         return body.html();
     }
 
@@ -362,6 +455,81 @@ public class RutorParser {
             result.append(declaration.trim());
         }
         return result.toString();
+    }
+
+    /** Sorts a merged list exactly as the selected site sort expects. */
+    public static void sortItems(List<TorrentItem> items, TorrentSort sort) {
+        if (items == null || sort == null) {
+            return;
+        }
+        switch (sort) {
+            case NEWEST_DESC:
+                Collections.sort(items, Comparator.comparingLong(
+                        TorrentItem::getTorrentId).reversed());
+                break;
+            case NEWEST_ASC:
+                Collections.sort(items, Comparator.comparingLong(TorrentItem::getTorrentId));
+                break;
+            case SEEDERS:
+                Collections.sort(items, Comparator.<TorrentItem>comparingLong(
+                        item -> counter(item.getSeeds())).reversed());
+                break;
+            case LEECHERS:
+                Collections.sort(items, Comparator.<TorrentItem>comparingLong(
+                        item -> counter(item.getLeechers())).reversed());
+                break;
+            case SIZE_DESC:
+                Collections.sort(items, Comparator.<TorrentItem>comparingLong(
+                        item -> sizeBytes(item.getSize())).reversed());
+                break;
+            case SIZE_ASC:
+                Collections.sort(items, Comparator.<TorrentItem>comparingLong(
+                        item -> sizeBytes(item.getSize())));
+                break;
+            default:
+                break;
+        }
+    }
+
+    private static long counter(String value) {
+        java.util.regex.Matcher matcher =
+                java.util.regex.Pattern.compile("(?i)([\\d.,]+)\\s*([k])?")
+                        .matcher(value == null ? "" : value);
+        if (!matcher.find()) {
+            return 0;
+        }
+        double number;
+        try {
+            number = Double.parseDouble(matcher.group(1).replace(',', '.'));
+        } catch (NumberFormatException exception) {
+            return 0;
+        }
+        return Math.round("k".equalsIgnoreCase(matcher.group(2)) ? number * 1000 : number);
+    }
+
+    private static long sizeBytes(String value) {
+        java.util.regex.Matcher matcher =
+                java.util.regex.Pattern.compile("(?i)([\\d.,]+)\\s*(TB|GB|MB|KB|B)?")
+                        .matcher(value == null ? "" : value);
+        if (!matcher.find()) {
+            return 0;
+        }
+        double number;
+        try {
+            number = Double.parseDouble(matcher.group(1).replace(',', '.'));
+        } catch (NumberFormatException exception) {
+            return 0;
+        }
+        String unit = matcher.group(2) == null ? "B" : matcher.group(2).toUpperCase(Locale.US);
+        long multiplier;
+        switch (unit) {
+            case "TB": multiplier = 1024L * 1024 * 1024 * 1024; break;
+            case "GB": multiplier = 1024L * 1024 * 1024; break;
+            case "MB": multiplier = 1024L * 1024; break;
+            case "KB": multiplier = 1024L; break;
+            default: multiplier = 1; break;
+        }
+        return Math.round(number * multiplier);
     }
 
     public static boolean isRutorCatalogDocument(Document document) {
@@ -870,8 +1038,9 @@ public class RutorParser {
         Element statisticsCell = cells.get(cells.size() - 1);
         String seeds = textOrZero(firstBySelector(statisticsCell, "span.green"));
         String leechers = textOrZero(firstBySelector(statisticsCell, "span.red"));
+        long torrentId = TorrentJsonCodec.extractTorrentId(detailUrl);
         return new TorrentItem(anchor.text(), cells.get(cells.size() - 2).text(),
-                seeds, leechers, detailUrl, "");
+                seeds, leechers, torrentId, "");
     }
 
     private static Document withBaseUri(Document document, String baseUrl,

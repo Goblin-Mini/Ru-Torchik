@@ -44,6 +44,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.github.dimzon.rutorushka.tv.BuildConfig;
 import com.github.dimzon.rutorushka.tv.R;
+import com.github.dimzon.rutorushka.tv.data.FavoriteEnricher;
 import com.github.dimzon.rutorushka.tv.data.FavoritesStore;
 import com.github.dimzon.rutorushka.tv.tv.HomeChannelsManager;
 import com.github.dimzon.rutorushka.tv.data.RecentlyOpenedStore;
@@ -59,6 +60,7 @@ import com.github.dimzon.rutorushka.tv.data.WatchHistoryStore;
 import com.github.dimzon.rutorushka.tv.databinding.DialogSettingsBinding;
 import com.github.dimzon.rutorushka.tv.databinding.FragmentMainBinding;
 import com.github.dimzon.rutorushka.tv.databinding.ItemCategoryBinding;
+import com.github.dimzon.rutorushka.tv.web.WebRemoteSettings;
 
 import java.io.File;
 import java.io.IOException;
@@ -147,6 +149,7 @@ public final class MainFragment extends Fragment {
     @Nullable
     private RutorSection pendingHideSection;
     private FavoritesStore favoritesStore;
+    private FavoriteEnricher favoriteEnricher;
     private WatchHistoryStore watchHistoryStore;
     /** Rail focus settle time before the focused section starts loading. */
     private static final long SECTION_FOCUS_SETTLE_DELAY_MS = 200;
@@ -229,6 +232,7 @@ public final class MainFragment extends Fragment {
         }
 
         favoritesStore = new FavoritesStore(requireContext());
+        favoriteEnricher = new FavoriteEnricher(requireContext());
         watchHistoryStore = new WatchHistoryStore(requireContext());
         recentlyOpenedStore = new RecentlyOpenedStore(requireContext());
         searchHistoryStore = new SearchHistoryStore(requireContext());
@@ -259,7 +263,6 @@ public final class MainFragment extends Fragment {
 
         torrentAdapter = new TorrentListAdapter(this::openItem, this::onRightAction,
                 this::loadMore);
-        torrentAdapter.setFavoriteLookup(favoritesStore::contains);
         binding.torrentList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.torrentList.setAdapter(torrentAdapter);
         binding.torrentList.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -908,6 +911,7 @@ public final class MainFragment extends Fragment {
                 List<TorrentItem> items;
                 try {
                     items = favorites ? favoritesStore.items() : watchHistoryStore.items();
+                    favoriteEnricher.enrich(items, favorites);
                 } catch (RuntimeException exception) {
                     postLoadError(generation, exception, true);
                     return;
@@ -939,15 +943,31 @@ public final class MainFragment extends Fragment {
         historyCache = null;
     }
 
+    private List<Integer> visibleCategoryIds() {
+        List<Integer> ids = new ArrayList<>();
+        if (sectionState == null) {
+            return ids;
+        }
+        for (RutorSection section : sectionState.visibleSections()) {
+            Integer id = section.getCategoryId();
+            if (id != null && id > 0) {
+                ids.add(id);
+            }
+        }
+        return ids;
+    }
+
     private List<TorrentItem> fetchPage(RutorSection section, String query, int page,
                                         TorrentSort sort) throws IOException {
         if (section.isSearch()) {
-            return parser.searchTorrents(query, page, sort);
+            return parser.searchTorrents(query, page, sort, visibleCategoryIds());
         }
         if (section.getCategoryId() != null) {
             return parser.getCategoryList(page, section.getCategoryId(), sort);
         }
-        return parser.getMainList(page, sort);
+        List<Integer> categories = visibleCategoryIds();
+        return categories.isEmpty() ? new ArrayList<TorrentItem>()
+                : parser.getCategoryList(page, categories.get(0), sort);
     }
 
     private boolean loadMore() {
@@ -1016,19 +1036,20 @@ public final class MainFragment extends Fragment {
                 return;
             }
             List<TorrentItem> current = new ArrayList<>(torrentAdapter.getCurrentList());
-            Set<String> known = new LinkedHashSet<>();
+            Set<Long> known = new LinkedHashSet<>();
             for (TorrentItem item : current) {
-                known.add(item.getDetailUrl());
+                known.add(item.getTorrentId());
             }
             boolean changed = false;
             for (TorrentItem item : results) {
-                if (known.add(item.getDetailUrl())) {
+                if (known.add(item.getTorrentId())) {
                     current.add(item);
                     changed = true;
                 }
             }
             nextPage = page + 1;
             if (changed) {
+                favoriteEnricher.enrich(current, false);
                 torrentAdapter.submitList(current);
             }
         });
@@ -1074,6 +1095,7 @@ public final class MainFragment extends Fragment {
         }
         List<TorrentItem> results = loaded == null
                 ? new ArrayList<>() : new ArrayList<>(loaded);
+        favoriteEnricher.enrich(results, false);
         int refreshed = torrentStoreRepository.updateIfPresentInAllCollections(results);
         if (refreshed > 0) {
             invalidateLocalCaches();
@@ -1240,7 +1262,7 @@ public final class MainFragment extends Fragment {
         int position = findPosition(item);
         final boolean removed;
         try {
-            removed = watchHistoryStore.remove(item.getDetailUrl());
+            removed = watchHistoryStore.remove(item.getTorrentId());
         } catch (RuntimeException exception) {
             handleLocalStoreFailure(exception);
             return;
@@ -1267,7 +1289,7 @@ public final class MainFragment extends Fragment {
     private int findPosition(TorrentItem item) {
         List<TorrentItem> current = torrentAdapter.getCurrentList();
         for (int position = 0; position < current.size(); position++) {
-            if (TextUtils.equals(current.get(position).getDetailUrl(), item.getDetailUrl())) {
+            if (current.get(position).getTorrentId() == item.getTorrentId()) {
                 return position;
             }
         }
@@ -1283,7 +1305,7 @@ public final class MainFragment extends Fragment {
     }
 
     private void openItem(TorrentItem item) {
-        if (item == null || item.getDetailUrl().trim().isEmpty()) {
+        if (item == null || item.getTorrentId() <= 0) {
             return;
         }
         recentlyOpenedStore.add(item);
@@ -1657,6 +1679,8 @@ public final class MainFragment extends Fragment {
 
         NetworkSettingsUi.bind(this, dialogBinding, () -> {
         });
+        WebRemoteSettingsUi.bind(this, dialogBinding,
+                () -> updateSettingsFocusTargets(dialogBinding));
 
         // Language picker: appcompat persists the choice (autoStoreLocales in the manifest)
         // and recreates the activity; the settings panel is restored from saved state.
@@ -1746,6 +1770,8 @@ public final class MainFragment extends Fragment {
 
         NetworkSettingsUi.bind(this, dialogBinding, () -> {
         });
+        WebRemoteSettingsUi.bind(this, dialogBinding,
+                () -> updateSettingsFocusTargets(dialogBinding));
 
         renderSettingsLanguage.run();
         updateSettingsHistoryButton.run();
@@ -1804,8 +1830,6 @@ public final class MainFragment extends Fragment {
         dialogBinding.settingsUpdateInstall.setText(installText);
         dialogBinding.settingsUpdateCheck.setNextFocusRightId(installVisible
                 ? R.id.settings_update_install : View.NO_ID);
-        dialogBinding.settingsClose.setNextFocusUpId(installVisible
-                ? R.id.settings_update_install : R.id.settings_update_check);
 
         boolean blocking = updateState == UpdateState.CHECKING
                 || updateState == UpdateState.DOWNLOADING;
@@ -2090,7 +2114,7 @@ public final class MainFragment extends Fragment {
         blockHorizontalKeys(b.settingsLanguageValue);
 
         b.settingsUpdateCheck.setNextFocusUpId(R.id.settings_language_value);
-        b.settingsUpdateCheck.setNextFocusDownId(R.id.settings_close);
+        b.settingsUpdateCheck.setNextFocusDownId(R.id.settings_web_remote_switch);
         b.settingsUpdateCheck.setNextFocusRightId(R.id.settings_update_install);
         b.settingsUpdateCheck.setOnKeyListener((view, keyCode, event) -> {
             if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
@@ -2101,11 +2125,34 @@ public final class MainFragment extends Fragment {
         });
 
         b.settingsUpdateInstall.setNextFocusUpId(R.id.settings_language_value);
-        b.settingsUpdateInstall.setNextFocusDownId(R.id.settings_close);
+        b.settingsUpdateInstall.setNextFocusDownId(R.id.settings_web_remote_switch);
         b.settingsUpdateInstall.setNextFocusLeftId(R.id.settings_update_check);
         blockKeys(b.settingsUpdateInstall, KeyEvent.KEYCODE_DPAD_RIGHT);
 
-        b.settingsClose.setNextFocusUpId(R.id.settings_update_check);
+        b.settingsWebRemoteSwitch.setNextFocusUpId(R.id.settings_language_value);
+        blockHorizontalKeys(b.settingsWebRemoteSwitch);
+        b.settingsWebRemoteQrButton.setNextFocusUpId(R.id.settings_web_remote_switch);
+        b.settingsWebRemoteQrButton.setNextFocusDownId(R.id.settings_web_remote_copy);
+        blockHorizontalKeys(b.settingsWebRemoteQrButton);
+        b.settingsWebRemoteCopy.setNextFocusUpId(R.id.settings_web_remote_qr_button);
+        b.settingsWebRemoteCopy.setNextFocusDownId(R.id.settings_web_remote_regenerate);
+        blockKeys(b.settingsWebRemoteCopy, KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT);
+        b.settingsWebRemoteRegenerate.setNextFocusUpId(R.id.settings_web_remote_copy);
+        b.settingsWebRemoteRegenerate.setNextFocusDownId(R.id.settings_repository_qr_button);
+        blockKeys(b.settingsWebRemoteRegenerate, KeyEvent.KEYCODE_DPAD_LEFT,
+                KeyEvent.KEYCODE_DPAD_RIGHT);
+
+        b.settingsRepositoryQrButton.setNextFocusDownId(R.id.settings_topic_qr_button);
+        blockHorizontalKeys(b.settingsRepositoryQrButton);
+        b.settingsTopicQrButton.setNextFocusUpId(R.id.settings_repository_qr_button);
+        b.settingsTopicQrButton.setNextFocusDownId(R.id.settings_web_remote_notices);
+        blockHorizontalKeys(b.settingsTopicQrButton);
+        b.settingsWebRemoteNotices.setNextFocusUpId(R.id.settings_topic_qr_button);
+        b.settingsWebRemoteNotices.setNextFocusDownId(R.id.settings_close);
+        blockHorizontalKeys(b.settingsWebRemoteNotices);
+
+        b.settingsClose.setNextFocusUpId(R.id.settings_web_remote_notices);
         blockKeys(b.settingsClose, KeyEvent.KEYCODE_DPAD_DOWN,
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT);
     }
@@ -2141,6 +2188,19 @@ public final class MainFragment extends Fragment {
                 ? R.id.settings_restore_sections
                 : (hasHistory ? R.id.settings_history_clear : R.id.settings_network_apply));
         b.settingsLanguageValue.setNextFocusUpId(R.id.settings_db_check);
+
+        boolean remoteEnabled = WebRemoteSettings.isEnabled(requireContext());
+        int firstAfterUpdate = remoteEnabled
+                ? R.id.settings_web_remote_switch : R.id.settings_repository_qr_button;
+        b.settingsUpdateCheck.setNextFocusDownId(firstAfterUpdate);
+        b.settingsUpdateInstall.setNextFocusDownId(firstAfterUpdate);
+        b.settingsWebRemoteSwitch.setNextFocusUpId(
+                b.settingsUpdateInstall.getVisibility() == View.VISIBLE
+                        ? R.id.settings_update_install : R.id.settings_update_check);
+        b.settingsWebRemoteSwitch.setNextFocusDownId(remoteEnabled
+                ? R.id.settings_web_remote_qr_button : R.id.settings_repository_qr_button);
+        b.settingsRepositoryQrButton.setNextFocusUpId(remoteEnabled
+                ? R.id.settings_web_remote_regenerate : R.id.settings_web_remote_switch);
     }
 
     private static void blockHorizontalKeys(View view) {

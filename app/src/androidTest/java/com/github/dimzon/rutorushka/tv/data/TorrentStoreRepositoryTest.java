@@ -61,7 +61,7 @@ public class TorrentStoreRepositoryTest {
 
         List<TorrentItem> items = repository.items(TorrentStoreRepository.FAVORITES);
         assertEquals(Arrays.asList(first, second), items);
-        assertEquals("https://rutor.info/torrent/1", items.get(0).getDetailUrl());
+        assertEquals(1, items.get(0).getTorrentId());
         assertEquals("magnet:?xt=fixture", items.get(0).getMagnetUrl());
     }
 
@@ -91,12 +91,10 @@ public class TorrentStoreRepositoryTest {
         repository.replace(TorrentStoreRepository.WATCH_HISTORY, many, 1000);
         repository.replace(TorrentStoreRepository.RECENTLY_OPENED, many, 1000);
         repository.replace(TorrentStoreRepository.FAVORITES, many, 0);
-        repository.replace(TorrentStoreRepository.HOME_MOVIES, many, 0);
 
         assertEquals(1000, repository.items(TorrentStoreRepository.WATCH_HISTORY).size());
         assertEquals(1000, repository.items(TorrentStoreRepository.RECENTLY_OPENED).size());
         assertEquals(1005, repository.items(TorrentStoreRepository.FAVORITES).size());
-        assertEquals(1005, repository.items(TorrentStoreRepository.HOME_MOVIES).size());
         assertEquals("Item 1", repository.items(TorrentStoreRepository.WATCH_HISTORY).get(0).getTitle());
         assertEquals("Item 1000", repository.items(TorrentStoreRepository.WATCH_HISTORY).get(999).getTitle());
     }
@@ -122,8 +120,6 @@ public class TorrentStoreRepositoryTest {
                 TorrentStoreRepository.FAVORITES,
                 TorrentStoreRepository.WATCH_HISTORY,
                 TorrentStoreRepository.RECENTLY_OPENED,
-                TorrentStoreRepository.HOME_MOVIES,
-                TorrentStoreRepository.HOME_SERIES,
         };
         for (int collection : collections) {
             repository.add(collection, 5, item(5, "Old title"), 0);
@@ -133,7 +129,7 @@ public class TorrentStoreRepositoryTest {
         fresh.setSeeds("42");
         fresh.setLeechers("7");
 
-        assertEquals(5, repository.updateIfPresentInAllCollections(Arrays.asList(fresh)));
+        assertEquals(3, repository.updateIfPresentInAllCollections(Arrays.asList(fresh)));
         for (int collection : collections) {
             TorrentItem stored = repository.items(collection).get(0);
             assertEquals("Fresh title", stored.getTitle());
@@ -161,8 +157,7 @@ public class TorrentStoreRepositoryTest {
     @Test
     public void updateInAllCollectionsKeepsStoredMetadataMissingFromFreshRows() {
         repository.add(TorrentStoreRepository.FAVORITES, 3, item(3, "Old title"), 0);
-        TorrentItem plainListRow = new TorrentItem("New title", "3 GB", "10", "2",
-                "https://rutor.info/torrent/3", "");
+        TorrentItem plainListRow = new TorrentItem("New title", "3 GB", "10", "2", 3, "");
 
         assertEquals(1, repository.updateIfPresentInAllCollections(
                 Arrays.asList(plainListRow)));
@@ -183,8 +178,7 @@ public class TorrentStoreRepositoryTest {
     @Test
     public void updateInAllCollectionsIgnoresUnknownIdsAndInvalidItems() {
         repository.add(TorrentStoreRepository.FAVORITES, 7, item(7, "Known"), 0);
-        TorrentItem invalid = new TorrentItem("Invalid", "1 GB", "1", "0",
-                "not-a-torrent-url", "");
+        TorrentItem invalid = new TorrentItem("Invalid", "1 GB", "1", "0", 0, "");
         TorrentItem unknown = item(999, "Unknown");
 
         assertEquals(0, repository.updateIfPresentInAllCollections(Arrays.asList(unknown, invalid, null)));
@@ -200,13 +194,12 @@ public class TorrentStoreRepositoryTest {
 
     @Test
     public void explicitIdWritesDoNotRequireItemDetailUrl() {
-        TorrentItem withoutUrl = new TorrentItem("No URL", "1 GB", "1", "0",
-                "", "poster");
+        TorrentItem withoutUrl = new TorrentItem("No URL", "1 GB", "1", "0", 0, "poster");
 
         repository.add(TorrentStoreRepository.FAVORITES, 41, withoutUrl, 0);
         assertTrue(repository.updateIfPresent(TorrentStoreRepository.FAVORITES, 41, withoutUrl));
-        assertEquals("https://rutor.info/torrent/41",
-                repository.items(TorrentStoreRepository.FAVORITES).get(0).getDetailUrl());
+        assertEquals(41,
+                repository.items(TorrentStoreRepository.FAVORITES).get(0).getTorrentId());
         assertFalse(repository.toggle(TorrentStoreRepository.FAVORITES, 41, withoutUrl));
         assertTrue(repository.toggle(TorrentStoreRepository.FAVORITES, 41, withoutUrl));
         assertFalse(repository.toggle(TorrentStoreRepository.FAVORITES, 41, withoutUrl));
@@ -216,14 +209,14 @@ public class TorrentStoreRepositoryTest {
     @Test
     public void collectionsAreIsolatedAndRemoveClearReturnValues() {
         repository.add(TorrentStoreRepository.FAVORITES, 1, item(1, "Favorite"), 0);
-        repository.add(TorrentStoreRepository.HOME_SERIES, 2, item(2, "Series"), 0);
+        repository.add(TorrentStoreRepository.WATCH_HISTORY, 2, item(2, "Series"), 0);
 
         assertEquals(1, repository.items(TorrentStoreRepository.FAVORITES).size());
-        assertEquals(1, repository.items(TorrentStoreRepository.HOME_SERIES).size());
+        assertEquals(1, repository.items(TorrentStoreRepository.WATCH_HISTORY).size());
         assertTrue(repository.remove(TorrentStoreRepository.FAVORITES, 1));
         assertFalse(repository.remove(TorrentStoreRepository.FAVORITES, 1));
-        assertTrue(repository.clear(TorrentStoreRepository.HOME_SERIES));
-        assertFalse(repository.clear(TorrentStoreRepository.HOME_SERIES));
+        assertTrue(repository.clear(TorrentStoreRepository.WATCH_HISTORY));
+        assertFalse(repository.clear(TorrentStoreRepository.WATCH_HISTORY));
     }
 
     @Test
@@ -234,7 +227,7 @@ public class TorrentStoreRepositoryTest {
         repository.add(TorrentStoreRepository.FAVORITES, 3, item(3, "Three"), 0);
 
         assertTrue(repository.hasAny(TorrentStoreRepository.FAVORITES));
-        assertFalse(repository.hasAny(TorrentStoreRepository.HOME_MOVIES));
+        assertFalse(repository.hasAny(TorrentStoreRepository.WATCH_HISTORY));
         assertEquals(Arrays.asList(item(3, "Three"), item(2, "Two")),
                 repository.items(TorrentStoreRepository.FAVORITES, 2));
         assertEquals(3, repository.items(TorrentStoreRepository.FAVORITES, 0).size());
@@ -263,7 +256,7 @@ public class TorrentStoreRepositoryTest {
 
         TorrentItem restored = repository.items(TorrentStoreRepository.FAVORITES).get(0);
         assertEquals("Persisted", restored.getTitle());
-        assertEquals("http://rutor.is/torrent/7", restored.getDetailUrl());
+        assertEquals(7, restored.getTorrentId());
     }
 
     @Test
@@ -462,8 +455,7 @@ public class TorrentStoreRepositoryTest {
             values.put("sort_order", 1);
             values.put("created_at_utc", System.currentTimeMillis());
             values.put("json_schema_version", TorrentJsonCodec.CURRENT_SCHEMA_VERSION);
-            long payloadTorrentId = TorrentJsonCodec.extractTorrentId(
-                    payloadItem.getDetailUrl());
+            long payloadTorrentId = payloadItem.getTorrentId();
             values.put("payload_json", TorrentJsonCodec.encode(payloadItem, payloadTorrentId));
             db.insertOrThrow("torrent_items", null, values);
         } finally {
@@ -517,7 +509,7 @@ public class TorrentStoreRepositoryTest {
     }
 
     private static TorrentItem item(long id, String title) {
-        return new TorrentItem(title, "1 GB", "1", "0", "https://rutor.info/torrent/" + id,
+        return new TorrentItem(title, "1 GB", "1", "0", id,
                 "poster", "original", "magnet:?xt=fixture",
                 "kinopoisk-poster", "badge", "8.0");
     }

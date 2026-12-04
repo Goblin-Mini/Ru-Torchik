@@ -19,7 +19,7 @@ public class RecentlyOpenedStore extends HomeTorrentItemsStore {
             return;
         }
         try {
-            long torrentId = TorrentJsonCodec.extractTorrentId(item.getDetailUrl());
+            long torrentId = item.getTorrentId();
             repository.add(TorrentStoreRepository.RECENTLY_OPENED, torrentId, item, MAX_ITEMS);
         } catch (IllegalArgumentException ignored) {
             // Invalid entries are not persisted.

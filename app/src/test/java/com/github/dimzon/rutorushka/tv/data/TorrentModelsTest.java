@@ -23,7 +23,7 @@ public class TorrentModelsTest {
         assertEquals("", item.getSize());
         assertEquals("", item.getSeeds());
         assertEquals("", item.getLeechers());
-        assertEquals("", item.getDetailUrl());
+        assertEquals(0, item.getTorrentId());
         assertEquals("", item.getPosterUrl());
         assertEquals("", item.getOriginalPosterUrl());
         assertEquals("", item.getMagnetUrl());
@@ -44,7 +44,7 @@ public class TorrentModelsTest {
 
     @Test
     public void gsonRoundTripPreservesEveryField() {
-        TorrentItem item = new TorrentItem("Title", "2 GB", "10", "3", "/torrent/77",
+        TorrentItem item = new TorrentItem("Title", "2 GB", "10", "3", 77,
                 "poster", "original", "magnet:?xt=fixture", "kinopoisk-poster",
                 "kinopoisk-badge", "7.8, 12 голосов");
         TorrentItem restored = new Gson().fromJson(new Gson().toJson(item), TorrentItem.class);
@@ -54,7 +54,7 @@ public class TorrentModelsTest {
 
     @Test
     public void torrentModelsAreJavaSerializable() throws Exception {
-        TorrentItem item = new TorrentItem("Title", "1 GB", "1", "0", "/torrent/78",
+        TorrentItem item = new TorrentItem("Title", "1 GB", "1", "0", 78,
                 "poster");
         TorrentItem restoredItem = roundTrip(item, TorrentItem.class);
         assertEquals(item, restoredItem);
@@ -71,7 +71,7 @@ public class TorrentModelsTest {
         TorrentDetails details = new TorrentDetails("Title", "Description", "poster",
                 "magnet:?xt=fixture", Arrays.asList(new TorrentItem()), "8.1",
                 "badge", "kinopoisk");
-        TorrentItem item = TorrentItem.fromDetails(details, "/torrent/79");
+        TorrentItem item = TorrentItem.fromDetails(details, 79);
         assertEquals("Title", item.getTitle());
         assertEquals("poster", item.getPosterUrl());
         assertEquals("poster", item.getOriginalPosterUrl());
@@ -79,7 +79,7 @@ public class TorrentModelsTest {
         assertEquals("badge", item.getKinopoiskBadgeUrl());
         assertEquals("kinopoisk", item.getKinopoiskPosterUrl());
         assertEquals("8.1", item.getRutorRating());
-        assertEquals("/torrent/79", item.getDetailUrl());
+        assertEquals(79, item.getTorrentId());
     }
 
     @Test

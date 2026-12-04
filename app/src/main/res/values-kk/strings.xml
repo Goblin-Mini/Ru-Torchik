@@ -180,4 +180,31 @@
     <string name="settings_repository_url">github.com/dimzon/Ru-Torchik</string>
     <string name="settings_topic_title">4PDA тақырыбы</string>
     <string name="settings_topic_url">4pda.to/forum/index.php?showtopic=1130769</string>
+    <string name="settings_web_remote_title">Веб пульті</string>
+    <string name="settings_web_remote_summary">Телефонмен QR кодын сканерлеңіз: каталог, іздеу, таңдаулылар және тарих телефон экранында</string>
+    <string name="settings_web_remote_enable">Веб пультін қосу</string>
+    <string name="settings_web_remote_status_off">Өшірілген</string>
+    <string name="settings_web_remote_status_on">Қосылған · %1$s</string>
+    <string name="settings_web_remote_status_no_network">Желі жоқ — сілтеме қолжетімсіз</string>
+    <string name="settings_web_remote_status_error">Серверді іске қосу мүмкін болмады</string>
+    <string name="settings_web_remote_copy">Көшіру</string>
+    <string name="settings_web_remote_regenerate">Қайта жасау</string>
+    <string name="settings_web_remote_regenerate_message">Ағымдағы сілтеме жұмыс істемейді, ескі QR коды да жарамсыз болады. Жалғастыру керек пе?</string>
+    <string name="settings_web_remote_regenerate_confirm">ҚАЙТА ЖАСАУ</string>
+    <string name="settings_web_remote_notices">Лицензия туралы хабарландырулар: NanoHTTPD (BSD 3-Clause), qrcodegen (MIT)</string>
+    <string name="settings_web_remote_copied">Сілтеме көшірілді</string>
+    <string name="web_remote_catalog">Каталог</string>
+    <string name="web_remote_load_more">Тағы жүктеу</string>
+    <string name="web_remote_details">Тарату туралы</string>
+    <string name="web_remote_back">Артқа</string>
+    <string name="web_remote_size">Көлемі: %1$s</string>
+    <string name="web_remote_added">Қосылған: %1$s</string>
+    <string name="web_remote_no_magnet">magnet сілтемесі жоқ</string>
+    <string name="web_remote_all_categories">Барлық санаттар</string>
+    <string name="web_remote_play_started">Телевизорда іске қосылды</string>
+    <string name="web_remote_sections">Бөлімдер</string>
+    <string name="settings_qr_codes_title">QR кодтары</string>
+    <string name="qr_show">QR көрсету</string>
+    <string name="settings_web_remote_qr_title">Веб пультінің QR коды</string>
+    <string name="settings_about_title">Бағдарлама туралы</string>
 </resources>

@@ -12,7 +12,6 @@ import java.util.regex.Pattern;
 public final class TorrentJsonCodec {
     public static final int CURRENT_SCHEMA_VERSION = 1;
     private static final String FIELD_TORRENT_ID = "torrentId";
-    private static final String FIELD_DETAIL_URL = "detailUrl";
     private static final Pattern TORRENT_ID_PATTERN = Pattern.compile("/torrent/(\\d+)");
     private static final Gson GSON = new Gson();
     private static final JsonParser JSON_PARSER = new JsonParser();
@@ -62,7 +61,6 @@ public final class TorrentJsonCodec {
             throw new IllegalArgumentException("Torrent ID must be positive");
         }
         JsonObject payload = GSON.toJsonTree(item).getAsJsonObject();
-        payload.remove(FIELD_DETAIL_URL);
         payload.addProperty(FIELD_TORRENT_ID, torrentId);
         return GSON.toJson(payload);
     }
@@ -81,19 +79,23 @@ public final class TorrentJsonCodec {
         }
 
         JsonObject payload = JSON_PARSER.parse(payloadJson).getAsJsonObject();
-        long torrentId = payload.get(FIELD_TORRENT_ID).getAsLong();
-        if (expectedTorrentId > 0 && expectedTorrentId != torrentId) {
+        long storedId = payload.has(FIELD_TORRENT_ID)
+                ? payload.get(FIELD_TORRENT_ID).getAsLong() : 0;
+        // The row column is authoritative: legacy snapshots may lack torrentId
+        // or still carry the old detailUrl field, which Gson simply ignores.
+        long torrentId = expectedTorrentId > 0 ? expectedTorrentId : storedId;
+        if (storedId > 0 && storedId != torrentId) {
             throw new IllegalArgumentException("Row torrent_id " + expectedTorrentId
-                    + " does not match payload torrentId " + torrentId);
+                    + " does not match payload torrentId " + storedId);
+        }
+        if (torrentId <= 0) {
+            throw new IllegalArgumentException("Torrent ID is required");
         }
         payload.remove(FIELD_TORRENT_ID);
-        payload.addProperty(FIELD_DETAIL_URL, buildDetailUrl(torrentId, publicBaseUrl));
 
         TorrentItem item = GSON.fromJson(payload, TorrentItem.class);
         item.normalizeNulls();
-        if (extractTorrentId(item.getDetailUrl()) != torrentId) {
-            throw new IllegalArgumentException("Torrent ID mismatch");
-        }
+        item.setTorrentId(torrentId);
         return item;
     }
 }

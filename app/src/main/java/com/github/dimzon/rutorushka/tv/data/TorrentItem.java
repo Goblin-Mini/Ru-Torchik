@@ -7,10 +7,10 @@ import com.google.gson.annotations.SerializedName;
 import java.io.Serializable;
 import java.util.Objects;
 
-/** A torrent list entry and its optionally enriched metadata. */
+/** A torrent list entry identified by its numeric ID, not by a mirror-specific URL. */
 @Keep
 public class TorrentItem implements Serializable {
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = 2L;
 
     @SerializedName("title")
     private String title;
@@ -20,8 +20,8 @@ public class TorrentItem implements Serializable {
     private String seeds;
     @SerializedName("leechers")
     private String leechers;
-    @SerializedName("detailUrl")
-    private String detailUrl;
+    @SerializedName("torrentId")
+    private long torrentId;
     @SerializedName("posterUrl")
     private String posterUrl;
     @SerializedName("originalPosterUrl")
@@ -35,18 +35,21 @@ public class TorrentItem implements Serializable {
     @SerializedName("rutorRating")
     private String rutorRating;
 
+    /** UI state only: never persisted into the SQLite JSON payload. */
+    private transient boolean favorite;
+
     public TorrentItem() {
-        this("", "", "", "", "", "", "", "", "", "", "");
+        this("", "", "", "", 0, "", "", "", "", "", "");
     }
 
     public TorrentItem(String title, String size, String seeds, String leechers,
-                       String detailUrl, String posterUrl) {
-        this(title, size, seeds, leechers, detailUrl, posterUrl,
+                       long torrentId, String posterUrl) {
+        this(title, size, seeds, leechers, torrentId, posterUrl,
                 "", "", "", "", "");
     }
 
     public TorrentItem(String title, String size, String seeds, String leechers,
-                       String detailUrl, String posterUrl,
+                       long torrentId, String posterUrl,
                        String originalPosterUrl, String magnetUrl,
                        String kinopoiskPosterUrl, String kinopoiskBadgeUrl,
                        String rutorRating) {
@@ -54,7 +57,7 @@ public class TorrentItem implements Serializable {
         this.size = nonNull(size);
         this.seeds = nonNull(seeds);
         this.leechers = nonNull(leechers);
-        this.detailUrl = nonNull(detailUrl);
+        this.torrentId = torrentId;
         this.posterUrl = nonNull(posterUrl);
         this.originalPosterUrl = nonNull(originalPosterUrl);
         this.magnetUrl = nonNull(magnetUrl);
@@ -63,7 +66,7 @@ public class TorrentItem implements Serializable {
         this.rutorRating = nonNull(rutorRating);
     }
 
-    public static TorrentItem fromDetails(TorrentDetails details, String detailUrl) {
+    public static TorrentItem fromDetails(TorrentDetails details, long torrentId) {
         TorrentItem item = new TorrentItem();
         if (details != null) {
             item.setTitle(details.getTitle());
@@ -74,7 +77,7 @@ public class TorrentItem implements Serializable {
             item.setKinopoiskBadgeUrl(details.getKinopoiskBadgeUrl());
             item.setRutorRating(details.getRating());
         }
-        item.setDetailUrl(detailUrl);
+        item.setTorrentId(torrentId);
         return item;
     }
 
@@ -82,88 +85,96 @@ public class TorrentItem implements Serializable {
         return title;
     }
 
-    public void setTitle(String title) {
-        this.title = nonNull(title);
+    public void setTitle(String value) {
+        title = nonNull(value);
     }
 
     public String getSize() {
         return size;
     }
 
-    public void setSize(String size) {
-        this.size = nonNull(size);
+    public void setSize(String value) {
+        size = nonNull(value);
     }
 
     public String getSeeds() {
         return seeds;
     }
 
-    public void setSeeds(String seeds) {
-        this.seeds = nonNull(seeds);
+    public void setSeeds(String value) {
+        seeds = nonNull(value);
     }
 
     public String getLeechers() {
         return leechers;
     }
 
-    public void setLeechers(String leechers) {
-        this.leechers = nonNull(leechers);
+    public void setLeechers(String value) {
+        leechers = nonNull(value);
     }
 
-    public String getDetailUrl() {
-        return detailUrl;
+    public long getTorrentId() {
+        return torrentId;
     }
 
-    public void setDetailUrl(String detailUrl) {
-        this.detailUrl = nonNull(detailUrl);
+    public void setTorrentId(long value) {
+        torrentId = value;
     }
 
     public String getPosterUrl() {
         return posterUrl;
     }
 
-    public void setPosterUrl(String posterUrl) {
-        this.posterUrl = nonNull(posterUrl);
+    public void setPosterUrl(String value) {
+        posterUrl = nonNull(value);
     }
 
     public String getOriginalPosterUrl() {
         return originalPosterUrl;
     }
 
-    public void setOriginalPosterUrl(String originalPosterUrl) {
-        this.originalPosterUrl = nonNull(originalPosterUrl);
+    public void setOriginalPosterUrl(String value) {
+        originalPosterUrl = nonNull(value);
     }
 
     public String getMagnetUrl() {
         return magnetUrl;
     }
 
-    public void setMagnetUrl(String magnetUrl) {
-        this.magnetUrl = nonNull(magnetUrl);
+    public void setMagnetUrl(String value) {
+        magnetUrl = nonNull(value);
     }
 
     public String getKinopoiskPosterUrl() {
         return kinopoiskPosterUrl;
     }
 
-    public void setKinopoiskPosterUrl(String kinopoiskPosterUrl) {
-        this.kinopoiskPosterUrl = nonNull(kinopoiskPosterUrl);
+    public void setKinopoiskPosterUrl(String value) {
+        kinopoiskPosterUrl = nonNull(value);
     }
 
     public String getKinopoiskBadgeUrl() {
         return kinopoiskBadgeUrl;
     }
 
-    public void setKinopoiskBadgeUrl(String kinopoiskBadgeUrl) {
-        this.kinopoiskBadgeUrl = nonNull(kinopoiskBadgeUrl);
+    public void setKinopoiskBadgeUrl(String value) {
+        kinopoiskBadgeUrl = nonNull(value);
     }
 
     public String getRutorRating() {
         return rutorRating;
     }
 
-    public void setRutorRating(String rutorRating) {
-        this.rutorRating = nonNull(rutorRating);
+    public void setRutorRating(String value) {
+        rutorRating = nonNull(value);
+    }
+
+    public boolean isFavorite() {
+        return favorite;
+    }
+
+    public void setFavorite(boolean value) {
+        favorite = value;
     }
 
     @Override
@@ -175,40 +186,32 @@ public class TorrentItem implements Serializable {
             return false;
         }
         TorrentItem item = (TorrentItem) other;
-        return Objects.equals(title, item.title)
+        return torrentId == item.torrentId
+                && Objects.equals(title, item.title)
                 && Objects.equals(size, item.size)
                 && Objects.equals(seeds, item.seeds)
                 && Objects.equals(leechers, item.leechers)
-                && Objects.equals(detailUrl, item.detailUrl)
                 && Objects.equals(posterUrl, item.posterUrl)
                 && Objects.equals(originalPosterUrl, item.originalPosterUrl)
                 && Objects.equals(magnetUrl, item.magnetUrl)
                 && Objects.equals(kinopoiskPosterUrl, item.kinopoiskPosterUrl)
                 && Objects.equals(kinopoiskBadgeUrl, item.kinopoiskBadgeUrl)
-                && Objects.equals(rutorRating, item.rutorRating);
+                && Objects.equals(rutorRating, item.rutorRating)
+                && favorite == item.favorite;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(title, size, seeds, leechers, detailUrl,
-                posterUrl, originalPosterUrl, magnetUrl, kinopoiskPosterUrl,
-                kinopoiskBadgeUrl, rutorRating);
+        return Objects.hash(torrentId, title, size, seeds, leechers, posterUrl,
+                originalPosterUrl, magnetUrl, kinopoiskPosterUrl,
+                kinopoiskBadgeUrl, rutorRating, favorite);
     }
 
     @Override
     public String toString() {
-        return "TorrentItem{title='" + title + '\''
-                + ", size='" + size + '\''
-                + ", seeds='" + seeds + '\''
-                + ", leechers='" + leechers + '\''
-                + ", detailUrl='" + detailUrl + '\''
-                + ", posterUrl='" + posterUrl + '\''
-                + ", originalPosterUrl='" + originalPosterUrl + '\''
-                + ", magnetUrl='" + magnetUrl + '\''
-                + ", kinopoiskPosterUrl='" + kinopoiskPosterUrl + '\''
-                + ", kinopoiskBadgeUrl='" + kinopoiskBadgeUrl + '\''
-                + ", rutorRating='" + rutorRating + '\''
-                + '}';
+        return "TorrentItem{id=" + torrentId + ", title='" + title + '\''
+                + ", size='" + size + '\'' + ", seeds='" + seeds + '\''
+                + ", leechers='" + leechers + '\'' + '}';
     }
 
     void normalizeNulls() {
@@ -216,7 +219,6 @@ public class TorrentItem implements Serializable {
         setSize(size);
         setSeeds(seeds);
         setLeechers(leechers);
-        setDetailUrl(detailUrl);
         setPosterUrl(posterUrl);
         setOriginalPosterUrl(originalPosterUrl);
         setMagnetUrl(magnetUrl);

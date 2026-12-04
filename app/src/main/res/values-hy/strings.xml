@@ -180,4 +180,31 @@
     <string name="settings_repository_url">github.com/dimzon/Ru-Torchik</string>
     <string name="settings_topic_title">Թեմա 4PDA-ում</string>
     <string name="settings_topic_url">4pda.to/forum/index.php?showtopic=1130769</string>
+    <string name="settings_web_remote_title">Վեբ վահանակ</string>
+    <string name="settings_web_remote_summary">Սկանավորեք QR կոդը հեռախոսով. կատալոգ, որոնում, նախընտրածներ և պատմություն՝ հեռախոսի էկրանին</string>
+    <string name="settings_web_remote_enable">Միացնել վեբ վահանակը</string>
+    <string name="settings_web_remote_status_off">Անջատված է</string>
+    <string name="settings_web_remote_status_on">Միացված է · %1$s</string>
+    <string name="settings_web_remote_status_no_network">Ցանց չկա — հղումը հասանելի չէ</string>
+    <string name="settings_web_remote_status_error">Սերվերը գործարկել չհաջողվեց</string>
+    <string name="settings_web_remote_copy">Պատճենել</string>
+    <string name="settings_web_remote_regenerate">Վերաստեղծել</string>
+    <string name="settings_web_remote_regenerate_message">Ընթացիկ հղումը կդադարի աշխատել, իսկ հին QR կոդն այլևս վավեր չի լինի: Շարունակե՞լ:</string>
+    <string name="settings_web_remote_regenerate_confirm">ՎԵՐԱՍՏԵՂԾԵԼ</string>
+    <string name="settings_web_remote_notices">Արտոնագրային ծանուցումներ՝ NanoHTTPD (BSD 3-Clause), qrcodegen (MIT)</string>
+    <string name="settings_web_remote_copied">Հղումը պատճենված է</string>
+    <string name="web_remote_catalog">Կատալոգ</string>
+    <string name="web_remote_load_more">Բեռնել էլ</string>
+    <string name="web_remote_details">Տարածման մասին</string>
+    <string name="web_remote_back">Հետ</string>
+    <string name="web_remote_size">Չափ: %1$s</string>
+    <string name="web_remote_added">Ավելացված: %1$s</string>
+    <string name="web_remote_no_magnet">magnet հղում չկա</string>
+    <string name="web_remote_all_categories">Բոլոր կատեգորիաները</string>
+    <string name="web_remote_play_started">Գործարկված է հեռուստացույցում</string>
+    <string name="web_remote_sections">Բաժիններ</string>
+    <string name="settings_qr_codes_title">QR կոդեր</string>
+    <string name="qr_show">Ցուցադրել QR</string>
+    <string name="settings_web_remote_qr_title">Վեբ վահանակի QR կոդ</string>
+    <string name="settings_about_title">Ծրագրի մասին</string>
 </resources>

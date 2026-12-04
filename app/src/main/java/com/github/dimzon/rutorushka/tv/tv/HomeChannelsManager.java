@@ -198,7 +198,7 @@ public final class HomeChannelsManager {
                 continue;
             }
             try {
-                if (seenIds.add(TorrentJsonCodec.extractTorrentId(item.getDetailUrl()))) {
+                if (item.getTorrentId() > 0 && seenIds.add(item.getTorrentId())) {
                     result.add(item);
                 }
             } catch (IllegalArgumentException ignored) {
@@ -287,8 +287,7 @@ public final class HomeChannelsManager {
                             .setLive(false)
                             .setIntentUri(Uri.parse(homeItemIntent(item)
                                     .toUri(Intent.URI_INTENT_SCHEME)))
-                            .setInternalProviderId(Long.toString(
-                                    TorrentJsonCodec.extractTorrentId(item.getDetailUrl())))
+                                    .setInternalProviderId(Long.toString(item.getTorrentId()))
                             .setWeight(MAX_PROGRAMS - index)
                             .build();
                     Uri programUri = contentResolver.insert(
@@ -407,11 +406,8 @@ public final class HomeChannelsManager {
     @RequiresApi(Build.VERSION_CODES.O)
     @SuppressLint("RestrictedApi")
     private void syncWatchNextInternal(TorrentItem item) {
-        String detailUrl = item.getDetailUrl();
-        final long torrentId;
-        try {
-            torrentId = TorrentJsonCodec.extractTorrentId(detailUrl);
-        } catch (IllegalArgumentException exception) {
+        final long torrentId = item.getTorrentId();
+        if (torrentId <= 0) {
             return;
         }
         String providerId = Long.toString(torrentId);
@@ -441,8 +437,7 @@ public final class HomeChannelsManager {
                     boolean owned = packageIndex < 0
                             || appContext.getPackageName().equals(cursor.getString(packageIndex));
                     String storedProviderId = cursor.getString(providerIdIndex);
-                    if (owned && (providerId.equals(storedProviderId)
-                            || detailUrl.equals(storedProviderId))) {
+                    if (owned && providerId.equals(storedProviderId)) {
                         duplicateIds.add(cursor.getLong(idIndex));
                     }
                 }
@@ -500,7 +495,7 @@ public final class HomeChannelsManager {
                     break;
                 }
                 try {
-                    if (seenIds.add(TorrentJsonCodec.extractTorrentId(item.getDetailUrl()))) {
+                    if (item.getTorrentId() > 0 && seenIds.add(item.getTorrentId())) {
                         recommendations.add(item);
                     }
                 } catch (IllegalArgumentException ignored) {

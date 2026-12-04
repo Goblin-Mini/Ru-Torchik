@@ -84,7 +84,7 @@ public final class MainActivity extends FullscreenActivity {
     public static Intent createHomeItemIntent(Context context, TorrentItem item) {
         Intent intent = createMainIntent(context);
         intent.putExtra(EXTRA_HOME_ITEM, true);
-        intent.putExtra(DetailsActivity.DETAIL_URL, item.getDetailUrl());
+        intent.putExtra(DetailsActivity.TORRENT_ID, item.getTorrentId());
         intent.putExtra(DetailsActivity.TORRENT_TITLE, item.getTitle());
         intent.putExtra(DetailsActivity.TORRENT_SIZE, item.getSize());
         intent.putExtra(DetailsActivity.TORRENT_SEEDS, item.getSeeds());
@@ -98,12 +98,12 @@ public final class MainActivity extends FullscreenActivity {
             return;
         }
         sourceIntent.removeExtra(EXTRA_HOME_ITEM);
-        String detailUrl = sourceIntent.getStringExtra(DetailsActivity.DETAIL_URL);
-        if (detailUrl == null || detailUrl.trim().isEmpty()) {
+        long torrentId = sourceIntent.getLongExtra(DetailsActivity.TORRENT_ID, 0);
+        if (torrentId <= 0) {
             return;
         }
         Intent intent = new Intent(this, DetailsActivity.class);
-        intent.putExtra(DetailsActivity.DETAIL_URL, detailUrl);
+        intent.putExtra(DetailsActivity.TORRENT_ID, torrentId);
         intent.putExtra(DetailsActivity.TORRENT_TITLE,
                 valueOrEmpty(sourceIntent.getStringExtra(DetailsActivity.TORRENT_TITLE)));
         intent.putExtra(DetailsActivity.TORRENT_SIZE,

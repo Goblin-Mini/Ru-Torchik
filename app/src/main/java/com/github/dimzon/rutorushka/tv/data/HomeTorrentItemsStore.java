@@ -42,7 +42,7 @@ public class HomeTorrentItemsStore {
             return;
         }
         try {
-            long torrentId = TorrentJsonCodec.extractTorrentId(item.getDetailUrl());
+            long torrentId = item.getTorrentId();
             repository.updateIfPresent(collection, torrentId, item);
         } catch (IllegalArgumentException exception) {
             // Invalid UI entries have no persisted identity to update.

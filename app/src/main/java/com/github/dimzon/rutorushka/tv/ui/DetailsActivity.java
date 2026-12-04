@@ -28,6 +28,7 @@ import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.RequestOptions;
 import com.bumptech.glide.request.target.Target;
 import com.github.dimzon.rutorushka.tv.R;
+import com.github.dimzon.rutorushka.tv.data.FavoriteEnricher;
 import com.github.dimzon.rutorushka.tv.data.FavoritesStore;
 import com.github.dimzon.rutorushka.tv.data.NetworkClient;
 import com.github.dimzon.rutorushka.tv.data.PlaybackSettings;
@@ -36,6 +37,7 @@ import com.github.dimzon.rutorushka.tv.data.RutorParser;
 import com.github.dimzon.rutorushka.tv.data.TorrentComment;
 import com.github.dimzon.rutorushka.tv.data.TorrentDetails;
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
+import com.github.dimzon.rutorushka.tv.data.TorrentJsonCodec;
 import com.github.dimzon.rutorushka.tv.data.TorrentStoreRepository;
 import com.github.dimzon.rutorushka.tv.data.WatchHistoryStore;
 import com.github.dimzon.rutorushka.tv.databinding.ActivityDetailsBinding;
@@ -53,12 +55,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 
 public final class DetailsActivity extends FullscreenActivity {
-    public static final String DETAIL_URL = "detail_url";
+    public static final String TORRENT_ID = "torrent_id";
     public static final String TORRENT_TITLE = "torrent_title";
     public static final String TORRENT_SIZE = "torrent_size";
     public static final String TORRENT_SEEDS = "torrent_seeds";
     public static final String TORRENT_LEECHERS = "torrent_leechers";
+    public static final String EXTRA_AUTOPLAY = "extra_autoplay";
 
+    private static final String STATE_AUTOPLAY_STARTED = "autoplay_started";
     private static final int POSTER_TIMEOUT_MS = 120000;
     private static final int POSTER_CHECK_TIMEOUT_MS = 4000;
 
@@ -67,6 +71,7 @@ public final class DetailsActivity extends FullscreenActivity {
 
     private ActivityDetailsBinding binding;
     private FavoritesStore favoritesStore;
+    private FavoriteEnricher favoriteEnricher;
     private WatchHistoryStore watchHistoryStore;
     private HomeChannelsManager homeChannelsManager;
     private TorrentStoreRepository torrentStoreRepository;
@@ -79,6 +84,8 @@ public final class DetailsActivity extends FullscreenActivity {
     };
     private int loadGeneration;
     private int detailsSection = SECTION_DESCRIPTION;
+    private boolean autoplayRequested;
+    private boolean autoplayStarted;
 
     private static final int SECTION_DESCRIPTION = 0;
     private static final int SECTION_RELATED = 1;
@@ -95,6 +102,7 @@ public final class DetailsActivity extends FullscreenActivity {
         }
 
         favoritesStore = new FavoritesStore(this);
+        favoriteEnricher = new FavoriteEnricher(this);
         watchHistoryStore = new WatchHistoryStore(this);
         homeChannelsManager = new HomeChannelsManager(this);
         torrentStoreRepository = TorrentStoreRepository.getInstance(this);
@@ -110,8 +118,13 @@ public final class DetailsActivity extends FullscreenActivity {
         binding.detailsScroll.setFocusable(false);
         binding.detailsScroll.setFocusableInTouchMode(false);
 
-        String detailUrl = valueOrEmpty(getIntent().getStringExtra(DETAIL_URL));
-        if (detailUrl.trim().isEmpty()) {
+        autoplayStarted = savedInstanceState != null
+                && savedInstanceState.getBoolean(STATE_AUTOPLAY_STARTED, false);
+        autoplayRequested = getIntent().getBooleanExtra(EXTRA_AUTOPLAY, false)
+                && !autoplayStarted;
+
+        long torrentId = getIntent().getLongExtra(TORRENT_ID, 0);
+        if (torrentId <= 0) {
             finish();
             return;
         }
@@ -120,19 +133,19 @@ public final class DetailsActivity extends FullscreenActivity {
                 valueOrEmpty(getIntent().getStringExtra(TORRENT_SIZE)),
                 valueOrEmpty(getIntent().getStringExtra(TORRENT_SEEDS)),
                 valueOrEmpty(getIntent().getStringExtra(TORRENT_LEECHERS)),
-                detailUrl, "");
+                torrentId, "");
         currentItem = initial;
         updateFavoriteButton();
         binding.detailsTitle.setText(initial.getTitle());
         renderMeta(initial.getSize(), "", initial.getSeeds(), initial.getLeechers());
         binding.favoriteButton.setEnabled(false);
         binding.watchButton.setEnabled(false);
-        loadDetails(detailUrl, initial);
+        loadDetails(torrentId, initial);
     }
 
     public static Intent createIntent(Context context, TorrentItem item, boolean homeItem) {
         Intent intent = new Intent(context, DetailsActivity.class);
-        intent.putExtra(DETAIL_URL, item.getDetailUrl());
+        intent.putExtra(TORRENT_ID, item.getTorrentId());
         intent.putExtra(TORRENT_TITLE, item.getTitle());
         intent.putExtra(TORRENT_SIZE, item.getSize());
         intent.putExtra(TORRENT_SEEDS, item.getSeeds());
@@ -143,8 +156,12 @@ public final class DetailsActivity extends FullscreenActivity {
         return intent;
     }
 
-    private void loadDetails(String url, @Nullable TorrentItem initialItem) {
-        if (url == null || url.trim().isEmpty()) {
+    private static String detailUrl(long torrentId) {
+        return TorrentJsonCodec.buildDetailUrl(torrentId, RutorParser.getSelectedBaseUrl());
+    }
+
+    private void loadDetails(long torrentId, @Nullable TorrentItem initialItem) {
+        if (torrentId <= 0) {
             return;
         }
         final int generation = ++loadGeneration;
@@ -165,7 +182,7 @@ public final class DetailsActivity extends FullscreenActivity {
             executor.execute(() -> {
                 TorrentDetails details;
                 try {
-                    details = parser.getDetails(url);
+                    details = parser.getDetails(torrentId);
                 } catch (Exception exception) {
                     postDetailsError(generation, exception);
                     return;
@@ -174,7 +191,7 @@ public final class DetailsActivity extends FullscreenActivity {
                     if (!isCurrentLoad(generation)) {
                         return;
                     }
-                    renderDetails(url, initialItem, details, generation);
+                    renderDetails(torrentId, initialItem, details, generation);
                 });
             });
         } catch (RejectedExecutionException ignored) {
@@ -182,13 +199,14 @@ public final class DetailsActivity extends FullscreenActivity {
         }
     }
 
-    private void renderDetails(String url, @Nullable TorrentItem initialItem,
+    private void renderDetails(long torrentId, @Nullable TorrentItem initialItem,
                                TorrentDetails details, int generation) {
+        String url = detailUrl(torrentId);
         TorrentItem item = initialItem == null ? new TorrentItem() : initialItem;
         if (!TextUtils.isEmpty(details.getTitle())) {
             item.setTitle(details.getTitle());
         }
-        item.setDetailUrl(url);
+        item.setTorrentId(torrentId);
         item.setPosterUrl(details.getPosterUrl());
         item.setOriginalPosterUrl(details.getPosterUrl());
         item.setMagnetUrl(details.getMagnetUrl());
@@ -232,6 +250,10 @@ public final class DetailsActivity extends FullscreenActivity {
             binding.watchButton.requestFocus();
         } else if (binding.favoriteButton.isEnabled()) {
             binding.favoriteButton.requestFocus();
+        }
+        if (autoplayRequested && !autoplayStarted && hasMagnet) {
+            autoplayStarted = true;
+            openInTorrServeFromCurrentItem();
         }
     }
 
@@ -316,10 +338,11 @@ public final class DetailsActivity extends FullscreenActivity {
         if (!hasRelated) {
             return;
         }
-        for (TorrentItem item : items) {
+        List<TorrentItem> related = favoriteEnricher.enrich(new ArrayList<>(items), false);
+        for (TorrentItem item : related) {
             TorrentRowView row = new TorrentRowView(this);
             row.bind(item, null,
-                    v -> loadDetails(item.getDetailUrl(), item), null);
+                    v -> loadDetails(item.getTorrentId(), item), null);
             binding.relatedContainer.addView(row);
         }
     }
@@ -553,7 +576,7 @@ public final class DetailsActivity extends FullscreenActivity {
             executor.execute(() -> {
                 homeChannelsManager.syncWatchNext(item);
                 String posterUrl = selectTorrServePosterUrl(originalPosterUrl,
-                        kinopoiskPosterUrl, item.getDetailUrl());
+                        kinopoiskPosterUrl, detailUrl(item.getTorrentId()));
                 runOnUiThread(() -> {
                     if (!isCurrentLoad(generation)) {
                         return;
@@ -574,7 +597,7 @@ public final class DetailsActivity extends FullscreenActivity {
             return;
         }
         final int generation = loadGeneration;
-        final String detailUrl = currentItem.getDetailUrl();
+        final String detailUrl = detailUrl(currentItem.getTorrentId());
         binding.watchButton.setEnabled(false);
         try {
             executor.execute(() -> {
@@ -674,6 +697,12 @@ public final class DetailsActivity extends FullscreenActivity {
     protected void onPause() {
         AppearanceState.INSTANCE.removeListener(appearanceListener);
         super.onPause();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_AUTOPLAY_STARTED, autoplayStarted);
     }
 
     @Override

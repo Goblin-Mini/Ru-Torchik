@@ -5,6 +5,7 @@ local.properties
 *.iml
 .idea/
 captures/
+gui-test-screenshots/
 .externalNativeBuild/
 .cxx/
 

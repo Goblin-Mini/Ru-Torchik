@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#141414">
+    <title>Ру-Торчик</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="topbar">
+        <button id="menu-button" class="icon-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z" />
+            </svg>
+        </button>
+        <button id="back-button" class="icon-button" type="button" hidden>‹</button>
+        <h1 id="title">Ру-Торчик</h1>
+    </header>
+
+    <main id="content" class="content">
+        <div id="status" class="status"></div>
+        <section id="list-view">
+            <div id="search-panel" class="search-panel" hidden>
+                <input id="search-input" type="search" autocomplete="off">
+                <button id="search-button" class="primary" type="button"></button>
+            </div>
+            <div id="search-history" hidden>
+                <div id="search-history-label" class="history-label"></div>
+                <div id="search-history-chips" class="chips"></div>
+            </div>
+            <div id="category-chips" class="chips"></div>
+            <div id="sort-panel" class="sort-panel">
+                <label for="sort-select" id="sort-label"></label>
+                <select id="sort-select"></select>
+            </div>
+            <div id="items" class="items"></div>
+            <button id="load-more" class="wide" type="button" hidden></button>
+        </section>
+        <section id="details-view" hidden></section>
+    </main>
+
+    <div id="section-menu" class="section-menu" hidden>
+        <div id="section-menu-panel" class="section-menu-panel"></div>
+    </div>
+
+    <nav id="tabs" class="tabs">
+        <button type="button" data-tab="catalog"></button>
+        <button type="button" data-tab="search"></button>
+        <button type="button" data-tab="favorites"></button>
+        <button type="button" data-tab="history"></button>
+    </nav>
+
+    <script src="app.js"></script>
+</body>
+</html>

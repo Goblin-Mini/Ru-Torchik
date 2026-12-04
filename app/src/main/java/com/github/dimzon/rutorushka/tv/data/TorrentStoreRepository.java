@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.util.Log;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -185,6 +186,19 @@ public final class TorrentStoreRepository {
         }
     }
 
+    /** Batch membership check for one collection using SELECT ... WHERE IN chunks. */
+    public Set<Long> containsAny(int collection, List<Long> torrentIds) {
+        if (torrentIds == null || torrentIds.isEmpty()) {
+            return Collections.emptySet();
+        }
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Set<Long> result = new LinkedHashSet<>();
+        for (List<Long> chunk : chunkIds(torrentIds, 500)) {
+            result.addAll(existingIds(db, collection, chunk));
+        }
+        return result;
+    }
+
     public boolean updateIfPresent(int collection, long torrentId, TorrentItem item) {
         requireItemAndId(item, torrentId);
         if (!contains(collection, torrentId)) {
@@ -214,7 +228,8 @@ public final class TorrentStoreRepository {
                 continue;
             }
             try {
-                incoming.put(TorrentJsonCodec.extractTorrentId(item.getDetailUrl()), item);
+                long torrentId = requirePositiveId(item.getTorrentId());
+                incoming.put(torrentId, item);
             } catch (IllegalArgumentException ignored) {
                 // Invalid entries have no persisted identity to update.
             }
@@ -292,6 +307,13 @@ public final class TorrentStoreRepository {
         return result;
     }
 
+    private static long requirePositiveId(long torrentId) {
+        if (torrentId <= 0) {
+            throw new IllegalArgumentException("torrentId must be positive");
+        }
+        return torrentId;
+    }
+
     private static void requireItemAndId(TorrentItem item, long torrentId) {
         if (item == null) {
             throw new IllegalArgumentException("item is required");
@@ -312,7 +334,7 @@ public final class TorrentStoreRepository {
                 continue;
             }
             try {
-                long torrentId = TorrentJsonCodec.extractTorrentId(item.getDetailUrl());
+                long torrentId = requirePositiveId(item.getTorrentId());
                 if (seen.add(torrentId)) {
                     valid.add(new PreparedItem(torrentId, TorrentJsonCodec.encode(item, torrentId)));
                 }
@@ -333,6 +355,32 @@ public final class TorrentStoreRepository {
             chunks.add(ids.subList(start, Math.min(start + chunkSize, ids.size())));
         }
         return chunks;
+    }
+
+    private static Set<Long> existingIds(SQLiteDatabase db, int collection,
+                                         List<Long> torrentIds) {
+        StringBuilder placeholders = new StringBuilder();
+        String[] args = new String[torrentIds.size() + 1];
+        args[0] = String.valueOf(collection);
+        for (int index = 0; index < torrentIds.size(); index++) {
+            if (index > 0) {
+                placeholders.append(',');
+            }
+            placeholders.append('?');
+            args[index + 1] = String.valueOf(torrentIds.get(index));
+        }
+        Set<Long> result = new LinkedHashSet<>();
+        Cursor cursor = db.query(true, "torrent_items", new String[]{"torrent_id"},
+                "collection = ? AND torrent_id IN (" + placeholders + ")", args,
+                null, null, null, null);
+        try {
+            while (cursor.moveToNext()) {
+                result.add(cursor.getLong(0));
+            }
+        } finally {
+            cursor.close();
+        }
+        return result;
     }
 
     private static Set<Long> existingIds(SQLiteDatabase db, List<Long> torrentIds) {

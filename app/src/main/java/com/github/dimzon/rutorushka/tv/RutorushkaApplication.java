@@ -7,6 +7,7 @@ import android.os.DeadObjectException;
 import com.github.dimzon.rutorushka.tv.data.CrashReporter;
 import com.github.dimzon.rutorushka.tv.data.NetworkClient;
 import com.github.dimzon.rutorushka.tv.ui.AppearanceState;
+import com.github.dimzon.rutorushka.tv.web.WebRemoteServer;
 
 import java.util.concurrent.TimeoutException;
 
@@ -17,6 +18,7 @@ public final class RutorushkaApplication extends Application {
         super.onCreate();
         AppearanceState.INSTANCE.initialize(this);
         NetworkClient.initialize(this);
+        WebRemoteServer.get(this).startIfEnabled();
         setupGlobalExceptionHandler();
         CrashReporter.uploadPendingAsync(this);
     }
