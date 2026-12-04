@@ -462,33 +462,38 @@ public class RutorParser {
         if (items == null || sort == null) {
             return;
         }
+        // Comparator.comparingLong/reversed need API 24, minSdk is 23: compare longs directly.
+        Comparator<TorrentItem> comparator;
         switch (sort) {
             case NEWEST_DESC:
-                Collections.sort(items, Comparator.comparingLong(
-                        TorrentItem::getTorrentId).reversed());
+                comparator = (a, b) -> compareLong(b.getTorrentId(), a.getTorrentId());
                 break;
             case NEWEST_ASC:
-                Collections.sort(items, Comparator.comparingLong(TorrentItem::getTorrentId));
+                comparator = (a, b) -> compareLong(a.getTorrentId(), b.getTorrentId());
                 break;
             case SEEDERS:
-                Collections.sort(items, Comparator.<TorrentItem>comparingLong(
-                        item -> counter(item.getSeeds())).reversed());
+                comparator = (a, b) -> compareLong(counter(b.getSeeds()), counter(a.getSeeds()));
                 break;
             case LEECHERS:
-                Collections.sort(items, Comparator.<TorrentItem>comparingLong(
-                        item -> counter(item.getLeechers())).reversed());
+                comparator = (a, b) -> compareLong(counter(b.getLeechers()), counter(a.getLeechers()));
                 break;
             case SIZE_DESC:
-                Collections.sort(items, Comparator.<TorrentItem>comparingLong(
-                        item -> sizeBytes(item.getSize())).reversed());
+                comparator = (a, b) -> compareLong(sizeBytes(b.getSize()), sizeBytes(a.getSize()));
                 break;
             case SIZE_ASC:
-                Collections.sort(items, Comparator.<TorrentItem>comparingLong(
-                        item -> sizeBytes(item.getSize())));
+                comparator = (a, b) -> compareLong(sizeBytes(a.getSize()), sizeBytes(b.getSize()));
                 break;
             default:
+                comparator = null;
                 break;
         }
+        if (comparator != null) {
+            Collections.sort(items, comparator);
+        }
+    }
+
+    private static int compareLong(long a, long b) {
+        return a < b ? -1 : (a > b ? 1 : 0);
     }
 
     private static long counter(String value) {

@@ -2,7 +2,9 @@
 setlocal
 
 rem Builds the debug APK and copies it to Rutorushka-debug.apk in the repo root.
-rem Extra arguments are passed to Gradle (for example: build-debug.bat testDebugUnitTest).
+rem Runs unit lint (lintDebug) with every build so NewApi/i18n errors fail here,
+rem before they reach the CI release job. Extra arguments are passed to Gradle
+rem (for example: build-debug.bat testDebugUnitTest).
 
 set "ROOT=%~dp0"
 cd /d "%ROOT%"
@@ -30,7 +32,7 @@ if not exist "%ROOT%keystore.properties" (
 
 echo Building debug APK with %JAVA_HOME%
 set "GRADLE_LOG=%TEMP%\rutorushka-debug-build.log"
-call "%ROOT%gradlew.bat" :app:assembleDebug --console=plain --no-daemon %* > "%GRADLE_LOG%" 2>&1
+call "%ROOT%gradlew.bat" :app:assembleDebug :app:lintDebug --console=plain --no-daemon %* > "%GRADLE_LOG%" 2>&1
 set "BUILD_RC=%ERRORLEVEL%"
 type "%GRADLE_LOG%"
 
