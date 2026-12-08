@@ -464,6 +464,9 @@ public final class NetworkClient implements Call.Factory {
             sslContext.init(null, new TrustManager[]{trustManager}, new SecureRandom());
             SSLSocketFactory socketFactory = sslContext.getSocketFactory();
             builder.sslSocketFactory(socketFactory, trustManager);
+            // Widened on purpose: the shared-pool probe requests an http-only
+            // mirror name over TLS and receives a sibling mirror certificate.
+            // Strict hostname matching here would break that route.
             builder.hostnameVerifier((hostname, session) -> {
                 if (!trustManager.isMirrorHost(hostname)) {
                     return true;

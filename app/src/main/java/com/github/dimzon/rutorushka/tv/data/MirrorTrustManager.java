@@ -18,7 +18,10 @@ import javax.net.ssl.X509TrustManager;
  * - a certificate issued to ANY mirror host from the whitelist is accepted with
  *   the full platform CA/validity check. The binding to the requested hostname
  *   is intentionally widened: the mirror answers with a rutor.info certificate
- *   even when 6tor.org is requested.
+ *   even when 6tor.org is requested. This is required by the shared-pool TLS
+ *   probe in MirrorProber, which uses an http-only mirror name as the SNI
+ *   against a sibling mirror's address. Do not turn this into strict hostname
+ *   matching: that silently breaks automatic discovery on filtered networks.
  * - certificates for other hosts (images, CDNs) are trusted as configured, so
  *   a broken third-party certificate cannot block the catalog.
  */

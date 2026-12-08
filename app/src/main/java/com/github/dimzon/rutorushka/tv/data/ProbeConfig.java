@@ -21,6 +21,13 @@ public final class ProbeConfig {
 
     private static final String RESOURCE = "/probe_config.json";
 
+    /**
+     * Includes http-only mirrors on purpose. Their names are used as the SNI
+     * against sibling mirror addresses, so the TLS request does not carry the
+     * hostname the network filters on, while the response still has a rutor
+     * certificate. Do not shorten this list to the https:// entries of
+     * mirrors.json.
+     */
     private static final List<String> DEFAULT_SNI =
             list("6tor.org", "rutor.lib", "rutor.is", "rutor.info");
     private static final List<String> DEFAULT_HTTP_HOSTS =

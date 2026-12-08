@@ -32,6 +32,19 @@ import okhttp3.ResponseBody;
  * Automatic mirror discovery: tries the direct TLS path, then the KVN fallback,
  * then plain HTTP as a last resort. All knobs live in ProbeConfig on the
  * classpath. Nothing here is user-visible; the winning pair is cached.
+ *
+ * <p>Two things here are intentional and must not be "simplified":</p>
+ * <ul>
+ *   <li>The address pool is shared by every SNI and every HTTP host. An
+ *   http-only mirror such as 6tor.org is still probed over TLS against a
+ *   sibling mirror's address. The network sees the http-only name in the SNI
+ *   while the shared server answers with a rutor certificate, which
+ *   MirrorTrustManager accepts. This is what gets through networks that filter
+ *   TLS by SNI.</li>
+ *   <li>The stages run in parallel and the winner is picked by stage order,
+ *   so the HTTP fallback is always in flight even when every TLS handshake
+ *   hangs until its timeout.</li>
+ * </ul>
  */
 public final class MirrorProber {
 
@@ -45,7 +58,12 @@ public final class MirrorProber {
     public MirrorProber(NetworkClient client) {
         this.client = client;
         this.config = ProbeConfig.get();
-        this.executor = Executors.newFixedThreadPool(Math.max(2, config.parallel()));
+        this.executor = Executors.newFixedThreadPool(Math.max(2, config.parallel()),
+                runnable -> {
+                    Thread thread = new Thread(runnable, "rutor-mirror-probe");
+                    thread.setDaemon(true);
+                    return thread;
+                });
     }
 
     /** Result of one successful probe. */
@@ -71,6 +89,12 @@ public final class MirrorProber {
     /**
      * Returns the first working mirror, or null when all stages failed. The
      * caller must run this off the UI thread.
+     *
+     * All stages are probed in parallel over the same address pool. The winner
+     * is chosen by stage order: a direct TLS success wins over KVN, and KVN
+     * wins over plain HTTP. A higher-priority stage is only considered
+     * exhausted once every one of its probes has completed without success,
+     * so the HTTP fallback is always in flight from the start.
      */
     public Choice probe() {
         long deadline = System.nanoTime()
@@ -79,100 +103,171 @@ public final class MirrorProber {
         if (ips.isEmpty()) {
             return null;
         }
-        for (String stage : config.order()) {
-            if (System.nanoTime() >= deadline) {
-                break;
-            }
-            Choice choice = runStage(stage, ips, deadline);
-            if (choice != null) {
-                Log.i(TAG, "Selected " + choice);
-                return choice;
+        List<Stage> stages = new ArrayList<Stage>();
+        for (String name : config.order()) {
+            List<Callable<Choice>> stageProbes = probesFor(name, ips);
+            if (!stageProbes.isEmpty()) {
+                stages.add(new Stage(stageProbes));
             }
         }
-        return null;
-    }
-
-    private Choice runStage(String stage, List<InetAddress> ips, long deadline) {
-        if ("plain_http".equals(stage)) {
-            return probeHttp(ips, deadline);
-        }
-        boolean kvn = "kvn_tls".equals(stage);
-        if (!"direct_tls".equals(stage) && !kvn) {
+        if (stages.isEmpty()) {
             return null;
         }
-        for (String sni : config.sni()) {
-            if (System.nanoTime() >= deadline) {
-                break;
-            }
-            Choice choice = probeSni(sni, ips, kvn, deadline);
-            if (choice != null) {
-                return choice;
-            }
-        }
-        return null;
-    }
-
-    private Choice probeSni(String sni, List<InetAddress> ips, boolean kvn,
-                            long deadline) {
-        ExecutorCompletionService<Choice> completion =
-                new ExecutorCompletionService<Choice>(executor);
-        int submitted = 0;
-        for (InetAddress ip : ips) {
-            if (System.nanoTime() >= deadline) {
-                break;
-            }
-            completion.submit(new TlsProbe(sni, ip, kvn));
-            submitted++;
-        }
-        return collect(completion, submitted, deadline);
-    }
-
-    private Choice probeHttp(List<InetAddress> ips, long deadline) {
-        for (String host : config.httpHosts()) {
-            if (System.nanoTime() >= deadline) {
-                break;
-            }
-            ExecutorCompletionService<Choice> completion =
-                    new ExecutorCompletionService<Choice>(executor);
+        try {
+            ExecutorCompletionService<StageChoice> completion =
+                    new ExecutorCompletionService<StageChoice>(executor);
             int submitted = 0;
-            for (InetAddress ip : ips) {
-                if (System.nanoTime() >= deadline) {
+            int longest = 0;
+            for (Stage stage : stages) {
+                submitted += stage.probes.size();
+                longest = Math.max(longest, stage.probes.size());
+            }
+            // Interleave the stages so every stage is in flight from the start.
+            for (int index = 0; index < longest; index++) {
+                for (Stage stage : stages) {
+                    if (index < stage.probes.size()) {
+                        completion.submit(new StageProbe(stage, stage.probes.get(index)));
+                    }
+                }
+            }
+            int completed = 0;
+            while (completed < submitted) {
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0) {
                     break;
                 }
-                completion.submit(new HttpProbe(host, ip));
-                submitted++;
+                try {
+                    Future<StageChoice> future =
+                            completion.poll(remaining, TimeUnit.NANOSECONDS);
+                    if (future == null) {
+                        break;
+                    }
+                    completed++;
+                    StageChoice result = future.get();
+                    if (result != null) {
+                        result.stage.pending--;
+                        if (result.choice != null && result.stage.choice == null) {
+                            result.stage.choice = result.choice;
+                        }
+                    }
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    break;
+                } catch (Exception exception) {
+                    Log.w(TAG, "Probe task failed: " + exception);
+                }
+                Choice selected = selectByPriority(stages);
+                if (selected != null) {
+                    Log.i(TAG, "Selected " + selected);
+                    return selected;
+                }
             }
-            Choice choice = collect(completion, submitted, deadline);
-            if (choice != null) {
-                return choice;
+        } finally {
+            executor.shutdownNow();
+        }
+        Choice fallback = firstCompletedChoice(stages);
+        if (fallback != null) {
+            Log.i(TAG, "Selected " + fallback);
+        }
+        return fallback;
+    }
+
+    /** Builds the probes of one stage over the whole shared address pool. */
+    private List<Callable<Choice>> probesFor(String stage, List<InetAddress> ips) {
+        List<Callable<Choice>> result = new ArrayList<Callable<Choice>>();
+        if ("plain_http".equals(stage)) {
+            for (String host : config.httpHosts()) {
+                for (InetAddress ip : ips) {
+                    result.add(new HttpProbe(host, ip));
+                }
+            }
+        } else if ("direct_tls".equals(stage) || "kvn_tls".equals(stage)) {
+            boolean kvn = "kvn_tls".equals(stage);
+            // Keep http-only mirrors in this list and keep using the shared
+            // pool: https://6tor.org sent to a rutor.info address changes the
+            // SNI while the response still carries a rutor certificate. That
+            // mismatch is the whole point; do not probe each SNI only against
+            // its own resolved addresses.
+            for (String sni : config.sni()) {
+                for (InetAddress ip : ips) {
+                    result.add(new TlsProbe(sni, ip, kvn));
+                }
+            }
+        }
+        return result;
+    }
+
+    /** Highest-priority success, or null while a higher-priority stage may still win. */
+    private static Choice selectByPriority(List<Stage> stages) {
+        for (Stage stage : stages) {
+            if (stage.choice != null) {
+                return stage.choice;
+            }
+            if (stage.pending > 0) {
+                return null;
             }
         }
         return null;
     }
 
-    private Choice collect(ExecutorCompletionService<Choice> completion, int count,
-                           long deadline) {
-        for (int index = 0; index < count; index++) {
-            long remaining = deadline - System.nanoTime();
-            if (remaining <= 0) {
-                break;
+    /** Deadline fallback: the best already-known success, pending probes are cut off. */
+    private static Choice firstCompletedChoice(List<Stage> stages) {
+        for (Stage stage : stages) {
+            if (stage.choice != null) {
+                return stage.choice;
             }
+        }
+        return null;
+    }
+
+    /** One stage and its outstanding probes. */
+    private static final class Stage {
+        private final List<Callable<Choice>> probes;
+        private int pending;
+        private Choice choice;
+
+        Stage(List<Callable<Choice>> probes) {
+            this.probes = probes;
+            this.pending = probes.size();
+        }
+    }
+
+    private static final class StageChoice {
+        private final Stage stage;
+        private final Choice choice;
+
+        StageChoice(Stage stage, Choice choice) {
+            this.stage = stage;
+            this.choice = choice;
+        }
+    }
+
+    private static final class StageProbe implements Callable<StageChoice> {
+        private final Stage stage;
+        private final Callable<Choice> delegate;
+
+        StageProbe(Stage stage, Callable<Choice> delegate) {
+            this.stage = stage;
+            this.delegate = delegate;
+        }
+
+        @Override
+        public StageChoice call() {
             try {
-                Future<Choice> future = completion.poll(remaining, TimeUnit.NANOSECONDS);
-                if (future == null) {
-                    break;
-                }
-                Choice choice = future.get();
-                if (choice != null) {
-                    return choice;
-                }
+                return new StageChoice(stage, delegate.call());
             } catch (Exception exception) {
                 Log.w(TAG, "Probe task failed: " + exception);
+                return new StageChoice(stage, null);
             }
         }
-        return null;
     }
 
+    /**
+     * One shared pool on purpose: every SNI and every HTTP host is tried
+     * against every address, including addresses resolved for sibling mirrors.
+     * A per-host split looks cleaner but silently disables the cross-name TLS
+     * probe described in the class comment.
+     */
     private List<InetAddress> buildIpPool() {
         Set<InetAddress> unique = new LinkedHashSet<InetAddress>();
         if (config.useJsonIps()) {
@@ -225,9 +320,11 @@ public final class MirrorProber {
         if (RutorParser.isRutorCatalogDocument(document)) {
             return true;
         }
-        String text = document.text().toLowerCase();
+        // Markers are configured as markup (for example "<title>"), which never
+        // appears in document.text(); check the serialized document instead.
+        String content = document.outerHtml().toLowerCase();
         for (String marker : config.markers()) {
-            if (!text.contains(marker.toLowerCase())) {
+            if (!content.contains(marker.toLowerCase())) {
                 return false;
             }
         }
