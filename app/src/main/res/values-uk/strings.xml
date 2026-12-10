@@ -207,4 +207,5 @@
     <string name="qr_show">Показати QR</string>
     <string name="settings_web_remote_qr_title">QR-код веб-пульту</string>
     <string name="settings_about_title">Про програму</string>
+    <string name="category_top">Топ</string>
 </resources>
