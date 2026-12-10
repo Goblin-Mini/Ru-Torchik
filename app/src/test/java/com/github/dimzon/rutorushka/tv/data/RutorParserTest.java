@@ -88,7 +88,7 @@ public class RutorParserTest {
     @Test
     public void topPageKeepsHeadingsAndLimitsEachSectionToTenTorrents() {
         StringBuilder html = new StringBuilder("<div id='index'>");
-        html.append("<h2>Топ за сутки</h2><table>");
+        html.append("<h2>Топ торренты за последние 24 часа</h2><table>");
         for (int i = 1; i <= 12; i++) {
             html.append("<tr class='gai'><td>Today</td><td><a href='/torrent/")
                     .append(2000 + i).append("'>Daily ").append(i)
@@ -109,7 +109,7 @@ public class RutorParserTest {
 
         assertEquals(15, items.size());
         assertTrue(items.get(0).isSectionHeader());
-        assertEquals("Топ за сутки", items.get(0).getTitle());
+        assertEquals("Самые популярные торренты за последние 24 часа", items.get(0).getTitle());
         assertEquals(2001, items.get(1).getTorrentId());
         assertEquals(2010, items.get(10).getTorrentId());
         assertTrue(items.get(11).isSectionHeader());
