@@ -217,13 +217,17 @@ public class RutorParser {
                 Document document = connect(directUrl, baseUrl, Constants.DIRECT_TIMEOUT_MS);
                 TorrentDetails details = parseDetails(document, baseUrl, directUrl);
                 if (details.getMagnetUrl().isEmpty()) {
-                    String torrentUrl = findTorrentDownloadUrl(document, baseUrl);
-                    if (!torrentUrl.isEmpty()) {
-                        String infoHash = downloadInfoHash(torrentUrl, directUrl);
-                        if (!infoHash.isEmpty()) {
-                            details.setMagnetUrl("magnet:?xt=urn:btih:" + infoHash
-                                    + "&dn=" + URLEncoder.encode(details.getTitle(), "UTF-8"));
+                    try {
+                        String torrentUrl = findTorrentDownloadUrl(document, baseUrl);
+                        if (!torrentUrl.isEmpty()) {
+                            String infoHash = downloadInfoHash(torrentUrl, directUrl);
+                            if (!infoHash.isEmpty()) {
+                                details.setMagnetUrl("magnet:?xt=urn:btih:" + infoHash
+                                        + "&dn=" + URLEncoder.encode(details.getTitle(), "UTF-8"));
+                            }
                         }
+                    } catch (IOException hashException) {
+                        Log.w(TAG, "Could not obtain torrent Info Hash", hashException);
                     }
                 }
                 return details;
