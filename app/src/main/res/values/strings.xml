@@ -146,6 +146,7 @@
     <string name="keyboard_clear">Очистить</string>
     <string name="keyboard_done">Готово</string>
     <string name="color_scheme_title">Цветовая схема</string>
+    <string name="color_scheme_pearl">Жемчужная</string>
     <string name="color_scheme_gold">Золотая</string>
     <string name="color_scheme_gold_oled">Золотая (OLED)</string>
     <string name="color_scheme_red">Красная</string>
