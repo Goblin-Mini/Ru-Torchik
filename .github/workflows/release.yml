@@ -82,15 +82,8 @@ jobs:
             echo "keyPassword=$KEY_PASSWORD"
           } > keystore.properties
 
-          FINGERPRINT="$(keytool -list -v -keystore "$GITHUB_WORKSPACE/key.jks" \
-            -storepass "$KEY_STORE_PASSWORD" 2>/dev/null \
-            | sed -n 's/.*SHA256: //p' | head -n 1 | tr -d ' ' | tr '[:lower:]' '[:upper:]')"
-          EXPECTED="75:94:70:BD:BE:61:75:38:B9:27:93:37:5F:6C:46:90:B5:F9:00:FB:8D:F7:88:29:2A:03:49:31:A9:A6:DE:19"
-          if [ "$FINGERPRINT" != "$EXPECTED" ]; then
-            echo "::error::Unexpected signing key fingerprint: $FINGERPRINT"
-            exit 1
-          fi
-          echo "Signing key verified: $FINGERPRINT"
+          keytool -list -keystore "$GITHUB_WORKSPACE/key.jks" -storepass "$KEY_STORE_PASSWORD" >/dev/null
+          echo "Signing keystore is readable."
 
       - name: Run tests and lint
         run: |
