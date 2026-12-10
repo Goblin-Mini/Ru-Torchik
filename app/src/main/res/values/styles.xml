@@ -18,24 +18,45 @@
 
         <item name="uiBackground">@color/background</item>
         <item name="uiSurface">@color/surface</item>
-        <item name="uiSurfaceAlt">#2A3034</item>
-        <item name="uiControl">#37474F</item>
-        <item name="uiControlBorder">#607D8B</item>
-        <item name="uiDivider">#455A64</item>
+        <item name="uiSurfaceAlt">#34343B</item>
+        <item name="uiControl">#303139</item>
+        <item name="uiControlBorder">#484852</item>
+        <item name="uiDivider">#3B3C44</item>
         <item name="uiTextPrimary">@color/text_primary</item>
         <item name="uiTextSecondary">@color/text_secondary</item>
-        <item name="uiTextMuted">#B0BEC5</item>
-        <item name="uiTextHint">#90A4AE</item>
+        <item name="uiTextMuted">#A9A497</item>
+        <item name="uiTextHint">#938F84</item>
         <item name="uiDialogBackground">#F0212428</item>
-        <item name="uiDialogBorder">#455A64</item>
+        <item name="uiDialogBorder">#55515A</item>
         <item name="uiPosterSurface">#202428</item>
-        <item name="uiPosterBorder">#596065</item>
-        <item name="uiAccent">@color/palette_green_accent</item>
-        <item name="uiAccentFocus">@color/palette_green_focus</item>
-        <item name="uiAccentPressed">@color/palette_green_pressed</item>
-        <item name="uiAccentSelected">@color/palette_green_selected</item>
-        <item name="uiFocusStroke">@color/palette_green_focus_stroke</item>
-        <item name="uiSelectedStroke">@color/palette_green_selected_stroke</item>
+        <item name="uiPosterBorder">#55515A</item>
+        <item name="uiAccent">@color/palette_gold_accent</item>
+        <item name="uiAccentFocus">@color/palette_gold_focus</item>
+        <item name="uiAccentPressed">@color/palette_gold_pressed</item>
+        <item name="uiAccentSelected">@color/palette_gold_selected</item>
+        <item name="uiFocusStroke">@color/palette_gold_focus_stroke</item>
+        <item name="uiSelectedStroke">@color/palette_gold_selected_stroke</item>
+    </style>
+
+    <style name="ThemeOverlay.Rutorushka.Pearl" parent="">
+        <item name="uiBackground">#202126</item>
+        <item name="uiSurface">#292A30</item>
+        <item name="uiSurfaceAlt">#34343B</item>
+        <item name="uiControl">#303139</item>
+        <item name="uiControlBorder">#484852</item>
+        <item name="uiDivider">#3B3C44</item>
+        <item name="uiTextPrimary">#F1EEE6</item>
+        <item name="uiTextSecondary">#BDB8AA</item>
+        <item name="uiTextMuted">#A9A497</item>
+        <item name="uiTextHint">#938F84</item>
+        <item name="uiDialogBackground">#F0222329</item>
+        <item name="uiDialogBorder">#55515A</item>
+        <item name="uiAccent">#D4B779</item>
+        <item name="uiAccentFocus">#E6CC98</item>
+        <item name="uiAccentPressed">#A9874D</item>
+        <item name="uiAccentSelected">#493A27</item>
+        <item name="uiFocusStroke">#F1EEE6</item>
+        <item name="uiSelectedStroke">#D4B779</item>
     </style>
 
     <style name="ThemeOverlay.Rutorushka.Oled" parent="">
