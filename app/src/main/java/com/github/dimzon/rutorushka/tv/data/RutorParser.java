@@ -359,7 +359,11 @@ public class RutorParser {
                 }
             }
             if (!sectionItems.isEmpty()) {
-                items.add(TorrentItem.sectionHeader(heading.text().trim(),
+                String sectionTitle = heading.text().trim();
+                if ("Топ торренты за последние 24 часа".equalsIgnoreCase(sectionTitle)) {
+                    sectionTitle = "Самые популярные торренты за последние 24 часа";
+                }
+                items.add(TorrentItem.sectionHeader(sectionTitle,
                         Long.MIN_VALUE + sectionIndex++));
                 items.addAll(sectionItems);
             }
