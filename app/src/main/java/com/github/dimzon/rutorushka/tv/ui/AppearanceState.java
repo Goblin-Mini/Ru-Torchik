@@ -48,6 +48,7 @@ public final class AppearanceState {
     }
 
     public enum ColorScheme {
+        PEARL(R.string.color_scheme_pearl, R.style.ThemeOverlay_Rutorushka_Pearl, false),
         GOLD(R.string.color_scheme_gold, R.style.ThemeOverlay_Rutorushka_Gold, false),
         GOLD_OLED(R.string.color_scheme_gold_oled, R.style.ThemeOverlay_Rutorushka_Gold, true),
         RED(R.string.color_scheme_red, R.style.ThemeOverlay_Rutorushka_Red, false),
@@ -91,7 +92,7 @@ public final class AppearanceState {
                     }
                 }
             }
-            return GOLD;
+            return PEARL;
         }
     }
 
@@ -106,7 +107,7 @@ public final class AppearanceState {
     private Handler mainHandler;
     private volatile UiScale scale = UiScale.DEFAULT;
     private volatile FontType fontType = FontType.SYSTEM;
-    private volatile ColorScheme colorScheme = ColorScheme.GOLD;
+    private volatile ColorScheme colorScheme = ColorScheme.PEARL;
     private volatile boolean initialized;
 
     private AppearanceState() {
