@@ -276,7 +276,7 @@ public final class MainFragment extends Fragment {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 RecyclerView.LayoutManager manager = recyclerView.getLayoutManager();
-                if (!(manager instanceof LinearLayoutManager) || dy <= 0) {
+                if (currentSection.isTop() || !(manager instanceof LinearLayoutManager) || dy <= 0) {
                     return;
                 }
                 int lastVisible = ((LinearLayoutManager) manager)
@@ -992,7 +992,7 @@ public final class MainFragment extends Fragment {
         if (!viewReady || binding == null || torrentAdapter == null || settingsVisible) {
             return false;
         }
-        if (currentSection.isFavorites() || currentSection.isHistory()) {
+        if (currentSection.isTop() || currentSection.isFavorites() || currentSection.isHistory()) {
             return false;
         }
         if (currentSection.isSearch() && currentQuery.trim().isEmpty()) {
@@ -1222,6 +1222,8 @@ public final class MainFragment extends Fragment {
         contentReadyForSection = true;
         pendingContentFocus = false;
         showLoadingMore(false);
+        binding.torrentList.setLayoutManager(new LinearLayoutManager(requireContext()));
+        binding.torrentList.setAdapter(torrentAdapter);
         torrentAdapter.submitList(results, () -> {
             if (!viewReady || binding == null) {
                 return;
@@ -1279,6 +1281,10 @@ public final class MainFragment extends Fragment {
             }
         } else if (position >= 0) {
             torrentAdapter.notifyItemChanged(position);
+            if (currentSection.isTop() && topCategoryAdapter != null) {
+                item.setFavorite(added);
+                topCategoryAdapter.notifyDataSetChanged();
+            }
         }
         showToast(added ? R.string.favorite_added : R.string.favorite_removed);
         homeChannelsManager.syncAsync();
