@@ -194,6 +194,11 @@ public final class TvKeyboardDialog extends AppCompatDialog {
             return false;
         });
         setOnShowListener(ignored -> {
+            // show() posts the callback; the dialog may already be dismissed (for example when
+            // the owning view was detached in the same frame), and its callbacks must not run.
+            if (!isShowing()) {
+                return;
+            }
             rebuildGrid();
             refreshSuggestions();
             updatePreview();

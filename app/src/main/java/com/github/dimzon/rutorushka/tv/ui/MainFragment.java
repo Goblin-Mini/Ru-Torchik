@@ -316,6 +316,9 @@ public final class MainFragment extends Fragment {
         binding.searchInput.setOnEscapeListener(this::handleBackPressed);
         binding.searchInput.setOnSubmitListener(this::submitSearch);
         binding.searchInput.setKeyboardSuggestions(query -> {
+            if (!isAdded()) {
+                return new ArrayList<>();
+            }
             Locale locale = interfaceLocale();
             String normalized = query.trim().toLowerCase(locale);
             if (normalized.isEmpty()) {
@@ -1555,7 +1558,11 @@ public final class MainFragment extends Fragment {
     }
 
     private Locale interfaceLocale() {
-        Configuration configuration = getResources().getConfiguration();
+        Context context = getContext();
+        if (context == null) {
+            return Locale.getDefault();
+        }
+        Configuration configuration = context.getResources().getConfiguration();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             return configuration.getLocales().get(0);
         }
