@@ -86,6 +86,39 @@ public class RutorParserTest {
     }
 
     @Test
+    public void topPageKeepsHeadingsAndLimitsEachSectionToTenTorrents() {
+        StringBuilder html = new StringBuilder("<div id='index'>");
+        html.append("<h2>Топ торренты за последние 24 часа</h2><table>");
+        for (int i = 1; i <= 12; i++) {
+            html.append("<tr class='gai'><td>Today</td><td><a href='/torrent/")
+                    .append(2000 + i).append("'>Daily ").append(i)
+                    .append("</a></td><td>Movies</td><td>1 GB</td>")
+                    .append("<td><span class='green'>10</span><span class='red'>2</span></td></tr>");
+        }
+        html.append("</table><h2>Зарубежные фильмы</h2><table>");
+        for (int i = 1; i <= 3; i++) {
+            html.append("<tr class='tum'><td>Today</td><td><a href='/torrent/")
+                    .append(3000 + i).append("'>Foreign ").append(i)
+                    .append("</a></td><td>Movies</td><td>2 GB</td>")
+                    .append("<td><span class='green'>20</span><span class='red'>3</span></td></tr>");
+        }
+        html.append("</table></div>");
+
+        List<TorrentItem> items = RutorParser.parseTopList(
+                Jsoup.parse(html.toString(), SELECTED_BASE + "/top"), SELECTED_BASE);
+
+        assertEquals(15, items.size());
+        assertTrue(items.get(0).isSectionHeader());
+        assertEquals("Самые популярные торренты за последние 24 часа", items.get(0).getTitle());
+        assertEquals(2001, items.get(1).getTorrentId());
+        assertEquals(2010, items.get(10).getTorrentId());
+        assertTrue(items.get(11).isSectionHeader());
+        assertEquals("Зарубежные фильмы", items.get(11).getTitle());
+        assertEquals(3001, items.get(12).getTorrentId());
+        assertEquals(3003, items.get(14).getTorrentId());
+    }
+
+    @Test
     public void detailFixtureParsesCleanDescriptionAndMetadata() throws Exception {
         Document document = Jsoup.parse(readFixture("details_page.html"),
                 OLD_BASE + "/torrent/1000");
@@ -341,6 +374,25 @@ public class RutorParserTest {
 
         assertEquals(1, comments.size());
         assertEquals("первая\nвторая жирный", comments.get(0).getText());
+    }
+
+    @Test
+    public void torrentDownloadLinkIsTakenOnlyFromDownloadBlock() {
+        String html = "<div id='download'><a href='/download/1118175'>Скачать torrent</a></div>"
+                + "<fieldset><legend>Связанные раздачи</legend>"
+                + "<a href='/download/141992'>Related torrent</a></fieldset>";
+        Document document = Jsoup.parse(html, SELECTED_BASE + "/torrent/1118175");
+
+        assertEquals(SELECTED_BASE + "/download/1118175",
+                RutorParser.findTorrentDownloadUrl(document, SELECTED_BASE));
+    }
+
+    @Test
+    public void torrentDownloadLinkIsEmptyWhenDownloadBlockIsMissing() {
+        Document document = Jsoup.parse(
+                "<a href='/download/141992'>Related torrent</a>", SELECTED_BASE);
+
+        assertEquals("", RutorParser.findTorrentDownloadUrl(document, SELECTED_BASE));
     }
 
     private static String readFixture(String name) throws IOException {

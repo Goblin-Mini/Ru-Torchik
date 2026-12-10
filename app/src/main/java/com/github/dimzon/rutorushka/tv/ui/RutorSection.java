@@ -7,6 +7,7 @@ import com.github.dimzon.rutorushka.tv.R;
 public enum RutorSection {
     SEARCH(R.string.category_search, null, true, false, false),
     FAVORITES(R.string.category_favorites, null, false, true, false),
+    TOP(R.string.category_top, null, false, false, false, true),
     KINO(R.string.category_kino, 1, false, false, false),
     NASHE_KINO(R.string.category_nashe_kino, 5, false, false, false),
     NAUCHPOP(R.string.category_nauchpop, 12, false, false, false),
@@ -26,6 +27,7 @@ public enum RutorSection {
     private final boolean search;
     private final boolean favorites;
     private final boolean history;
+    private final boolean top;
 
     RutorSection(int labelRes, Integer categoryId, boolean search,
                  boolean favorites, boolean history) {
@@ -34,7 +36,20 @@ public enum RutorSection {
         this.search = search;
         this.favorites = favorites;
         this.history = history;
+        this.top = false;
     }
+
+    RutorSection(int labelRes, Integer categoryId, boolean search,
+                 boolean favorites, boolean history, boolean top) {
+        this.labelRes = labelRes;
+        this.categoryId = categoryId;
+        this.search = search;
+        this.favorites = favorites;
+        this.history = history;
+        this.top = top;
+    }
+
+    public boolean isTop() { return top; }
 
     public int getLabelRes() {
         return labelRes;

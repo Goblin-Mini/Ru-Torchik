@@ -37,6 +37,19 @@ public class TorrentItem implements Serializable {
 
     /** UI state only: never persisted into the SQLite JSON payload. */
     private transient boolean favorite;
+    private transient boolean sectionHeader;
+
+    public static TorrentItem sectionHeader(String title, long stableId) {
+        TorrentItem item = new TorrentItem();
+        item.setTitle(title);
+        item.setTorrentId(stableId);
+        item.sectionHeader = true;
+        return item;
+    }
+
+    public boolean isSectionHeader() {
+        return sectionHeader;
+    }
 
     public TorrentItem() {
         this("", "", "", "", 0, "", "", "", "", "", "");
@@ -197,14 +210,15 @@ public class TorrentItem implements Serializable {
                 && Objects.equals(kinopoiskPosterUrl, item.kinopoiskPosterUrl)
                 && Objects.equals(kinopoiskBadgeUrl, item.kinopoiskBadgeUrl)
                 && Objects.equals(rutorRating, item.rutorRating)
-                && favorite == item.favorite;
+                && favorite == item.favorite
+                && sectionHeader == item.sectionHeader;
     }
 
     @Override
     public int hashCode() {
         return Objects.hash(torrentId, title, size, seeds, leechers, posterUrl,
                 originalPosterUrl, magnetUrl, kinopoiskPosterUrl,
-                kinopoiskBadgeUrl, rutorRating, favorite);
+                kinopoiskBadgeUrl, rutorRating, favorite, sectionHeader);
     }
 
     @Override

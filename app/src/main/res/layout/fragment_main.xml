@@ -112,6 +112,19 @@
             android:layout_weight="1"
             android:background="?attr/uiBackground"
             android:visibility="gone" />
+        <LinearLayout
+            android:id="@+id/content_loading"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+            <ProgressBar
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:indeterminate="true"
+                android:indeterminateTint="?attr/uiAccent" />
+        </LinearLayout>
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/torrent_list"
             android:paddingBottom="8dp"
@@ -130,29 +143,6 @@
             android:textColor="?attr/uiTextMuted"
             android:textSize="18sp"
             android:visibility="gone" />
-        <LinearLayout
-            android:id="@+id/content_loading"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:visibility="gone">
-
-            <ProgressBar
-                android:layout_width="240dp"
-                android:layout_height="240dp"
-                android:indeterminate="true"
-                android:indeterminateTint="?attr/uiAccent" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="@string/content_loading"
-                android:textColor="?attr/uiTextMuted"
-                android:textSize="16sp" />
-        </LinearLayout>
         <LinearLayout
             android:gravity="center"
             android:orientation="horizontal"

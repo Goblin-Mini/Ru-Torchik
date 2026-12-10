@@ -109,6 +109,7 @@ public final class DetailsActivity extends FullscreenActivity {
 
         binding.favoriteButton.setOnClickListener(v -> toggleFavorite());
         binding.watchButton.setOnClickListener(v -> openInTorrServeFromCurrentItem());
+        binding.downloadTorrentButton.setOnClickListener(v -> downloadAndOpenTorrent());
         binding.tabDescription.setOnClickListener(v -> showDetailsSection(SECTION_DESCRIPTION));
         binding.tabRelated.setOnClickListener(v -> showDetailsSection(SECTION_RELATED));
         binding.tabComments.setOnClickListener(v -> showDetailsSection(SECTION_COMMENTS));
@@ -140,6 +141,7 @@ public final class DetailsActivity extends FullscreenActivity {
         renderMeta(initial.getSize(), "", initial.getSeeds(), initial.getLeechers());
         binding.favoriteButton.setEnabled(false);
         binding.watchButton.setEnabled(false);
+        binding.downloadTorrentButton.setEnabled(false);
         loadDetails(torrentId, initial);
     }
 
@@ -172,6 +174,7 @@ public final class DetailsActivity extends FullscreenActivity {
         }
         binding.favoriteButton.setEnabled(false);
         binding.watchButton.setEnabled(false);
+        binding.downloadTorrentButton.setEnabled(false);
         binding.tabComments.setText(R.string.comments);
         showDetailsSection(SECTION_DESCRIPTION);
         Glide.with(this).clear(binding.detailsPoster);
@@ -246,6 +249,7 @@ public final class DetailsActivity extends FullscreenActivity {
 
         boolean hasMagnet = !TextUtils.isEmpty(details.getMagnetUrl());
         binding.watchButton.setEnabled(hasMagnet);
+        binding.downloadTorrentButton.setEnabled(true);
         if (binding.watchButton.isEnabled()) {
             binding.watchButton.requestFocus();
         } else if (binding.favoriteButton.isEnabled()) {
@@ -551,6 +555,40 @@ public final class DetailsActivity extends FullscreenActivity {
             headers.addHeader("Referer", referer);
         }
         return headers.build();
+    }
+
+    private void downloadAndOpenTorrent() {
+        if (currentItem == null || currentItem.getTorrentId() <= 0) return;
+        final long torrentId = currentItem.getTorrentId();
+        final int generation = loadGeneration;
+        binding.downloadTorrentButton.setEnabled(false);
+        try {
+            executor.execute(() -> {
+                try {
+                    Uri uri = TorrentFileOpener.download(this, torrentId, detailUrl(torrentId));
+                    runOnUiThread(() -> {
+                        if (!isCurrentLoad(generation)) return;
+                        binding.downloadTorrentButton.setEnabled(true);
+                        try {
+                            startActivity(TorrentFileOpener.openIntent(uri));
+                        } catch (android.content.ActivityNotFoundException exception) {
+                            UiToast.show(this, getString(R.string.download_torrent_no_app),
+                                    Toast.LENGTH_LONG);
+                        }
+                    });
+                } catch (Exception exception) {
+                    android.util.Log.w("RutorushkaDownload", "Torrent download failed", exception);
+                    runOnUiThread(() -> {
+                        if (!isCurrentLoad(generation)) return;
+                        binding.downloadTorrentButton.setEnabled(true);
+                        UiToast.show(this, getString(R.string.download_torrent_failed),
+                                Toast.LENGTH_LONG);
+                    });
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            binding.downloadTorrentButton.setEnabled(true);
+        }
     }
 
     private void openInTorrServeFromCurrentItem() {

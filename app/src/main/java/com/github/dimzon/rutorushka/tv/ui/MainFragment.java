@@ -79,6 +79,7 @@ public final class MainFragment extends Fragment {
     private static final String PREFS_UI = "main_ui";
     private static final String PREF_SORT = "torrent_sort";
     private static final String PREF_SEARCH_SORT = "torrent_sort_search";
+    private static final String PREF_START_SECTION = "start_section";
     private static final String STATE_SECTION = "section";
     private static final String STATE_QUERY = "query";
     private static final String STATE_SETTINGS = "settings";
@@ -122,6 +123,8 @@ public final class MainFragment extends Fragment {
     @Nullable
     private Runnable renderSettingsLanguage;
     @Nullable
+    private Runnable renderSettingsStartSection;
+    @Nullable
     private Runnable updateSettingsHistoryButton;
     @Nullable
     private Runnable updateSettingsRestoreSectionsButton;
@@ -139,6 +142,7 @@ public final class MainFragment extends Fragment {
     private final List<Dialog> shownDialogs = new ArrayList<>();
     private CategoryAdapter categoryAdapter;
     private TorrentListAdapter torrentAdapter;
+    private TopCategoryAdapter topCategoryAdapter;
     private SectionState sectionState;
     private final List<RutorSection> visibleSections = new ArrayList<>();
     private boolean sectionMoveMode;
@@ -212,12 +216,13 @@ public final class MainFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        currentSection = RutorSection.fromString(
-                savedInstanceState == null ? null : savedInstanceState.getString(STATE_SECTION));
-        currentQuery = savedInstanceState == null ? "" :
-                nullableString(savedInstanceState.getString(STATE_QUERY));
         SharedPreferences preferences = requireContext()
                 .getSharedPreferences(PREFS_UI, requireContext().MODE_PRIVATE);
+        currentSection = RutorSection.fromString(savedInstanceState == null
+                ? preferences.getString(PREF_START_SECTION, RutorSection.KINO.name())
+                : savedInstanceState.getString(STATE_SECTION));
+        currentQuery = savedInstanceState == null ? "" :
+                nullableString(savedInstanceState.getString(STATE_QUERY));
         String legacySort = preferences.getString(PREF_SORT, null);
         if (legacySort != null) {
             searchSort = TorrentSort.fromString(legacySort);
@@ -242,7 +247,8 @@ public final class MainFragment extends Fragment {
         sectionState = new SectionState(requireContext());
         visibleSections.clear();
         visibleSections.addAll(sectionState.visibleSections());
-        if (!visibleSections.contains(currentSection)) {
+        if (!visibleSections.contains(currentSection) || currentSection.isSearch()
+                || currentSection == RutorSection.SETTINGS) {
             currentSection = visibleSections.contains(RutorSection.KINO)
                     ? RutorSection.KINO : visibleSections.get(0);
         }
@@ -263,13 +269,14 @@ public final class MainFragment extends Fragment {
 
         torrentAdapter = new TorrentListAdapter(this::openItem, this::onRightAction,
                 this::loadMore);
+        topCategoryAdapter = new TopCategoryAdapter(this::openItem, this::onRightAction);
         binding.torrentList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.torrentList.setAdapter(torrentAdapter);
         binding.torrentList.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 RecyclerView.LayoutManager manager = recyclerView.getLayoutManager();
-                if (!(manager instanceof LinearLayoutManager) || dy <= 0) {
+                if (currentSection.isTop() || !(manager instanceof LinearLayoutManager) || dy <= 0) {
                     return;
                 }
                 int lastVisible = ((LinearLayoutManager) manager)
@@ -456,6 +463,10 @@ public final class MainFragment extends Fragment {
             return;
         }
         hideSettingsPanel(false);
+        if (!section.isSearch()) {
+            requireContext().getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+                    .edit().putString(PREF_START_SECTION, section.name()).apply();
+        }
         if (section.isSearch()) {
             loadSection(section, false);
             focusSearchInput();
@@ -738,7 +749,8 @@ public final class MainFragment extends Fragment {
         }
         int position = binding.torrentList.getChildAdapterPosition(child);
         if (position != RecyclerView.NO_POSITION) {
-            lastFocusedTorrentPosition = position;
+            lastFocusedTorrentPosition = currentSection.isTop() && topCategoryAdapter != null
+                    ? topCategoryAdapter.getFlatPositionForView(position, focus) : position;
         }
     }
 
@@ -965,6 +977,9 @@ public final class MainFragment extends Fragment {
         if (section.isSearch()) {
             return parser.searchTorrents(query, page, sort, visibleCategoryIds());
         }
+        if (section.isTop()) {
+            return page == 0 ? parser.getTopList() : new ArrayList<TorrentItem>();
+        }
         if (section.getCategoryId() != null) {
             return parser.getCategoryList(page, section.getCategoryId(), sort);
         }
@@ -977,7 +992,7 @@ public final class MainFragment extends Fragment {
         if (!viewReady || binding == null || torrentAdapter == null || settingsVisible) {
             return false;
         }
-        if (currentSection.isFavorites() || currentSection.isHistory()) {
+        if (currentSection.isTop() || currentSection.isFavorites() || currentSection.isHistory()) {
             return false;
         }
         if (currentSection.isSearch() && currentQuery.trim().isEmpty()) {
@@ -1098,11 +1113,13 @@ public final class MainFragment extends Fragment {
         }
         List<TorrentItem> results = loaded == null
                 ? new ArrayList<>() : new ArrayList<>(loaded);
-        favoriteEnricher.enrich(results, false);
-        int refreshed = torrentStoreRepository.updateIfPresentInAllCollections(results);
-        if (refreshed > 0) {
-            invalidateLocalCaches();
-            homeChannelsManager.syncAsync();
+        if (!section.isTop()) {
+            favoriteEnricher.enrich(results, false);
+            int refreshed = torrentStoreRepository.updateIfPresentInAllCollections(results);
+            if (refreshed > 0) {
+                invalidateLocalCaches();
+                homeChannelsManager.syncAsync();
+            }
         }
         activity.runOnUiThread(() -> {
             if (!isCurrentLoad(generation)) {
@@ -1110,6 +1127,15 @@ public final class MainFragment extends Fragment {
             }
             contentLoadPending = false;
             showContentLoading(false);
+            if (section.isTop()) {
+                binding.torrentList.setLayoutManager(new androidx.recyclerview.widget.GridLayoutManager(
+                        requireContext(), 2));
+                binding.torrentList.setAdapter(topCategoryAdapter);
+                topCategoryAdapter.submitList(results);
+            } else {
+                binding.torrentList.setLayoutManager(new LinearLayoutManager(requireContext()));
+                binding.torrentList.setAdapter(torrentAdapter);
+            }
             torrentAdapter.submitList(results, () -> {
                 if (!isCurrentLoad(generation)) {
                     return;
@@ -1196,6 +1222,8 @@ public final class MainFragment extends Fragment {
         contentReadyForSection = true;
         pendingContentFocus = false;
         showLoadingMore(false);
+        binding.torrentList.setLayoutManager(new LinearLayoutManager(requireContext()));
+        binding.torrentList.setAdapter(torrentAdapter);
         torrentAdapter.submitList(results, () -> {
             if (!viewReady || binding == null) {
                 return;
@@ -1253,6 +1281,10 @@ public final class MainFragment extends Fragment {
             }
         } else if (position >= 0) {
             torrentAdapter.notifyItemChanged(position);
+            if (currentSection.isTop() && topCategoryAdapter != null) {
+                item.setFavorite(added);
+                topCategoryAdapter.notifyDataSetChanged();
+            }
         }
         showToast(added ? R.string.favorite_added : R.string.favorite_removed);
         homeChannelsManager.syncAsync();
@@ -1327,15 +1359,46 @@ public final class MainFragment extends Fragment {
             }
             return;
         }
+        if (currentSection.isTop() && topCategoryAdapter != null) {
+            if (topCategoryAdapter.getItemCount() == 0) {
+                pendingContentFocus = false;
+                return;
+            }
+            pendingContentFocus = false;
+            lastFocusedTorrentPosition = Math.max(0, position);
+            topCategoryAdapter.focusTorrentAt(binding.torrentList, position);
+            return;
+        }
         if (torrentAdapter.getItemCount() == 0) {
             pendingContentFocus = false;
             return;
         }
         pendingContentFocus = false;
         int safePosition = Math.max(0, Math.min(position, torrentAdapter.getItemCount() - 1));
-        lastFocusedTorrentPosition = safePosition;
-        binding.torrentList.scrollToPosition(safePosition);
-        binding.torrentList.post(() -> requestTorrentFocus(safePosition, 0));
+        // Top starts with non-focusable section headings. DPAD_RIGHT from the
+        // category rail must land on the first actual torrent, not the heading.
+        if (torrentAdapter.getItemViewType(safePosition) == 1) {
+            int nextTorrent = safePosition + 1;
+            while (nextTorrent < torrentAdapter.getItemCount()
+                    && torrentAdapter.getItemViewType(nextTorrent) == 1) {
+                nextTorrent++;
+            }
+            if (nextTorrent >= torrentAdapter.getItemCount()) {
+                nextTorrent = safePosition - 1;
+                while (nextTorrent >= 0
+                        && torrentAdapter.getItemViewType(nextTorrent) == 1) {
+                    nextTorrent--;
+                }
+            }
+            if (nextTorrent < 0) {
+                return;
+            }
+            safePosition = nextTorrent;
+        }
+        final int targetPosition = safePosition;
+        lastFocusedTorrentPosition = targetPosition;
+        binding.torrentList.scrollToPosition(targetPosition);
+        binding.torrentList.post(() -> requestTorrentFocus(targetPosition, 0));
     }
 
     private void requestTorrentFocus(int position, int attempt) {
@@ -1660,6 +1723,42 @@ public final class MainFragment extends Fragment {
                     renderSettingsFont.run();
                 }));
 
+        final List<RutorSection> startSections = new ArrayList<>();
+        for (RutorSection section : visibleSections) {
+            if (!section.isSearch() && section != RutorSection.SETTINGS) {
+                startSections.add(section);
+            }
+        }
+        final List<Object> startSectionLabels = new ArrayList<>();
+        for (RutorSection section : startSections) {
+            startSectionLabels.add(getString(section.getLabelRes()));
+        }
+        final ChoiceFieldView startSectionValue = dialogBinding.settingsStartSectionValue;
+        renderSettingsStartSection = () -> {
+            RutorSection selected = RutorSection.fromString(requireContext()
+                    .getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+                    .getString(PREF_START_SECTION, RutorSection.KINO.name()));
+            int index = startSections.indexOf(selected);
+            if (index < 0 && !startSections.isEmpty()) index = 0;
+            startSectionValue.setChoice(R.string.start_section_title,
+                    startSectionLabels.isEmpty() ? getString(R.string.category_kino)
+                            : startSectionLabels.get(Math.max(0, index)));
+        };
+        startSectionValue.setOnClickListener(v -> {
+            if (startSections.isEmpty()) return;
+            RutorSection selected = RutorSection.fromString(requireContext()
+                    .getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+                    .getString(PREF_START_SECTION, RutorSection.KINO.name()));
+            int selectedIndex = startSections.indexOf(selected);
+            NetworkSettingsUi.showChoice(this, R.string.start_section_title,
+                    startSectionLabels, Math.max(0, selectedIndex), which -> {
+                        RutorSection choice = startSections.get(which);
+                        requireContext().getSharedPreferences(PREFS_UI, Context.MODE_PRIVATE)
+                                .edit().putString(PREF_START_SECTION, choice.name()).apply();
+                        renderSettingsStartSection.run();
+                    });
+        });
+
         final AppearanceState.ColorScheme[] colorSchemes =
                 AppearanceState.ColorScheme.values();
         final List<Object> colorSchemeLabels = new ArrayList<>();
@@ -1768,6 +1867,7 @@ public final class MainFragment extends Fragment {
 
         renderSettingsFont.run();
         renderSettingsColorScheme.run();
+        renderSettingsStartSection.run();
 
         dialogBinding.settingsPreferTorrserve.setOnCheckedChangeListener(null);
         dialogBinding.settingsPreferTorrserve.setChecked(
@@ -2050,10 +2150,14 @@ public final class MainFragment extends Fragment {
     }
 
     private void configureSettingsFocus(DialogSettingsBinding b) {
-        b.settingsUiScale.setNextFocusDownId(R.id.settings_font_value);
+        b.settingsUiScale.setNextFocusDownId(R.id.settings_start_section_value);
         blockKeys(b.settingsUiScale, KeyEvent.KEYCODE_DPAD_UP);
 
-        b.settingsFontValue.setNextFocusUpId(R.id.settings_ui_scale);
+        b.settingsStartSectionValue.setNextFocusUpId(R.id.settings_ui_scale);
+        b.settingsStartSectionValue.setNextFocusDownId(R.id.settings_font_value);
+        blockHorizontalKeys(b.settingsStartSectionValue);
+
+        b.settingsFontValue.setNextFocusUpId(R.id.settings_start_section_value);
         b.settingsFontValue.setNextFocusDownId(R.id.settings_color_scheme_value);
         blockHorizontalKeys(b.settingsFontValue);
 
