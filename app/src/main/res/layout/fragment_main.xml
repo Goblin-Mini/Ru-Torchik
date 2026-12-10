@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:orientation="horizontal"
     android:background="?attr/uiBackground"
-    android:padding="10dp"
+    android:padding="12dp"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
     <LinearLayout
@@ -11,11 +11,17 @@
         android:id="@+id/category_panel"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
-        android:paddingEnd="9dp">
+        android:paddingEnd="12dp"
+        android:background="@drawable/bg_category_panel"
+        android:elevation="3dp"
+        android:paddingTop="9dp"
+        android:paddingBottom="9dp">
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/category_list"
             android:nextFocusRight="@+id/torrent_list"
             android:clipToPadding="false"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
             android:layout_width="match_parent"
             android:layout_height="match_parent"/>
     </LinearLayout>
@@ -24,7 +30,8 @@
         android:orientation="vertical"
         android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:layout_marginStart="10dp">
         <LinearLayout
             android:id="@+id/search_panel"
             android:layout_width="match_parent"
@@ -51,10 +58,10 @@
                     android:imeOptions="actionDone"
                     android:inputType="text"
                     android:maxLines="1"
-                    android:minHeight="36dp"
+                    android:minHeight="42dp"
                     android:nextFocusDown="@id/search_sort_value"
                     android:nextFocusRight="@id/voice_search_button"
-                    android:paddingStart="9dp"
+                    android:paddingStart="12dp"
                     android:paddingEnd="9dp"
                     android:paddingTop="2dp"
                     android:paddingBottom="2dp"
@@ -67,7 +74,7 @@
                     android:id="@+id/voice_search_button"
                     android:layout_width="36dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="3dp"
+                    android:layout_marginStart="5dp"
                     android:background="@drawable/bg_tv_list_item"
                     android:contentDescription="@string/voice_search"
                     android:focusable="true"
