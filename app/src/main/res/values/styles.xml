@@ -18,18 +18,18 @@
 
         <item name="uiBackground">@color/background</item>
         <item name="uiSurface">@color/surface</item>
-        <item name="uiSurfaceAlt">#34343B</item>
-        <item name="uiControl">#303139</item>
-        <item name="uiControlBorder">#484852</item>
-        <item name="uiDivider">#3B3C44</item>
+        <item name="uiSurfaceAlt">#24232B</item>
+        <item name="uiControl">#29232A</item>
+        <item name="uiControlBorder">#49313A</item>
+        <item name="uiDivider">#38232B</item>
         <item name="uiTextPrimary">@color/text_primary</item>
         <item name="uiTextSecondary">@color/text_secondary</item>
-        <item name="uiTextMuted">#A9A497</item>
-        <item name="uiTextHint">#938F84</item>
+        <item name="uiTextMuted">#A99FA0</item>
+        <item name="uiTextHint">#8F8589</item>
         <item name="uiDialogBackground">#F0212428</item>
-        <item name="uiDialogBorder">#55515A</item>
+        <item name="uiDialogBorder">#68404A</item>
         <item name="uiPosterSurface">#202428</item>
-        <item name="uiPosterBorder">#55515A</item>
+        <item name="uiPosterBorder">#68404A</item>
         <item name="uiAccent">@color/palette_gold_accent</item>
         <item name="uiAccentFocus">@color/palette_gold_focus</item>
         <item name="uiAccentPressed">@color/palette_gold_pressed</item>
@@ -39,22 +39,22 @@
     </style>
 
     <style name="ThemeOverlay.Rutorushka.Pearl" parent="">
-        <item name="uiBackground">#202126</item>
-        <item name="uiSurface">#292A30</item>
-        <item name="uiSurfaceAlt">#34343B</item>
-        <item name="uiControl">#303139</item>
-        <item name="uiControlBorder">#484852</item>
-        <item name="uiDivider">#3B3C44</item>
+        <item name="uiBackground">#101014</item>
+        <item name="uiSurface">#1B1A20</item>
+        <item name="uiSurfaceAlt">#24232B</item>
+        <item name="uiControl">#29232A</item>
+        <item name="uiControlBorder">#49313A</item>
+        <item name="uiDivider">#38232B</item>
         <item name="uiTextPrimary">#F1EEE6</item>
-        <item name="uiTextSecondary">#BDB8AA</item>
-        <item name="uiTextMuted">#A9A497</item>
-        <item name="uiTextHint">#938F84</item>
-        <item name="uiDialogBackground">#F0222329</item>
-        <item name="uiDialogBorder">#55515A</item>
+        <item name="uiTextSecondary">#C6BFB4</item>
+        <item name="uiTextMuted">#A99FA0</item>
+        <item name="uiTextHint">#8F8589</item>
+        <item name="uiDialogBackground">#F0101014</item>
+        <item name="uiDialogBorder">#68404A</item>
         <item name="uiAccent">#D4B779</item>
         <item name="uiAccentFocus">#E6CC98</item>
-        <item name="uiAccentPressed">#A9874D</item>
-        <item name="uiAccentSelected">#493A27</item>
+        <item name="uiAccentPressed">#6F2638</item>
+        <item name="uiAccentSelected">#68283A</item>
         <item name="uiFocusStroke">#F1EEE6</item>
         <item name="uiSelectedStroke">#D4B779</item>
     </style>
