@@ -1101,11 +1101,13 @@ public final class MainFragment extends Fragment {
         }
         List<TorrentItem> results = loaded == null
                 ? new ArrayList<>() : new ArrayList<>(loaded);
-        favoriteEnricher.enrich(results, false);
-        int refreshed = torrentStoreRepository.updateIfPresentInAllCollections(results);
-        if (refreshed > 0) {
-            invalidateLocalCaches();
-            homeChannelsManager.syncAsync();
+        if (!section.isTop()) {
+            favoriteEnricher.enrich(results, false);
+            int refreshed = torrentStoreRepository.updateIfPresentInAllCollections(results);
+            if (refreshed > 0) {
+                invalidateLocalCaches();
+                homeChannelsManager.syncAsync();
+            }
         }
         activity.runOnUiThread(() -> {
             if (!isCurrentLoad(generation)) {
