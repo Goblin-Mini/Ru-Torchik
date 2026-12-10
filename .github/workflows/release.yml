@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'fix/manual-mirror-selection-rutor-news']
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -56,18 +56,18 @@ jobs:
 
       # The release APK is signed with the established debug signature
       # (smartrutube-beta.jks). GitHub repository secrets hold it:
-      #   SIGNING_KEY        base64 of the .jks
-      #   KEY_STORE_PASSWORD store password
-      #   ALIAS              key alias
-      #   KEY_PASSWORD       key password
+      #   KINOZAL_KEYSTORE_BASE64 base64 of GM.jks
+      #   KINOZAL_STORE_PASSWORD store password
+      #   KINOZAL_KEY_ALIAS key alias
+      #   KINOZAL_KEY_PASSWORD key password
       # The expected certificate fingerprint below pins the key so a wrong
       # secret cannot silently produce an incompatible release.
       - name: Configure signing
         env:
-          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
-          ALIAS: ${{ secrets.ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.KINOZAL_KEYSTORE_BASE64 }}
+          KEY_STORE_PASSWORD: ${{ secrets.KINOZAL_STORE_PASSWORD }}
+          ALIAS: ${{ secrets.KINOZAL_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KINOZAL_KEY_PASSWORD }}
         run: |
           if [ -z "$SIGNING_KEY" ] || [ -z "$KEY_STORE_PASSWORD" ] \
               || [ -z "$ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
