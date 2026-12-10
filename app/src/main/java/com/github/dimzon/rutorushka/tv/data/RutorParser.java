@@ -131,6 +131,10 @@ public class RutorParser {
         return loadList(buildMainPath(page, sort), RutorException.Kind.LOAD_LIST);
     }
 
+    public List<TorrentItem> getTopList() throws IOException {
+        return loadList("/top", RutorException.Kind.LOAD_LIST);
+    }
+
     public List<TorrentItem> getCategoryList(int categoryId) throws IOException {
         return getCategoryList(0, categoryId, TorrentSort.SEEDERS);
     }
