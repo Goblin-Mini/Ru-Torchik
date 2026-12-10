@@ -269,7 +269,7 @@ public final class DetailsActivity extends FullscreenActivity {
     /** Highlights torrent metadata labels using the banner's ruby accent. */
     private static CharSequence highlightDescriptionLabels(CharSequence source) {
         SpannableString styled = new SpannableString(source);
-        Pattern labels = Pattern.compile("(?i)(Название|Оригинальное\\s+название|Год\\s+выхода|Жанр|Режисс[её]р|В\\s+ролях)(?=\\s*[:：])");
+        Pattern labels = Pattern.compile("(?i)(\\u041D\\u0430\\u0437\\u0432\\u0430\\u043D\\u0438\\u0435|\\u041E\\u0440\\u0438\\u0433\\u0438\\u043D\\u0430\\u043B\\u044C\\u043D\\u043E\\u0435\\\u0073+\\u043D\\u0430\\u0437\\u0432\\u0430\\u043D\\u0438\\u0435|\\u0413\\u043E\\u0434\\\u0073+\\u0432\\u044B\\u0445\\u043E\\u0434\\u0430|\\u0416\\u0430\\u043D\\u0440|\\u0420\\u0435\\u0436\\u0438\\u0441[\\u0435\\u0451]\\u0440|\\u0412\\\u0073+\\u0440\\u043E\\u043B\\u044F\\u0445)(?=\\\u0073*[:：])");
         Matcher matcher = labels.matcher(source);
         int ruby = android.graphics.Color.rgb(153, 61, 82);
         while (matcher.find()) {
