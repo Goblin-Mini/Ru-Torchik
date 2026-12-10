@@ -343,6 +343,25 @@ public class RutorParserTest {
         assertEquals("первая\nвторая жирный", comments.get(0).getText());
     }
 
+    @Test
+    public void torrentDownloadLinkIsTakenOnlyFromDownloadBlock() {
+        String html = "<div id='download'><a href='/download/1118175'>Скачать torrent</a></div>"
+                + "<fieldset><legend>Связанные раздачи</legend>"
+                + "<a href='/download/141992'>Related torrent</a></fieldset>";
+        Document document = Jsoup.parse(html, SELECTED_BASE + "/torrent/1118175");
+
+        assertEquals(SELECTED_BASE + "/download/1118175",
+                RutorParser.findTorrentDownloadUrl(document, SELECTED_BASE));
+    }
+
+    @Test
+    public void torrentDownloadLinkIsEmptyWhenDownloadBlockIsMissing() {
+        Document document = Jsoup.parse(
+                "<a href='/download/141992'>Related torrent</a>", SELECTED_BASE);
+
+        assertEquals("", RutorParser.findTorrentDownloadUrl(document, SELECTED_BASE));
+    }
+
     private static String readFixture(String name) throws IOException {
         InputStream input = RutorParserTest.class.getClassLoader().getResourceAsStream(name);
         if (input == null) {
