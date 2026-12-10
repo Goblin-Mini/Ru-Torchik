@@ -138,13 +138,14 @@ public final class SectionState {
                 order.add(section);
             }
         }
-        if (!order.contains(RutorSection.TOP)) {
-            int favoritesIndex = order.indexOf(RutorSection.FAVORITES);
-            order.add(favoritesIndex >= 0 ? favoritesIndex + 1 : 0, RutorSection.TOP);
-        }
         for (RutorSection section : RutorSection.values()) {
             if (section == RutorSection.SETTINGS || section == RutorSection.HISTORY
                     || order.contains(section)) {
+                continue;
+            }
+            if (section == RutorSection.TOP) {
+                int favoritesIndex = order.indexOf(RutorSection.FAVORITES);
+                order.add(favoritesIndex >= 0 ? favoritesIndex + 1 : 0, section);
                 continue;
             }
             int historyIndex = order.indexOf(RutorSection.HISTORY);
