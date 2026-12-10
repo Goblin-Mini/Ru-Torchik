@@ -965,6 +965,9 @@ public final class MainFragment extends Fragment {
         if (section.isSearch()) {
             return parser.searchTorrents(query, page, sort, visibleCategoryIds());
         }
+        if (section.isTop()) {
+            return page == 0 ? parser.getTopList() : new ArrayList<TorrentItem>();
+        }
         if (section.getCategoryId() != null) {
             return parser.getCategoryList(page, section.getCategoryId(), sort);
         }
