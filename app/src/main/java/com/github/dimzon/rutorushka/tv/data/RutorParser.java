@@ -19,6 +19,8 @@ import okhttp3.ResponseBody;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.io.UnsupportedEncodingException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -131,6 +133,10 @@ public class RutorParser {
         return loadList(buildMainPath(page, sort), RutorException.Kind.LOAD_LIST);
     }
 
+    public List<TorrentItem> getTopList() throws IOException {
+        return loadTopList();
+    }
+
     public List<TorrentItem> getCategoryList(int categoryId) throws IOException {
         return getCategoryList(0, categoryId, TorrentSort.SEEDERS);
     }
@@ -209,7 +215,34 @@ public class RutorParser {
             try {
                 String directUrl = rewriteToDirectBase(detailUrl, baseUrl);
                 Document document = connect(directUrl, baseUrl, Constants.DIRECT_TIMEOUT_MS);
-                return parseDetails(document, baseUrl, directUrl);
+                TorrentDetails details = parseDetails(document, baseUrl, directUrl);
+                if (details.getMagnetUrl().isEmpty()) {
+                    List<String> torrentUrls = new ArrayList<String>();
+                    String pageDownloadUrl = findTorrentDownloadUrl(document, baseUrl);
+                    if (!pageDownloadUrl.isEmpty()) {
+                        torrentUrls.add(pageDownloadUrl);
+                    }
+                    String canonicalDownloadUrl = canonicalTorrentDownloadUrl(directUrl);
+                    if (!canonicalDownloadUrl.isEmpty()
+                            && !torrentUrls.contains(canonicalDownloadUrl)) {
+                        torrentUrls.add(canonicalDownloadUrl);
+                    }
+
+                    for (String torrentUrl : torrentUrls) {
+                        try {
+                            String infoHash = downloadInfoHash(torrentUrl, directUrl);
+                            if (!infoHash.isEmpty()) {
+                                details.setMagnetUrl("magnet:?xt=urn:btih:" + infoHash
+                                        + "&dn=" + URLEncoder.encode(details.getTitle(), "UTF-8"));
+                                break;
+                            }
+                        } catch (IOException hashException) {
+                            Log.w(TAG, "Could not obtain torrent Info Hash from "
+                                    + torrentUrl, hashException);
+                        }
+                    }
+                }
+                return details;
             } catch (Exception exception) {
                 lastError = asIOException(exception);
                 forgetDirectSource(baseUrl);
@@ -278,6 +311,64 @@ public class RutorParser {
             }
         }
         return items;
+    }
+
+    private List<TorrentItem> loadTopList() throws IOException {
+        IOException lastError = null;
+        String baseUrl = resolveDirectBaseUrl();
+        while (baseUrl != null) {
+            try {
+                Document document = connect(baseUrl + "/top", baseUrl,
+                        Constants.DIRECT_TIMEOUT_MS);
+                return parseTopList(document, baseUrl);
+            } catch (Exception exception) {
+                lastError = asIOException(exception);
+                forgetDirectSource(baseUrl);
+                baseUrl = resolveDirectBaseUrl();
+            }
+        }
+        throw unavailable(lastError, RutorException.Kind.LOAD_LIST);
+    }
+
+    static List<TorrentItem> parseTopList(Document document, String baseUrl) {
+        Objects.requireNonNull(document, "document");
+        Document workingDocument = withBaseUri(document, baseUrl, null);
+        List<TorrentItem> items = new ArrayList<TorrentItem>();
+        Element index = workingDocument.selectFirst("#index");
+        if (index == null) {
+            return parseList(workingDocument, baseUrl);
+        }
+        int sectionIndex = 0;
+        for (Element heading : index.select("> h2")) {
+            Element sibling = heading.nextElementSibling();
+            while (sibling != null && !"table".equals(sibling.tagName())
+                    && !"h2".equals(sibling.tagName())) {
+                sibling = sibling.nextElementSibling();
+            }
+            if (sibling == null || !"table".equals(sibling.tagName())) {
+                continue;
+            }
+            List<TorrentItem> sectionItems = new ArrayList<TorrentItem>();
+            for (Element row : sibling.select("tr.gai, tr.tum")) {
+                TorrentItem item = parseTorrentRow(row, workingDocument, baseUrl);
+                if (item != null) {
+                    sectionItems.add(item);
+                    if (sectionItems.size() == 10) {
+                        break;
+                    }
+                }
+            }
+            if (!sectionItems.isEmpty()) {
+                String sectionTitle = heading.text().trim();
+                if ("Топ торренты за последние 24 часа".equalsIgnoreCase(sectionTitle)) {
+                    sectionTitle = "Самые популярные торренты за последние 24 часа";
+                }
+                items.add(TorrentItem.sectionHeader(sectionTitle,
+                        Long.MIN_VALUE + sectionIndex++));
+                items.addAll(sectionItems);
+            }
+        }
+        return items.isEmpty() ? parseList(workingDocument, baseUrl) : items;
     }
 
     public static TorrentDetails parseDetails(Document document, String baseUrl,
@@ -360,6 +451,127 @@ public class RutorParser {
      * (author, date, optional "Оценил на" rating) followed by a row whose `td.c_t`
      * holds the body; rows are separated by filler cells.
      */
+    /** Finds the site's .torrent download action on a detail page. */
+    static String findTorrentDownloadUrl(Document document, String baseUrl) {
+        // On rutor.news the real torrent action is inside #download. Searching the
+        // whole page can accidentally select a download link from a related torrent.
+        Element downloadBlock = document.selectFirst("#download");
+        if (downloadBlock == null) {
+            return "";
+        }
+        Element link = downloadBlock.selectFirst(
+                "a[href*=/download/], a[href$=.torrent], a[href*=.torrent?]");
+        return link == null ? "" : resolveUrl(link, "href", document, baseUrl);
+    }
+
+    /**
+     * Rutor mirrors expose the same torrent through the canonical download host even
+     * when a mirror page omits its download anchor.
+     */
+    private static String canonicalTorrentDownloadUrl(String detailUrl) {
+        if (detailUrl == null) return "";
+        int marker = detailUrl.indexOf("/torrent/");
+        if (marker < 0) return "";
+        int start = marker + "/torrent/".length();
+        int end = start;
+        while (end < detailUrl.length()) {
+            char ch = detailUrl.charAt(end);
+            if (ch < '0' || ch > '9') break;
+            end++;
+        }
+        if (end == start) return "";
+        return "https://d.rutor.info/download/" + detailUrl.substring(start, end);
+    }
+
+    /** Hashes the exact raw bencoded info dictionary from the downloaded torrent. */
+    private static String downloadInfoHash(String torrentUrl, String referrer)
+            throws IOException {
+        try (Response response = newCall(torrentUrl, referrer,
+                Constants.DIRECT_TIMEOUT_MS).execute()) {
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new IOException("Torrent download HTTP " + response.code());
+            }
+            byte[] data = response.body().bytes();
+            int[] range = findInfoDictionary(data);
+            if (range == null) throw new IOException("Torrent info dictionary not found");
+            try {
+                byte[] digest = MessageDigest.getInstance("SHA-1").digest(
+                        java.util.Arrays.copyOfRange(data, range[0], range[1]));
+                StringBuilder hex = new StringBuilder(40);
+                for (byte value : digest) {
+                    hex.append(String.format(Locale.US, "%02x", value & 0xff));
+                }
+                return hex.toString();
+            } catch (NoSuchAlgorithmException exception) {
+                throw new IOException("SHA-1 unavailable", exception);
+            }
+        }
+    }
+
+    /** Returns the byte range [start,end) of the top-level bencoded info value. */
+    private static int[] findInfoDictionary(byte[] data) throws IOException {
+        if (data.length == 0 || data[0] != 'd') throw new IOException("Invalid torrent bencode");
+        int position = 1;
+        while (position < data.length && data[position] != 'e') {
+            int keyStart = position;
+            int keyLength = bencodeStringLength(data, keyStart);
+            int keyDataStart = keyStart + bencodeColonOffset(data, keyStart) + 1;
+            String key = new String(data, keyDataStart, keyLength, StandardCharsets.UTF_8);
+            position = keyDataStart + keyLength;
+            int valueStart = position;
+            position = skipBencodeValue(data, position);
+            if ("info".equals(key)) return new int[]{valueStart, position};
+        }
+        return null;
+    }
+
+    private static int skipBencodeValue(byte[] data, int position) throws IOException {
+        if (position >= data.length) throw new IOException("Truncated torrent bencode");
+        byte token = data[position];
+        if (token >= '0' && token <= '9') {
+            int length = bencodeStringLength(data, position);
+            int start = position + bencodeColonOffset(data, position) + 1;
+            long end = (long) start + length;
+            if (end > data.length) throw new IOException("Truncated torrent string");
+            return (int) end;
+        }
+        if (token == 'i') {
+            int end = position + 1;
+            while (end < data.length && data[end] != 'e') end++;
+            if (end == data.length) throw new IOException("Invalid torrent integer");
+            return end + 1;
+        }
+        if (token == 'l' || token == 'd') {
+            int cursor = position + 1;
+            while (cursor < data.length && data[cursor] != 'e') {
+                cursor = skipBencodeValue(data, cursor);
+                if (token == 'd') cursor = skipBencodeValue(data, cursor);
+            }
+            if (cursor == data.length) throw new IOException("Truncated torrent container");
+            return cursor + 1;
+        }
+        throw new IOException("Invalid torrent bencode token");
+    }
+
+    private static int bencodeColonOffset(byte[] data, int position) throws IOException {
+        int cursor = position;
+        while (cursor < data.length && data[cursor] != ':') cursor++;
+        if (cursor == position || cursor == data.length) {
+            throw new IOException("Invalid torrent string length");
+        }
+        return cursor - position;
+    }
+
+    private static int bencodeStringLength(byte[] data, int position) throws IOException {
+        int digits = bencodeColonOffset(data, position);
+        try {
+            return Integer.parseInt(new String(data, position, digits,
+                    StandardCharsets.US_ASCII));
+        } catch (NumberFormatException exception) {
+            throw new IOException("Invalid torrent string length", exception);
+        }
+    }
+
     static List<TorrentComment> parseComments(Document document) {
         List<TorrentComment> comments = new ArrayList<TorrentComment>();
         Set<String> seen = new LinkedHashSet<>();
@@ -719,16 +931,28 @@ public class RutorParser {
             int generation = sourceGeneration;
             NetworkClient networkClient = NetworkClient.getInstance();
             List<String> bases = NetworkSettings.directBases(networkClient.appContext());
+            NetworkSettings.Config config = networkClient.currentConfig();
+            String preferredMirror = config == null ? null : config.preferredMirror;
+            boolean manualMirror = preferredMirror != null
+                    && !"auto".equalsIgnoreCase(preferredMirror)
+                    && bases.contains(preferredMirror);
             List<String> candidates = new ArrayList<String>();
-            for (String baseUrl : orderedDirectBases(networkClient.currentConfig(), bases)) {
-                if (!UNAVAILABLE_DIRECT_BASE_URLS.contains(baseUrl)) {
-                    candidates.add(baseUrl);
+            if (manualMirror) {
+                // A manually selected mirror is strict: never silently switch to another host.
+                if (!UNAVAILABLE_DIRECT_BASE_URLS.contains(preferredMirror)) {
+                    candidates.add(preferredMirror);
+                }
+            } else {
+                for (String baseUrl : orderedDirectBases(config, bases)) {
+                    if (!UNAVAILABLE_DIRECT_BASE_URLS.contains(baseUrl)) {
+                        candidates.add(baseUrl);
+                    }
                 }
             }
             String resolved = null;
             InetAddress chosenAddress = null;
-            if (networkClient.currentConfig().proxyType == NetworkSettings.ProxyType.OFF) {
-                // No proxy: the automatic matrix probe decides everything.
+            if (!manualMirror && config.proxyType == NetworkSettings.ProxyType.OFF) {
+                // Automatic mode without a proxy: the matrix probe decides everything.
                 MirrorProber.Choice choice = new MirrorProber(networkClient).probe();
                 if (choice != null) {
                     resolved = choice.baseUrl;
@@ -738,8 +962,8 @@ public class RutorParser {
                     }
                 }
             } else {
-                // With a proxy the user controls the route: just walk the mirrors,
-                // HTTPS first, then HTTP.
+                // Manual selection probes only the chosen mirror. Automatic mode with
+                // a proxy walks the configured mirrors, HTTPS first, then HTTP.
                 MirrorTarget selectedTarget =
                         probeCandidates(mirrorTargets(candidates), RutorRequestFactory.get());
                 if (selectedTarget != null) {

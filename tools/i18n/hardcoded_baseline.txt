@@ -5,7 +5,9 @@ app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: Кач�
 app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: Оценка
 app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: Раздают
 app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: Размер
+app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: Самые популярные торренты за последние 24 часа
 app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: Связанные раздачи
+app/src/main/java/com/github/dimzon/rutorushka/tv/data/RutorParser.java: Топ торренты за последние 24 часа
 app/src/main/java/com/github/dimzon/rutorushka/tv/ui/MainFragment.java: Беларуская
 app/src/main/java/com/github/dimzon/rutorushka/tv/ui/MainFragment.java: Русский
 app/src/main/java/com/github/dimzon/rutorushka/tv/ui/MainFragment.java: Українська

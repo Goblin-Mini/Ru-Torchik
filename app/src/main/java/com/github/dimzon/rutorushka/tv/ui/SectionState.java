@@ -143,6 +143,11 @@ public final class SectionState {
                     || order.contains(section)) {
                 continue;
             }
+            if (section == RutorSection.TOP) {
+                int favoritesIndex = order.indexOf(RutorSection.FAVORITES);
+                order.add(favoritesIndex >= 0 ? favoritesIndex + 1 : 0, section);
+                continue;
+            }
             int historyIndex = order.indexOf(RutorSection.HISTORY);
             if (historyIndex < 0) {
                 order.add(section);

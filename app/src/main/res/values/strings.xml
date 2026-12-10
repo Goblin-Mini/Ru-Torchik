@@ -5,6 +5,7 @@
     <string name="close">Закрыть</string>
     <string name="category_search">Поиск</string>
     <string name="category_favorites">Избранное</string>
+    <string name="category_top">Топ</string> <!-- Sidebar top feed -->
     <string name="category_kino">Фильмы</string>
     <string name="category_nashe_kino">Наше кино</string>
     <string name="category_seriali">Зарубежные сериалы</string>
@@ -28,6 +29,7 @@
     <string name="settings_button">Настройки</string>
     <string name="settings_title">Настройки</string>
     <string name="settings_version">Ру-Торчик · %1$s</string>
+    <string name="start_section_title">Начальный раздел</string>
     <string name="font_type_title">Шрифт интерфейса</string>
     <string name="font_system">Системный</string>
     <string name="font_play">Play</string>
@@ -207,4 +209,7 @@
     <string name="qr_show">Показать QR</string>
     <string name="settings_web_remote_qr_title">QR-код веб-пульта</string>
     <string name="settings_about_title">О программе</string>
+    <string name="download_torrent">Скачать торрент и открыть</string>
+    <string name="download_torrent_failed">Не удалось скачать торрент-файл</string>
+    <string name="download_torrent_no_app">Нет приложения для открытия торрент-файла</string>
 </resources>

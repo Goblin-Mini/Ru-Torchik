@@ -248,12 +248,9 @@ final class NetworkSettingsUi {
                 ? R.id.settings_proxy_password : R.id.settings_proxy_type_value);
     }
 
-    /** The mirror selector only makes sense when the user controls the route via a proxy. */
+    /** Mirror selection is available in both direct and proxied connections. */
     private static void renderMirrorField(DialogSettingsBinding binding) {
-        NetworkSettings.ProxyType type = NetworkSettings.ProxyType.valueOf(
-                binding.settingsProxyTypeValue.getTag().toString());
-        int visible = type == NetworkSettings.ProxyType.OFF ? View.GONE : View.VISIBLE;
-        binding.settingsMirrorValue.setVisibility(visible);
+        binding.settingsMirrorValue.setVisibility(View.VISIBLE);
     }
 
     private static String mirrorLabel(Context context, String mirror) {
