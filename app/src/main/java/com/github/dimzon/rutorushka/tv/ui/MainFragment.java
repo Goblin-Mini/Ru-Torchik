@@ -1338,6 +1338,26 @@ public final class MainFragment extends Fragment {
         }
         pendingContentFocus = false;
         int safePosition = Math.max(0, Math.min(position, torrentAdapter.getItemCount() - 1));
+        // Top starts with non-focusable section headings. DPAD_RIGHT from the
+        // category rail must land on the first actual torrent, not the heading.
+        if (torrentAdapter.getItemViewType(safePosition) == 1) {
+            int nextTorrent = safePosition + 1;
+            while (nextTorrent < torrentAdapter.getItemCount()
+                    && torrentAdapter.getItemViewType(nextTorrent) == 1) {
+                nextTorrent++;
+            }
+            if (nextTorrent >= torrentAdapter.getItemCount()) {
+                nextTorrent = safePosition - 1;
+                while (nextTorrent >= 0
+                        && torrentAdapter.getItemViewType(nextTorrent) == 1) {
+                    nextTorrent--;
+                }
+            }
+            if (nextTorrent < 0) {
+                return;
+            }
+            safePosition = nextTorrent;
+        }
         lastFocusedTorrentPosition = safePosition;
         binding.torrentList.scrollToPosition(safePosition);
         binding.torrentList.post(() -> requestTorrentFocus(safePosition, 0));
