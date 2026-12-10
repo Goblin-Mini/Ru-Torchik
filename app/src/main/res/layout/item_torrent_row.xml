@@ -1,68 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:background="@drawable/bg_tv_list_item"
-    android:padding="9dp"
-    android:focusable="true"
-    android:focusableInTouchMode="true"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginBottom="5dp"
-    android:minHeight="48dp">
-    <TextView
-        android:textSize="16sp"
-        android:textColor="?attr/uiTextPrimary"
-        android:ellipsize="end"
-        android:id="@+id/torrent_title"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:maxLines="2"
-        android:layout_weight="1"/>
-    <LinearLayout
-        android:gravity="end|center_vertical"
-        android:orientation="vertical"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content">
-        <TextView
-            android:textSize="13sp"
-            android:textColor="@color/size"
-            android:gravity="end"
-            android:maxLines="1"
-            android:id="@+id/torrent_size"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"/>
-        <TextView
-            android:textSize="13sp"
-            android:textColor="@color/seed"
-            android:gravity="end"
-            android:id="@+id/torrent_favorite"
-            android:visibility="invisible"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="★"/>
-    </LinearLayout>
-    <LinearLayout
-        android:orientation="vertical"
-        android:gravity="end|center_vertical"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="6dp">
-        <com.github.dimzon.rutorushka.tv.ui.TorrentCountTextView
-            android:id="@+id/torrent_seeds"
-            android:textSize="13sp"
-            android:textColor="@color/seed"
-            android:gravity="end"
-            android:maxLines="1"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"/>
-        <com.github.dimzon.rutorushka.tv.ui.TorrentCountTextView
-            android:id="@+id/torrent_leechers"
-            android:textSize="13sp"
-            android:textColor="@color/leech"
-            android:gravity="end"
-            android:maxLines="1"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"/>
-    </LinearLayout>
+ android:orientation="vertical" android:background="@drawable/bg_tv_list_item"
+ android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="10dp" android:paddingBottom="9dp"
+ android:focusable="true" android:focusableInTouchMode="true" android:layout_width="match_parent"
+ android:layout_height="wrap_content" android:layout_marginBottom="7dp" android:minHeight="68dp">
+ <TextView android:id="@+id/torrent_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:ellipsize="end" android:maxLines="2" android:textColor="?attr/uiTextPrimary" android:textSize="17sp"
+  android:lineSpacingExtra="1dp"/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp"
+  android:gravity="center_vertical" android:orientation="horizontal">
+  <TextView android:id="@+id/torrent_size" android:layout_width="wrap_content" android:layout_height="wrap_content"
+   android:gravity="start" android:maxLines="1" android:textColor="@color/size" android:textSize="13sp"/>
+  <TextView android:id="@+id/torrent_favorite" android:layout_width="wrap_content" android:layout_height="wrap_content"
+   android:layout_marginStart="7dp" android:text="★" android:textColor="@color/seed" android:textSize="13sp"
+   android:visibility="invisible"/>
+  <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+  <com.github.dimzon.rutorushka.tv.ui.TorrentCountTextView android:id="@+id/torrent_seeds"
+   android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="12dp"
+   android:gravity="end" android:maxLines="1" android:textColor="@color/seed" android:textSize="13sp"/>
+  <com.github.dimzon.rutorushka.tv.ui.TorrentCountTextView android:id="@+id/torrent_leechers"
+   android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="end"
+   android:maxLines="1" android:textColor="@color/leech" android:textSize="13sp"/>
+ </LinearLayout>
 </LinearLayout>
