@@ -5,7 +5,7 @@
  android:focusable="true" android:focusableInTouchMode="true" android:layout_width="match_parent"
  android:layout_height="wrap_content" android:layout_marginBottom="7dp" android:minHeight="68dp">
  <TextView android:id="@+id/torrent_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-  android:ellipsize="end" android:maxLines="2" android:textColor="?attr/uiTextPrimary" android:textSize="17sp"
+  android:ellipsize="end" android:maxLines="2" android:textColor="#D4B779" android:textStyle="bold" android:textSize="17sp"
   android:lineSpacingExtra="1dp"/>
  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp"
   android:gravity="center_vertical" android:orientation="horizontal">
