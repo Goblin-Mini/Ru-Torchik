@@ -212,4 +212,5 @@
     <string name="download_torrent">Скачать торрент и открыть</string>
     <string name="download_torrent_failed">Не удалось скачать торрент-файл</string>
     <string name="download_torrent_no_app">Нет приложения для открытия торрент-файла</string>
+    <string name="color_scheme_pearl">Жемчужная</string>
 </resources>
