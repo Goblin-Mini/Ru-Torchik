@@ -719,16 +719,28 @@ public class RutorParser {
             int generation = sourceGeneration;
             NetworkClient networkClient = NetworkClient.getInstance();
             List<String> bases = NetworkSettings.directBases(networkClient.appContext());
+            NetworkSettings.Config config = networkClient.currentConfig();
+            String preferredMirror = config == null ? null : config.preferredMirror;
+            boolean manualMirror = preferredMirror != null
+                    && !"auto".equalsIgnoreCase(preferredMirror)
+                    && bases.contains(preferredMirror);
             List<String> candidates = new ArrayList<String>();
-            for (String baseUrl : orderedDirectBases(networkClient.currentConfig(), bases)) {
-                if (!UNAVAILABLE_DIRECT_BASE_URLS.contains(baseUrl)) {
-                    candidates.add(baseUrl);
+            if (manualMirror) {
+                // A manually selected mirror is strict: never silently switch to another host.
+                if (!UNAVAILABLE_DIRECT_BASE_URLS.contains(preferredMirror)) {
+                    candidates.add(preferredMirror);
+                }
+            } else {
+                for (String baseUrl : orderedDirectBases(config, bases)) {
+                    if (!UNAVAILABLE_DIRECT_BASE_URLS.contains(baseUrl)) {
+                        candidates.add(baseUrl);
+                    }
                 }
             }
             String resolved = null;
             InetAddress chosenAddress = null;
-            if (networkClient.currentConfig().proxyType == NetworkSettings.ProxyType.OFF) {
-                // No proxy: the automatic matrix probe decides everything.
+            if (!manualMirror && config.proxyType == NetworkSettings.ProxyType.OFF) {
+                // Automatic mode without a proxy: the matrix probe decides everything.
                 MirrorProber.Choice choice = new MirrorProber(networkClient).probe();
                 if (choice != null) {
                     resolved = choice.baseUrl;
@@ -738,8 +750,8 @@ public class RutorParser {
                     }
                 }
             } else {
-                // With a proxy the user controls the route: just walk the mirrors,
-                // HTTPS first, then HTTP.
+                // Manual selection probes only the chosen mirror. Automatic mode with
+                // a proxy walks the configured mirrors, HTTPS first, then HTTP.
                 MirrorTarget selectedTarget =
                         probeCandidates(mirrorTargets(candidates), RutorRequestFactory.get());
                 if (selectedTarget != null) {
