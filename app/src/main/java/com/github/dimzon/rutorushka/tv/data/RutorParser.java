@@ -217,17 +217,29 @@ public class RutorParser {
                 Document document = connect(directUrl, baseUrl, Constants.DIRECT_TIMEOUT_MS);
                 TorrentDetails details = parseDetails(document, baseUrl, directUrl);
                 if (details.getMagnetUrl().isEmpty()) {
-                    try {
-                        String torrentUrl = findTorrentDownloadUrl(document, baseUrl);
-                        if (!torrentUrl.isEmpty()) {
+                    List<String> torrentUrls = new ArrayList<String>();
+                    String pageDownloadUrl = findTorrentDownloadUrl(document, baseUrl);
+                    if (!pageDownloadUrl.isEmpty()) {
+                        torrentUrls.add(pageDownloadUrl);
+                    }
+                    String canonicalDownloadUrl = canonicalTorrentDownloadUrl(directUrl);
+                    if (!canonicalDownloadUrl.isEmpty()
+                            && !torrentUrls.contains(canonicalDownloadUrl)) {
+                        torrentUrls.add(canonicalDownloadUrl);
+                    }
+
+                    for (String torrentUrl : torrentUrls) {
+                        try {
                             String infoHash = downloadInfoHash(torrentUrl, directUrl);
                             if (!infoHash.isEmpty()) {
                                 details.setMagnetUrl("magnet:?xt=urn:btih:" + infoHash
                                         + "&dn=" + URLEncoder.encode(details.getTitle(), "UTF-8"));
+                                break;
                             }
+                        } catch (IOException hashException) {
+                            Log.w(TAG, "Could not obtain torrent Info Hash from "
+                                    + torrentUrl, hashException);
                         }
-                    } catch (IOException hashException) {
-                        Log.w(TAG, "Could not obtain torrent Info Hash", hashException);
                     }
                 }
                 return details;
@@ -386,6 +398,25 @@ public class RutorParser {
         Element link = document.selectFirst(
                 "a[href*=/download/], a[href$=.torrent], a[href*=.torrent?]");
         return link == null ? "" : resolveUrl(link, "href", document, baseUrl);
+    }
+
+    /**
+     * Rutor mirrors expose the same torrent through the canonical download host even
+     * when a mirror page omits its download anchor.
+     */
+    private static String canonicalTorrentDownloadUrl(String detailUrl) {
+        if (detailUrl == null) return "";
+        int marker = detailUrl.indexOf("/torrent/");
+        if (marker < 0) return "";
+        int start = marker + "/torrent/".length();
+        int end = start;
+        while (end < detailUrl.length()) {
+            char ch = detailUrl.charAt(end);
+            if (ch < '0' || ch > '9') break;
+            end++;
+        }
+        if (end == start) return "";
+        return "https://d.rutor.info/download/" + detailUrl.substring(start, end);
     }
 
     /** Hashes the exact raw bencoded info dictionary from the downloaded torrent. */
