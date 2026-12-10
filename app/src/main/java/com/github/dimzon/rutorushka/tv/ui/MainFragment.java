@@ -1358,9 +1358,10 @@ public final class MainFragment extends Fragment {
             }
             safePosition = nextTorrent;
         }
-        lastFocusedTorrentPosition = safePosition;
-        binding.torrentList.scrollToPosition(safePosition);
-        binding.torrentList.post(() -> requestTorrentFocus(safePosition, 0));
+        final int targetPosition = safePosition;
+        lastFocusedTorrentPosition = targetPosition;
+        binding.torrentList.scrollToPosition(targetPosition);
+        binding.torrentList.post(() -> requestTorrentFocus(targetPosition, 0));
     }
 
     private void requestTorrentFocus(int position, int attempt) {
