@@ -134,7 +134,7 @@ public class RutorParser {
     }
 
     public List<TorrentItem> getTopList() throws IOException {
-        return loadList("/top", RutorException.Kind.LOAD_LIST);
+        return loadTopList();
     }
 
     public List<TorrentItem> getCategoryList(int categoryId) throws IOException {
@@ -311,6 +311,60 @@ public class RutorParser {
             }
         }
         return items;
+    }
+
+    private List<TorrentItem> loadTopList() throws IOException {
+        IOException lastError = null;
+        String baseUrl = resolveDirectBaseUrl();
+        while (baseUrl != null) {
+            try {
+                Document document = connect(baseUrl + "/top", baseUrl,
+                        Constants.DIRECT_TIMEOUT_MS);
+                return parseTopList(document, baseUrl);
+            } catch (Exception exception) {
+                lastError = asIOException(exception);
+                forgetDirectSource(baseUrl);
+                baseUrl = resolveDirectBaseUrl();
+            }
+        }
+        throw unavailable(lastError, RutorException.Kind.LOAD_LIST);
+    }
+
+    static List<TorrentItem> parseTopList(Document document, String baseUrl) {
+        Objects.requireNonNull(document, "document");
+        Document workingDocument = withBaseUri(document, baseUrl, null);
+        List<TorrentItem> items = new ArrayList<TorrentItem>();
+        Element index = workingDocument.selectFirst("#index");
+        if (index == null) {
+            return parseList(workingDocument, baseUrl);
+        }
+        int sectionIndex = 0;
+        for (Element heading : index.select("> h2")) {
+            Element sibling = heading.nextElementSibling();
+            while (sibling != null && !"table".equals(sibling.tagName())
+                    && !"h2".equals(sibling.tagName())) {
+                sibling = sibling.nextElementSibling();
+            }
+            if (sibling == null || !"table".equals(sibling.tagName())) {
+                continue;
+            }
+            List<TorrentItem> sectionItems = new ArrayList<TorrentItem>();
+            for (Element row : sibling.select("tr.gai, tr.tum")) {
+                TorrentItem item = parseTorrentRow(row, workingDocument, baseUrl);
+                if (item != null) {
+                    sectionItems.add(item);
+                    if (sectionItems.size() == 10) {
+                        break;
+                    }
+                }
+            }
+            if (!sectionItems.isEmpty()) {
+                items.add(TorrentItem.sectionHeader(heading.text().trim(),
+                        Long.MIN_VALUE + sectionIndex++));
+                items.addAll(sectionItems);
+            }
+        }
+        return items.isEmpty() ? parseList(workingDocument, baseUrl) : items;
     }
 
     public static TorrentDetails parseDetails(Document document, String baseUrl,
