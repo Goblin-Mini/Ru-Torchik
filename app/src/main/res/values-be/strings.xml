@@ -208,4 +208,5 @@
     <string name="settings_web_remote_qr_title">QR-код вэб-пульту</string>
     <string name="settings_about_title">Пра праграму</string>
     <string name="category_top">Топ</string>
+    <string name="start_section_title">Пачатковы раздзел</string>
 </resources>
