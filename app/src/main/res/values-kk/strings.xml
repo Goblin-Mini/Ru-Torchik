@@ -207,4 +207,5 @@
     <string name="qr_show">QR көрсету</string>
     <string name="settings_web_remote_qr_title">Веб пультінің QR коды</string>
     <string name="settings_about_title">Бағдарлама туралы</string>
+    <string name="category_top">Топ</string>
 </resources>
