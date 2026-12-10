@@ -207,4 +207,5 @@
     <string name="qr_show">QR-ის ჩვენება</string>
     <string name="settings_web_remote_qr_title">ვებ პანელის QR კოდი</string>
     <string name="settings_about_title">პროგრამის შესახებ</string>
+    <string name="category_top">Топ</string>
 </resources>
