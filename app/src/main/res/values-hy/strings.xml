@@ -208,4 +208,5 @@
     <string name="settings_web_remote_qr_title">Վեբ վահանակի QR կոդ</string>
     <string name="settings_about_title">Ծրագրի մասին</string>
     <string name="category_top">Топ</string>
+    <string name="start_section_title">Մեկնարկային բաժին</string>
 </resources>
