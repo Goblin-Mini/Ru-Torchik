@@ -1,7 +1,10 @@
 package com.github.dimzon.rutorushka.tv.ui;
 
+import android.graphics.Typeface;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.DiffUtil;
@@ -9,11 +12,13 @@ import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.github.dimzon.rutorushka.tv.data.TorrentItem;
-import com.github.dimzon.rutorushka.tv.data.TorrentJsonCodec;
 
 import java.util.Objects;
 
-public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentListAdapter.ViewHolder> {
+public final class TorrentListAdapter extends ListAdapter<TorrentItem, RecyclerView.ViewHolder> {
+    private static final int TYPE_TORRENT = 0;
+    private static final int TYPE_SECTION = 1;
+
     public interface OnItemClickListener {
         void onItemClick(TorrentItem item);
     }
@@ -35,24 +40,47 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentLi
         this.lastItemDownListener = lastItemDownListener;
     }
 
+    @Override
+    public int getItemViewType(int position) {
+        return getItem(position).isSectionHeader() ? TYPE_SECTION : TYPE_TORRENT;
+    }
+
     @NonNull
     @Override
-    public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        if (viewType == TYPE_SECTION) {
+            TextView heading = new TextView(parent.getContext());
+            int horizontal = Math.round(12 * parent.getResources().getDisplayMetrics().density);
+            int vertical = Math.round(14 * parent.getResources().getDisplayMetrics().density);
+            heading.setPadding(horizontal, vertical, horizontal, vertical);
+            heading.setTextSize(18);
+            heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            heading.setFocusable(false);
+            heading.setFocusableInTouchMode(false);
+            heading.setLayoutParams(new RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            return new SectionViewHolder(heading);
+        }
         TorrentRowView row = new TorrentRowView(parent.getContext());
         row.setLayoutParams(new RecyclerView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        return new ViewHolder(row);
+        return new TorrentViewHolder(row);
     }
 
     @Override
-    public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        holder.bind(getItem(position));
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+        TorrentItem item = getItem(position);
+        if (holder instanceof SectionViewHolder) {
+            ((SectionViewHolder) holder).heading.setText(item.getTitle());
+        } else {
+            ((TorrentViewHolder) holder).bind(item);
+        }
     }
 
-    final class ViewHolder extends RecyclerView.ViewHolder {
+    final class TorrentViewHolder extends RecyclerView.ViewHolder {
         private final TorrentRowView row;
 
-        ViewHolder(TorrentRowView row) {
+        TorrentViewHolder(TorrentRowView row) {
             super(row);
             this.row = row;
         }
@@ -83,11 +111,21 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, TorrentLi
         }
     }
 
+    static final class SectionViewHolder extends RecyclerView.ViewHolder {
+        final TextView heading;
+
+        SectionViewHolder(TextView heading) {
+            super(heading);
+            this.heading = heading;
+        }
+    }
+
     private static final class DiffCallback extends DiffUtil.ItemCallback<TorrentItem> {
         @Override
         public boolean areItemsTheSame(@NonNull TorrentItem oldItem,
                                        @NonNull TorrentItem newItem) {
-            return oldItem.getTorrentId() == newItem.getTorrentId();
+            return oldItem.getTorrentId() == newItem.getTorrentId()
+                    && oldItem.isSectionHeader() == newItem.isSectionHeader();
         }
 
         @Override
