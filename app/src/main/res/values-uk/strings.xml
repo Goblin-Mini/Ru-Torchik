@@ -209,4 +209,7 @@
     <string name="settings_about_title">Про програму</string>
     <string name="category_top">Топ</string>
     <string name="start_section_title">Початковий розділ</string>
+    <string name="download_torrent">Скачать торрент и открыть</string>
+    <string name="download_torrent_failed">Не удалось скачать торрент-файл</string>
+    <string name="download_torrent_no_app">Нет приложения для открытия торрент-файла</string>
 </resources>
