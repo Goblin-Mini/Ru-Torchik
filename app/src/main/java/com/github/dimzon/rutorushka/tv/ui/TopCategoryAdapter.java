@@ -2,7 +2,6 @@ package com.github.dimzon.rutorushka.tv.ui;
 
 import android.graphics.Typeface;
 import android.util.TypedValue;
-import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -183,17 +182,11 @@ public final class TopCategoryAdapter extends RecyclerView.Adapter<TopCategoryAd
                 row.setLayoutParams(new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                 row.bind(item, TorrentItem::isFavorite,
-                        v -> clickListener.onItem(item),
-                        (v, keyCode, event) -> {
-                            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                                if (event.getAction() == KeyEvent.ACTION_DOWN
-                                        && event.getRepeatCount() == 0) {
-                                    rightActionListener.onItem(item);
-                                }
-                                return true;
-                            }
-                            return false;
-                        });
+                        v -> clickListener.onItem(item), null);
+                row.setOnLongClickListener(v -> {
+                    rightActionListener.onItem(item);
+                    return true;
+                });
                 rows.addView(row);
                 rowViews.add(row);
                 category.rows.add(row);
