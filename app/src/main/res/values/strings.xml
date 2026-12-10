@@ -209,4 +209,7 @@
     <string name="qr_show">Показать QR</string>
     <string name="settings_web_remote_qr_title">QR-код веб-пульта</string>
     <string name="settings_about_title">О программе</string>
+    <string name="download_torrent">Скачать торрент и открыть</string>
+    <string name="download_torrent_failed">Не удалось скачать торрент-файл</string>
+    <string name="download_torrent_no_app">Нет приложения для открытия торрент-файла</string>
 </resources>
