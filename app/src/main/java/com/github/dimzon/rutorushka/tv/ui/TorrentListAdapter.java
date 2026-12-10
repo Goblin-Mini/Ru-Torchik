@@ -1,6 +1,7 @@
 package com.github.dimzon.rutorushka.tv.ui;
 
 import android.graphics.Typeface;
+import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -55,6 +56,11 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, RecyclerV
             heading.setPadding(horizontal, vertical, horizontal, vertical);
             heading.setTextSize(18);
             heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            TypedValue accent = new TypedValue();
+            if (parent.getContext().getTheme().resolveAttribute(
+                    androidx.appcompat.R.attr.colorAccent, accent, true)) {
+                heading.setTextColor(accent.data);
+            }
             heading.setFocusable(false);
             heading.setFocusableInTouchMode(false);
             heading.setLayoutParams(new RecyclerView.LayoutParams(
