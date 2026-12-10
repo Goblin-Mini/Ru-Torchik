@@ -394,8 +394,14 @@ public class RutorParser {
      * holds the body; rows are separated by filler cells.
      */
     /** Finds the site's .torrent download action on a detail page. */
-    private static String findTorrentDownloadUrl(Document document, String baseUrl) {
-        Element link = document.selectFirst(
+    static String findTorrentDownloadUrl(Document document, String baseUrl) {
+        // On rutor.news the real torrent action is inside #download. Searching the
+        // whole page can accidentally select a download link from a related torrent.
+        Element downloadBlock = document.selectFirst("#download");
+        if (downloadBlock == null) {
+            return "";
+        }
+        Element link = downloadBlock.selectFirst(
                 "a[href*=/download/], a[href$=.torrent], a[href*=.torrent?]");
         return link == null ? "" : resolveUrl(link, "href", document, baseUrl);
     }
