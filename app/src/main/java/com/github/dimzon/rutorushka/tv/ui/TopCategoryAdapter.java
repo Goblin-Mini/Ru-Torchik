@@ -119,18 +119,21 @@ public final class TopCategoryAdapter extends RecyclerView.Adapter<TopCategoryAd
             offset += 1 + categories.get(i).items.size();
         }
         Category category = categories.get(categoryPosition);
-        View current = focusedView;
-        while (current != null && current.getParent() instanceof View
-                && !(current.getParent() instanceof LinearLayout
-                && ((LinearLayout) current.getParent()).getParent() instanceof CategoryHolder)) {
-            current = (View) current.getParent();
-        }
         for (int i = 0; i < category.items.size(); i++) {
-            if (category.rows.get(i) == current || category.rows.get(i).hasFocus()) {
+            if (isDescendant(category.rows.get(i), focusedView)) {
                 return offset + 1 + i;
             }
         }
         return offset + 1;
+    }
+
+    private static boolean isDescendant(View parent, View child) {
+        View current = child;
+        while (current != null) {
+            if (current == parent) return true;
+            current = current.getParent() instanceof View ? (View) current.getParent() : null;
+        }
+        return false;
     }
 
     private int findHeaderPosition(Category target) {
