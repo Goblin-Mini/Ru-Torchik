@@ -11,7 +11,7 @@ android {
     def ciVersionCode = System.getenv('APP_VERSION_CODE')
 
     defaultConfig {
-        applicationId 'com.github.dimzon.rutorushka.tv'
+        applicationId 'ru.gm.rutorchik.tv'
         minSdk 23
         targetSdk 34
         versionCode ciVersionCode ? ciVersionCode.toInteger() : 1
