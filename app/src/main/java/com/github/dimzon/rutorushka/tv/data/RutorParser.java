@@ -19,6 +19,8 @@ import okhttp3.ResponseBody;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.io.UnsupportedEncodingException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -213,7 +215,18 @@ public class RutorParser {
             try {
                 String directUrl = rewriteToDirectBase(detailUrl, baseUrl);
                 Document document = connect(directUrl, baseUrl, Constants.DIRECT_TIMEOUT_MS);
-                return parseDetails(document, baseUrl, directUrl);
+                TorrentDetails details = parseDetails(document, baseUrl, directUrl);
+                if (details.getMagnetUrl().isEmpty()) {
+                    String torrentUrl = findTorrentDownloadUrl(document, baseUrl);
+                    if (!torrentUrl.isEmpty()) {
+                        String infoHash = downloadInfoHash(torrentUrl, directUrl);
+                        if (!infoHash.isEmpty()) {
+                            details.setMagnetUrl("magnet:?xt=urn:btih:" + infoHash
+                                    + "&dn=" + URLEncoder.encode(details.getTitle(), "UTF-8"));
+                        }
+                    }
+                }
+                return details;
             } catch (Exception exception) {
                 lastError = asIOException(exception);
                 forgetDirectSource(baseUrl);
@@ -364,6 +377,102 @@ public class RutorParser {
      * (author, date, optional "Оценил на" rating) followed by a row whose `td.c_t`
      * holds the body; rows are separated by filler cells.
      */
+    /** Finds the site's .torrent download action on a detail page. */
+    private static String findTorrentDownloadUrl(Document document, String baseUrl) {
+        Element link = document.selectFirst(
+                "a[href*=/download/], a[href$=.torrent], a[href*=.torrent?]");
+        return link == null ? "" : resolveUrl(link, "href", document, baseUrl);
+    }
+
+    /** Hashes the exact raw bencoded info dictionary from the downloaded torrent. */
+    private static String downloadInfoHash(String torrentUrl, String referrer)
+            throws IOException {
+        try (Response response = newCall(torrentUrl, referrer,
+                Constants.DIRECT_TIMEOUT_MS).execute()) {
+            if (!response.isSuccessful() || response.body() == null) {
+                throw new IOException("Torrent download HTTP " + response.code());
+            }
+            byte[] data = response.body().bytes();
+            int[] range = findInfoDictionary(data);
+            if (range == null) throw new IOException("Torrent info dictionary not found");
+            try {
+                byte[] digest = MessageDigest.getInstance("SHA-1").digest(
+                        java.util.Arrays.copyOfRange(data, range[0], range[1]));
+                StringBuilder hex = new StringBuilder(40);
+                for (byte value : digest) {
+                    hex.append(String.format(Locale.US, "%02x", value & 0xff));
+                }
+                return hex.toString();
+            } catch (NoSuchAlgorithmException exception) {
+                throw new IOException("SHA-1 unavailable", exception);
+            }
+        }
+    }
+
+    /** Returns the byte range [start,end) of the top-level bencoded info value. */
+    private static int[] findInfoDictionary(byte[] data) throws IOException {
+        if (data.length == 0 || data[0] != 'd') throw new IOException("Invalid torrent bencode");
+        int position = 1;
+        while (position < data.length && data[position] != 'e') {
+            int keyStart = position;
+            int keyLength = bencodeStringLength(data, keyStart);
+            int keyDataStart = keyStart + bencodeColonOffset(data, keyStart) + 1;
+            String key = new String(data, keyDataStart, keyLength, StandardCharsets.UTF_8);
+            position = keyDataStart + keyLength;
+            int valueStart = position;
+            position = skipBencodeValue(data, position);
+            if ("info".equals(key)) return new int[]{valueStart, position};
+        }
+        return null;
+    }
+
+    private static int skipBencodeValue(byte[] data, int position) throws IOException {
+        if (position >= data.length) throw new IOException("Truncated torrent bencode");
+        byte token = data[position];
+        if (token >= '0' && token <= '9') {
+            int length = bencodeStringLength(data, position);
+            int start = position + bencodeColonOffset(data, position) + 1;
+            long end = (long) start + length;
+            if (end > data.length) throw new IOException("Truncated torrent string");
+            return (int) end;
+        }
+        if (token == 'i') {
+            int end = position + 1;
+            while (end < data.length && data[end] != 'e') end++;
+            if (end == data.length) throw new IOException("Invalid torrent integer");
+            return end + 1;
+        }
+        if (token == 'l' || token == 'd') {
+            int cursor = position + 1;
+            while (cursor < data.length && data[cursor] != 'e') {
+                cursor = skipBencodeValue(data, cursor);
+                if (token == 'd') cursor = skipBencodeValue(data, cursor);
+            }
+            if (cursor == data.length) throw new IOException("Truncated torrent container");
+            return cursor + 1;
+        }
+        throw new IOException("Invalid torrent bencode token");
+    }
+
+    private static int bencodeColonOffset(byte[] data, int position) throws IOException {
+        int cursor = position;
+        while (cursor < data.length && data[cursor] != ':') cursor++;
+        if (cursor == position || cursor == data.length) {
+            throw new IOException("Invalid torrent string length");
+        }
+        return cursor - position;
+    }
+
+    private static int bencodeStringLength(byte[] data, int position) throws IOException {
+        int digits = bencodeColonOffset(data, position);
+        try {
+            return Integer.parseInt(new String(data, position, digits,
+                    StandardCharsets.US_ASCII));
+        } catch (NumberFormatException exception) {
+            throw new IOException("Invalid torrent string length", exception);
+        }
+    }
+
     static List<TorrentComment> parseComments(Document document) {
         List<TorrentComment> comments = new ArrayList<TorrentComment>();
         Set<String> seen = new LinkedHashSet<>();
