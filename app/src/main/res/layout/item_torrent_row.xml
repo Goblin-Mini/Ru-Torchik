@@ -3,15 +3,15 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:background="@drawable/bg_tv_list_item"
-    android:padding="6dp"
+    android:padding="9dp"
     android:focusable="true"
     android:focusableInTouchMode="true"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="3dp"
-    android:minHeight="36dp">
+    android:layout_marginBottom="5dp"
+    android:minHeight="48dp">
     <TextView
-        android:textSize="15sp"
+        android:textSize="16sp"
         android:textColor="?attr/uiTextPrimary"
         android:ellipsize="end"
         android:id="@+id/torrent_title"
