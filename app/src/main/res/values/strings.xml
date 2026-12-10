@@ -5,6 +5,7 @@
     <string name="close">Закрыть</string>
     <string name="category_search">Поиск</string>
     <string name="category_favorites">Избранное</string>
+    <string name="category_top">Топ</string>
     <string name="category_kino">Фильмы</string>
     <string name="category_nashe_kino">Наше кино</string>
     <string name="category_seriali">Зарубежные сериалы</string>
