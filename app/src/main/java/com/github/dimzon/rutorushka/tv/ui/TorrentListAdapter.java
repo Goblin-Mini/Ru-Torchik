@@ -94,18 +94,18 @@ public final class TorrentListAdapter extends ListAdapter<TorrentItem, RecyclerV
         void bind(TorrentItem item) {
             row.bind(item, TorrentItem::isFavorite,
                     v -> clickListener.onItemClick(item),
-                    (v, keyCode, event) -> onRowKey(item, keyCode, event));
+                    (v, keyCode, event) -> onRowKey(keyCode, event));
+            // Keep DPAD_LEFT/RIGHT available for focus navigation in every section.
+            // Favorite toggling is consistently performed by long-pressing OK.
+            row.setOnLongClickListener(v -> {
+                rightActionListener.onItemClick(item);
+                return true;
+            });
         }
 
-        private boolean onRowKey(TorrentItem item, int keyCode, KeyEvent event) {
+        private boolean onRowKey(int keyCode, KeyEvent event) {
             boolean initialDown = event.getAction() == KeyEvent.ACTION_DOWN
                     && event.getRepeatCount() == 0;
-            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                if (initialDown) {
-                    rightActionListener.onItemClick(item);
-                }
-                return true;
-            }
             if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN
                     && getBindingAdapterPosition() == getItemCount() - 1) {
                 if (initialDown) {
