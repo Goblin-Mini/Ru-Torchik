@@ -7,6 +7,10 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.View;
@@ -237,9 +241,9 @@ public final class DetailsActivity extends FullscreenActivity {
         if (TextUtils.isEmpty(RutorParser.sanitizeDescriptionHtml(description))) {
             binding.detailsDescription.setText(getString(R.string.description_missing));
         } else {
-            binding.detailsDescription.setText(HtmlCompat.fromHtml(
+            binding.detailsDescription.setText(highlightDescriptionLabels(HtmlCompat.fromHtml(
                     RutorParser.sanitizeDescriptionHtml(description),
-                    HtmlCompat.FROM_HTML_MODE_COMPACT));
+                    HtmlCompat.FROM_HTML_MODE_COMPACT)));
         }
         UiApplier.INSTANCE.bind(binding.detailsDescription);
         renderRatings(details.getKinopoiskBadgeUrl(), details.getRating(), url);
@@ -259,6 +263,20 @@ public final class DetailsActivity extends FullscreenActivity {
             autoplayStarted = true;
             openInTorrServeFromCurrentItem();
         }
+    }
+
+
+    /** Highlights torrent metadata labels using the banner's ruby accent. */
+    private static CharSequence highlightDescriptionLabels(CharSequence source) {
+        SpannableString styled = new SpannableString(source);
+        Pattern labels = Pattern.compile("(?i)(Название|Оригинальное\\s+название|Год\\s+выхода|Жанр|Режисс[её]р|В\\s+ролях)(?=\\s*[:：])");
+        Matcher matcher = labels.matcher(source);
+        int ruby = android.graphics.Color.rgb(153, 61, 82);
+        while (matcher.find()) {
+            styled.setSpan(new ForegroundColorSpan(ruby), matcher.start(), matcher.end(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            styled.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), matcher.start(), matcher.end(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return styled;
     }
 
     private void renderMeta(String size, String added, String seeds, String leechers) {
