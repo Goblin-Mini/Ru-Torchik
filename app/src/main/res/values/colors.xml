@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="background">#171A1D</color>
-    <color name="surface">#22272B</color>
-    <color name="text_primary">#F1F3F4</color>
-    <color name="text_secondary">#B8C2C7</color>
+    <color name="background">#101014</color>
+    <color name="surface">#1B1A20</color>
+    <color name="text_primary">#F1EEE6</color>
+    <color name="text_secondary">#C6BFB4</color>
     <color name="seed">#66BB6A</color>
     <color name="leech">#EF9A9A</color>
-    <color name="size">#64B5F6</color>
+    <color name="size">#D4B779</color>
     <color name="warning">#FFB74D</color>
 
     <!-- Color schemes: focus, pressed, selected and stroke colors. -->
